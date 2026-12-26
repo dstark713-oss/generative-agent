@@ -16,7 +16,7 @@ The strongest empirical findings are:
 4. Historical distribution parameters are not stable across all eras. A single unconditional historical distribution is an incomplete representation.
 5. Directional return autocorrelation is comparatively weak. MOM/RS behaviour is horizon- and context-dependent and should remain secondary to volatility, tails and joint dependence.
 
-For the generator, the central object is therefore a **conditional, dependent path process**: marginal return distributions, a persistent volatility process, state-conditioned tail behaviour and state-dependent cross-market dependence. The current EDA provides evidence for this architecture, but does not yet estimate all required transition, duration and conditional-tail quantities.
+For the generator, the central object is therefore a **conditional, dependent path process**: marginal return distributions, a persistent volatility process, state-conditioned tail behaviour and state-dependent cross-market dependence. The separate `regimes_tails` research pass now supplies a first empirical estimate of transitions, durations and conditional tails. These estimates are descriptive and have important dependence, threshold and support limitations; they are not calibrated forecast probabilities. See `docs/research/REGIMES_TAILS_SYNTHESIS.md` for the compact interpretation.
 
 ## 2. Volatility structure
 
@@ -164,17 +164,18 @@ The 1998 extreme-event research-priority decision remains unchanged: no addition
 | Universal MOM continuation | Not supported | Secondary/context only |
 | Stable discrete economic regimes | Not established by current EDA | Do not assume |
 
-## 8. What the current EDA does not yet estimate
+## 8. Remaining gaps after the first regimes_tails pass
 
-The following are genuine remaining knowledge gaps for the generator:
+The first empirical pass now estimates state transitions, spell durations, state-conditioned forward-return distributions and pairwise joint-tail frequencies. The remaining gaps are not a lack of basic statistics; they concern whether the estimates are sufficiently stable and usable for a forecast process:
 
-1. A clearly defined volatility-state sequence with empirical state-transition counts and probabilities.
-2. Full duration distributions by state, including right-censoring of the final episode and sensitivity to state definitions.
-3. Return distributions conditional on volatility state, with left/right tail event frequencies and conditional severity.
-4. Conditional joint-tail probabilities across markets and their uncertainty.
-5. Stability of these quantities across reasonable state thresholds and historical subperiods.
+1. Recompute the full transition, duration and tail analysis under alternative state-threshold schemes. The current sensitivity table reports alternative RV cutoffs only; it does not recompute the conditional outcomes.
+2. Separate genuine volatility persistence from mechanical persistence caused by overlapping 20-observation rolling-RV windows.
+3. Measure stability across historical subperiods and instrument-specific structural changes.
+4. Account for serial dependence and overlapping forward horizons when quantifying uncertainty; current Wilson intervals do not do this.
+5. Improve support for joint-tail estimates. Most state-pair cells do not contain enough joint tail events for stable estimation.
+6. Develop a point-in-time state construction before using transition estimates as live forecast inputs. Current state thresholds use the full sample.
 
-These quantities can be estimated from the observed series using conditional empirical statistics. ML is not required for the first implementation. Statistical design is required to define states, thresholds, sample adequacy, uncertainty intervals and output semantics. Rare-tail estimates may remain weakly identified even with a long daily history.
+The first pass is useful evidence, but it does not identify a complete forecast transition kernel, duration hazard or multivariate tail model. ML is not required to collect these empirical quantities; further statistical design and robustness work are required before they can be used quantitatively.
 
 ## 9. Research handoff to the generator
 
@@ -198,6 +199,6 @@ The approved first version is implemented as a separate `regimes_tails` module. 
 - Tests: `tests/test_regimes_tails.py`
 - Estimator notes: `docs/research/REGIMES_TAILS_METHOD.md`
 
-The implementation uses empirical volatility buckets, transition counts/probabilities, spell-duration summaries with censoring, conditional forward-return distributions and joint-tail event frequencies. No ML, regime classifier, strategy, backtest or walk-forward experiment is included.
+The implementation uses empirical volatility buckets, transition counts/probabilities, spell-duration summaries with censoring, conditional forward-return distributions and joint-tail event frequencies. The local run is documented in `docs/research/REGIMES_TAILS_REPORT.md`; its interpretation and generator handoff are in `docs/research/REGIMES_TAILS_SYNTHESIS.md`. No ML, regime classifier, strategy, backtest or walk-forward experiment is included.
 
 The first version of the versioned forecast input contract is also established at `schemas/probability_input/v0.schema.json`, with its semantics documented in `docs/research/PROBABILITY_INPUT_CONTRACT.md`. The empirical module does not silently populate forecast probabilities: historical evidence and forward scenario beliefs remain separate layers.
