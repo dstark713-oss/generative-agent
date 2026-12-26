@@ -273,8 +273,11 @@ def joint_tail_tables(
                 ], axis=1).dropna()
                 if sample.empty:
                     continue
-                qa, qb = float(fa.quantile(tail_probability)), float(fb.quantile(tail_probability))
-                qah, qbh = float(fa.quantile(1 - tail_probability)), float(fb.quantile(1 - tail_probability))
+                # Thresholds are estimated on the same exact-date sample used below.
+                qa = float(sample.forward_a.quantile(tail_probability))
+                qb = float(sample.forward_b.quantile(tail_probability))
+                qah = float(sample.forward_a.quantile(1 - tail_probability))
+                qbh = float(sample.forward_b.quantile(1 - tail_probability))
                 sample = sample.assign(
                     joint_state=sample.state_a.astype(str) + "__" + sample.state_b.astype(str),
                     left_a=sample.forward_a <= qa, left_b=sample.forward_b <= qb,
