@@ -106,6 +106,7 @@ def volatility_states(
 
 def transition_tables(
     states: dict[str, pd.Series], lags: list[int], confidence: float,
+    minimum_support: int = 30,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     count_rows: list[dict[str, Any]] = []
     probability_rows: list[dict[str, Any]] = []
@@ -132,6 +133,7 @@ def transition_tables(
                     probability_rows.append({
                         **base, "probability": p, "ci_lower": lo, "ci_upper": hi,
                         "origin_count": n_source,
+                        "support_status": "sparse" if n_source < minimum_support else "usable",
                     })
     return pd.DataFrame(count_rows), pd.DataFrame(probability_rows)
 
@@ -209,6 +211,7 @@ def forward_returns(prices: pd.Series, horizon: int) -> pd.Series:
 def conditional_return_tails(
     prices: dict[str, pd.Series], states: dict[str, pd.Series], horizons: list[int],
     quantiles: list[float], tail_probability: float, confidence: float, minimum_support: int,
+    minimum_tail_events: int = 10,
 ) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for sid, price in prices.items():
@@ -236,6 +239,8 @@ def conditional_return_tails(
                 rows.append({
                     "series": sid, "state": state, "horizon": horizon, "n": n,
                     "support_status": "sparse" if n < minimum_support else "usable",
+                    "left_tail_support_status": "sparse" if left_count < minimum_tail_events else "usable",
+                    "right_tail_support_status": "sparse" if right_count < minimum_tail_events else "usable",
                     "unconditional_q05_threshold": lower, "unconditional_q95_threshold": upper,
                     **{f"q{int(qv * 100):02d}": float(q_values.loc[qv]) for qv in quantiles},
                     "left_tail_count": left_count, "left_tail_probability": left_count / n,
@@ -254,7 +259,7 @@ def conditional_return_tails(
 def joint_tail_tables(
     prices: dict[str, pd.Series], states: dict[str, pd.Series], horizons: list[int],
     excluded_pairs: set[frozenset[str]], tail_probability: float, confidence: float,
-    minimum_support: int,
+    minimum_support: int, minimum_tail_events: int = 10,
 ) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     ids = list(prices)
@@ -294,6 +299,8 @@ def joint_tail_tables(
                         "series_a": a, "series_b": b, "horizon": horizon,
                         "state_pair": combo, "n": n,
                         "support_status": "sparse" if n < minimum_support else "usable",
+                        "joint_left_tail_support_status": "sparse" if both_left < minimum_tail_events else "usable",
+                        "joint_right_tail_support_status": "sparse" if both_right < minimum_tail_events else "usable",
                         "joint_left_tail_count": both_left,
                         "joint_left_tail_probability": both_left / n,
                         "joint_left_tail_ci_lower": left_ci[0], "joint_left_tail_ci_upper": left_ci[1],
@@ -331,19 +338,20 @@ def run(root: Path, config_path: Path | None = None, report_path: Path | None = 
         prices, window, list(config["state_quantiles"]), annualization
     )
     counts, transitions = transition_tables(
-        states, list(config["transition_lags"]), float(config["confidence_level"])
+        states, list(config["transition_lags"]), float(config["confidence_level"]),
+        int(config["minimum_support"]),
     )
     durations, survival = duration_tables(states)
     conditional = conditional_return_tails(
         prices, states, list(config["horizons"]), list(config["return_quantiles"]),
         float(config["tail_probability"]), float(config["confidence_level"]),
-        int(config["minimum_support"]),
+        int(config["minimum_support"]), int(config.get("minimum_tail_events", 10)),
     )
     excluded = {frozenset(pair) for pair in config.get("excluded_pairs", [])}
     joint = joint_tail_tables(
         prices, states, list(config["horizons"]), excluded,
         float(config["tail_probability"]), float(config["confidence_level"]),
-        int(config["minimum_support"]),
+        int(config["minimum_support"]), int(config.get("minimum_tail_events", 10)),
     )
     sensitivity = sensitivity_summary(
         prices, window, list(config.get("sensitivity_state_quantiles", [])), annualization
