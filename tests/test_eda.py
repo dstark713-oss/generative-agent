@@ -104,3 +104,29 @@ def test_conditional_forward_outcomes_are_labeled_and_nonempty():
     assert set(out.signal_quintile).issubset({1, 2, 3, 4, 5})
     assert {"forward_positive_share", "forward_q05", "forward_q95"}.issubset(out.columns)
     assert (out.n >= 10).all()
+
+
+def test_subperiod_distributions_cover_multiple_eras_and_both_signal_types():
+    from generative_agent.research.eda import subperiod_distributions
+    rets = returns_of(sample_prices())
+    out = subperiod_distributions(rets, [5, 20], set())
+    assert {"2003-2007", "2008-2013", "2014-2019", "2020-2021", "2022-2026"}.issuperset(set(out.subperiod))
+    assert {"momentum", "relative_strength"} == set(out.signal_type)
+    assert {"n", "positive_share", "q05", "q95", "date_start", "date_end"}.issubset(out.columns)
+    assert (out.n > 0).all()
+
+
+def test_volatility_conditional_forward_outcomes_and_q5_q1_spreads():
+    from generative_agent.research.eda import (
+        conditional_forward_by_volatility, conditional_spread_summary,
+    )
+    prices = sample_prices()
+    rets = returns_of(prices)
+    out = conditional_forward_by_volatility(prices, rets, [5, 20], set(), vol_window=20)
+    assert {"normal_vol", "high_vol"} == set(out.volatility_regime)
+    assert {"momentum", "relative_strength"} == set(out.signal_type)
+    assert set(out.signal_quintile).issubset({1, 2, 3, 4, 5})
+    assert (out.n >= 10).all()
+    spreads = conditional_spread_summary(out)
+    assert "q5_minus_q1_forward_mean" in spreads.columns
+    assert set(spreads.volatility_regime).issubset({"normal_vol", "high_vol"})
