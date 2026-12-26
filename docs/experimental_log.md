@@ -251,3 +251,39 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Candidate above is submitted for four-way review (owner / assistant / Qwen / Claude).
 - Final next-stage selection is pending the two external model reviews. No code or model specification is authorized by this entry.
 - **Episode checkpoint:** empirical interpretation and candidate research direction recorded; CI verified. This research episode is closed at the review checkpoint. Reopen for the four-opinion comparison and final next-stage selection; do not silently continue implementation in the meantime.
+
+## 2026-12-27 — Research hypothesis approved: conditional daily process and aggregation closure
+
+**Owner decision**
+- The next research hypothesis is approved: investigate whether a point-in-time conditional daily return process can reproduce the observed multi-horizon return distributions and path-dependent market behaviour when simulated forward.
+- The research object is the **conditional law of daily increments together with the evolution of the process state**, not a set of independently estimated terminal-return distributions at 5/20/60/240 sessions.
+- The central identification question is whether conditional location, scale and innovation shape are sufficient to describe the daily process, and whether aggregation of that process is empirically consistent with observed outcomes across the existing horizons.
+
+**Research questions**
+- Does the shape of standardized daily innovations remain stable across observable point-in-time conditions after accounting for conditional scale, or does it change with volatility conditions and recent shock history?
+- How much observed volatility-state persistence remains after separating it from mechanical overlap introduced by rolling volatility measurements?
+- Can a daily conditional process reproduce the observed 5/20/60/240-session return distributions and path statistics, including drawdown behaviour, time under water, volatility clustering and time to tail events?
+- How many effectively independent episodes support each conditional estimate, and which forecast horizons are empirically identifiable with the available history?
+
+**Evidence discipline**
+- Treat differences in terminal conditional distributions as diagnostics, not by themselves as proof that the standardized daily innovation law changes shape.
+- Distinguish location, scale and shape effects; do not infer innovation-shape non-invariance solely from terminal quantile ratios across horizons.
+- Use point-in-time information for conditioning. Separate mechanical persistence from genuine dependence with a surrogate process using the same volatility-window and state-construction procedure.
+- Account for overlapping forward windows and episode dependence. Report effective episode support, not only row counts.
+- Preserve 60/240-session analysis as exploratory where support is weak; do not interpret zero observed tail events as zero underlying risk.
+- Treat related index/total-return series as dependent methodological variants, not independent replications. Do not infer an exact number of independent market drivers from pairwise correlations alone.
+
+**Research direction**
+- Combine Claude's scale-versus-shape identification question with Qwen's daily-process and aggregation-closure framing.
+- A simple coherent daily process may be used as a null/baseline for the closure test; filtered historical simulation is a candidate, not an approved final model.
+- The key acceptance test is whether simulated paths from the candidate daily process reproduce empirical horizon distributions and path statistics within appropriately estimated uncertainty. Any mismatch should be diagnosed by component rather than hidden by separately fitting each horizon.
+
+**Scope boundary for this approval**
+- This approval is for the research hypothesis and direction only.
+- Conceptual decomposition in detail, research design, target/conditioning definitions, process architecture, statistical procedures, engineering plan and implementation scope remain open for the next discussion.
+- No code, model, parameter, feature/target list, JSON contract change, or generator architecture is authorized by this entry.
+
+**Checkpoint**
+- Research hypothesis approved and recorded.
+- This commit closes the current decision episode.
+- Concept, design, architecture and engineering are explicitly deferred to the next work session. No further work is authorized in this episode.
