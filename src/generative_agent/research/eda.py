@@ -317,6 +317,116 @@ def conditional_forward_outcomes(
                 add_condition("relative_strength", label, signal, forward, h)
     return pd.DataFrame(rows)
 
+
+def subperiod_distributions(returns: dict[str, pd.Series], horizons: list[int], excluded: set[frozenset[str]]) -> pd.DataFrame:
+    """Compare trailing MOM and pairwise RS distributions across fixed historical eras."""
+    periods = [
+        ("2003-2007", "2003-01-01", "2007-12-31"),
+        ("2008-2013", "2008-01-01", "2013-12-31"),
+        ("2014-2019", "2014-01-01", "2019-12-31"),
+        ("2020-2021", "2020-01-01", "2021-12-31"),
+        ("2022-2026", "2022-01-01", "2026-12-31"),
+    ]
+    rows: list[dict[str, Any]] = []
+    def append_distribution(kind: str, label: str, values: pd.Series, h: int) -> None:
+        for period, start, end in periods:
+            sample = values.loc[(values.index >= start) & (values.index <= end)].dropna()
+            if sample.empty:
+                continue
+            rows.append({
+                "signal_type": kind, "series_or_pair": label, "horizon": h, "subperiod": period,
+                "date_start": str(sample.index.min().date()), "date_end": str(sample.index.max().date()),
+                "n": len(sample), "mean": float(sample.mean()), "median": float(sample.median()),
+                "std": float(sample.std(ddof=1)) if len(sample) > 1 else float("nan"),
+                "positive_share": float((sample > 0).mean()), "negative_share": float((sample < 0).mean()),
+                "q05": float(sample.quantile(.05)), "q95": float(sample.quantile(.95)),
+            })
+    for sid, ret in returns.items():
+        for h in horizons:
+            append_distribution("momentum", sid, ret.rolling(h, min_periods=h).sum(), h)
+    ids = list(returns)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if frozenset((a, b)) in excluded:
+                continue
+            pair = pd.concat([returns[a].rename("a"), returns[b].rename("b")], axis=1, join="inner").dropna()
+            rs = pair.a - pair.b
+            for h in horizons:
+                append_distribution("relative_strength", f"{a}_vs_{b}", rs.rolling(h, min_periods=h).sum(), h)
+    return pd.DataFrame(rows)
+
+
+def conditional_forward_by_volatility(
+    prices: dict[str, pd.Series], returns: dict[str, pd.Series], horizons: list[int],
+    excluded: set[frozenset[str]], vol_window: int = 20, vol_quantile: float = .90,
+) -> pd.DataFrame:
+    """Compare forward MOM/RS outcomes by past-only high-volatility versus normal regimes."""
+    flags = high_volatility_flags(prices, window=vol_window, quantile=vol_quantile)
+    rows: list[dict[str, Any]] = []
+    def add(kind: str, label: str, signal: pd.Series, forward: pd.Series, regime: pd.Series, h: int) -> None:
+        sample = pd.concat([signal.rename("signal"), forward.rename("forward"), regime.rename("high_vol")], axis=1).dropna()
+        for high, regime_name in ((False, "normal_vol"), (True, "high_vol")):
+            subset = sample[sample.high_vol.astype(bool) == high].copy()
+            if len(subset) < 10:
+                continue
+            subset["quintile"] = np.ceil(subset.signal.rank(method="first", pct=True) * 5).clip(1, 5).astype(int)
+            for bucket, group in subset.groupby("quintile", sort=True):
+                outcome = group.forward
+                rows.append({
+                    "signal_type": kind, "series_or_pair": label, "horizon": h,
+                    "volatility_regime": regime_name, "signal_quintile": int(bucket),
+                    "n": len(group), "regime_n": len(subset), "signal_median": float(group.signal.median()),
+                    "forward_mean": float(outcome.mean()), "forward_median": float(outcome.median()),
+                    "forward_positive_share": float((outcome > 0).mean()),
+                    "forward_q05": float(outcome.quantile(.05)), "forward_q95": float(outcome.quantile(.95)),
+                    "vol_window": vol_window, "vol_threshold_quantile": vol_quantile,
+                })
+    for sid, ret in returns.items():
+        aligned = pd.concat([ret.rename("ret"), flags[sid].rename("high_vol")], axis=1).dropna()
+        for h in horizons:
+            signal = aligned.ret.rolling(h, min_periods=h).sum()
+            forward = aligned.ret.shift(-1).rolling(h, min_periods=h).sum().shift(-(h - 1))
+            add("momentum", sid, signal, forward, aligned.high_vol, h)
+    ids = list(returns)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if frozenset((a, b)) in excluded:
+                continue
+            pair = pd.concat([
+                returns[a].rename("a"), returns[b].rename("b"),
+                flags[a].rename("flag_a"), flags[b].rename("flag_b"),
+            ], axis=1, join="inner").dropna()
+            rs = pair.a - pair.b
+            high_vol = pair.flag_a.astype(bool) | pair.flag_b.astype(bool)
+            for h in horizons:
+                signal = rs.rolling(h, min_periods=h).sum()
+                forward = rs.shift(-1).rolling(h, min_periods=h).sum().shift(-(h - 1))
+                add("relative_strength", f"{a}_vs_{b}", signal, forward, high_vol, h)
+    return pd.DataFrame(rows)
+
+
+def conditional_spread_summary(conditional: pd.DataFrame) -> pd.DataFrame:
+    """Summarize Q5 minus Q1 forward-mean spreads within each volatility regime."""
+    if conditional.empty:
+        return pd.DataFrame()
+    rows = []
+    keys = ["signal_type", "series_or_pair", "horizon", "volatility_regime"]
+    for key, group in conditional.groupby(keys):
+        low, high = group[group.signal_quintile == 1], group[group.signal_quintile == 5]
+        if low.empty or high.empty:
+            continue
+        q1, q5 = low.iloc[0], high.iloc[0]
+        rows.append({
+            **dict(zip(keys, key)), "q1_n": int(q1.n), "q5_n": int(q5.n),
+            "q1_forward_mean": float(q1.forward_mean), "q5_forward_mean": float(q5.forward_mean),
+            "q5_minus_q1_forward_mean": float(q5.forward_mean - q1.forward_mean),
+            "q1_positive_share": float(q1.forward_positive_share),
+            "q5_positive_share": float(q5.forward_positive_share),
+        })
+    return pd.DataFrame(rows)
+
+
+
 def _lag_correlations(x: np.ndarray, y: np.ndarray, lag_max: int) -> list[tuple[int, float, int]]:
     rows = []
     for lag in range(-lag_max, lag_max + 1):
@@ -562,6 +672,22 @@ Trailing MOM/RS signals are grouped into retrospective full-sample quintiles. Th
 
 {md_table(tables["conditional_forward"])}
 
+### Historical subperiod comparison
+
+Fixed calendar eras expose changes that full-sample aggregation can hide. Shorter-history series naturally represent fewer eras. The table reports sample sizes, central tendency, positive frequency and 5th/95th percentiles for trailing cumulative MOM and RS. These are descriptive distributions; overlapping windows and unequal market histories limit direct comparisons.
+
+{md_table(tables["subperiod_distributions"])}
+
+### Conditional MOM/RS outcomes by volatility regime
+
+Each asset uses an expanding, past-only 90th-percentile 20-observation realized-volatility threshold. For pairwise RS, either member entering high volatility classifies the pair observation as high-volatility. Signal quintiles are formed separately within each regime. Q5-minus-Q1 spreads are descriptive contrasts, not causal effects or independent-sample estimates.
+
+{md_table(tables["conditional_forward_by_volatility"])}
+
+#### Q5 minus Q1 conditional forward-mean spread
+
+{md_table(tables["conditional_volatility_spreads"])}
+
 ## 6. Cross-market dependencies
 
 Pearson and Spearman correlations use exact common dates. Downside correlation is calculated in both directions: conditioning on A being at or below its own 20th percentile and then on B being at or below its own 20th percentile. Both directional values are retained, alongside their mean. Joint-negative share counts simultaneous negative returns; joint-bottom-decile share counts observations where both series are in their own bottom deciles. These are sample summaries, not formal asymptotic tail-dependence coefficients.
@@ -604,10 +730,14 @@ The table lists the largest absolute daily close-to-close log returns for each s
 - Weekend/irregular timestamps are preserved; no exchange calendar is imposed.
 - Correlation and lead-lag are descriptive, not causal.
 - Rolling windows overlap, reducing effective sample size. Tail estimates can be noisy.
-- Lead-lag p-values use a circular-shift max-statistic screen; dependence-aware confidence intervals for all correlations remain a separate validation layer.\n- Extreme returns require manual validation against source candles and methodology notes before interpretation.
+- Lead-lag p-values use a circular-shift max-statistic screen; dependence-aware confidence intervals for all correlations remain a separate validation layer.\n- Extreme-event date clusters received a bounded news-context review recorded in the experimental log. Exact source candles, close-to-close calculations and vendor methodology were not independently certified; reopen only where a specific result materially depends on exact candle validity.
 - Historical EDA does not define future scenario probabilities. Those belong to the separate LLM scenario and forecast-contract layer.
 
-## 11. Research gaps
+## 11. Statistical interpretation and research gaps
+
+The subperiod and volatility-conditional tables are the primary historical comparison layer. Interpret a relationship as more credible when its direction and rough magnitude recur across multiple eras and both volatility regimes, rather than appearing only in one crisis or one full-sample bucket. Treat a sign reversal across eras/regimes as evidence of state dependence, not as a universal momentum or reversal rule. Always read observation counts alongside effect sizes.
+
+The Q5-minus-Q1 spread summarizes whether stronger trailing MOM/RS was followed by stronger or weaker same-horizon outcomes. It is not a causal estimate: forward windows overlap, regime membership is estimated from past realized volatility, and full-sample retrospective quintiles in the original conditional table are not point-in-time signals. The volatility-conditioned table forms quintiles within each regime but still has overlapping outcomes and selection effects.
 
 1. Add an authoritative session calendar before interpreting gaps or cross-market timing.
 2. Decompose RUB gold into global gold and FX contributions using independent series.
@@ -639,6 +769,13 @@ def run(root:Path,config_path:Path|None=None,report_path:Path|None=None)->dict[s
     tables["historical_momentum"]=historical_momentum(rets,horizons,list(config["distribution_quantiles"]))
     tables["historical_relative_strength"]=historical_relative_strength(rets,horizons,excluded)
     tables["conditional_forward"]=conditional_forward_outcomes(rets,horizons,excluded)
+    tables["subperiod_distributions"]=subperiod_distributions(rets,horizons,excluded)
+    tables["conditional_forward_by_volatility"]=conditional_forward_by_volatility(
+        prices,rets,horizons,excluded,
+        int(config.get("conditional_volatility_window",20)),
+        float(config.get("conditional_volatility_quantile",.90)),
+    )
+    tables["conditional_volatility_spreads"]=conditional_spread_summary(tables["conditional_forward_by_volatility"])
     tables["dependencies"],tables["lead_lag"],tables["lead_lag_summary"]=dependencies(
         rets, int(config["lead_lag_max_sessions"]),
         int(config.get("lead_lag_randomization_reps", 199)),
