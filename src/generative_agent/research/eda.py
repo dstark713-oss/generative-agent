@@ -427,6 +427,50 @@ def conditional_spread_summary(conditional: pd.DataFrame) -> pd.DataFrame:
 
 
 
+
+def statistical_synthesis(subperiods: pd.DataFrame, spreads: pd.DataFrame) -> pd.DataFrame:
+    """Join subperiod stability evidence with volatility-conditioned MOM/RS contrasts."""
+    if subperiods.empty:
+        return pd.DataFrame()
+    rows = []
+    keys = ["signal_type", "series_or_pair", "horizon"]
+    for key, group in subperiods.groupby(keys):
+        positive_medians = int((group["median"] > 0).sum())
+        negative_medians = int((group["median"] < 0).sum())
+        row: dict[str, Any] = {
+            **dict(zip(keys, key)),
+            "subperiod_count": len(group),
+            "positive_median_subperiods": positive_medians,
+            "negative_median_subperiods": negative_medians,
+            "median_positive_share_across_subperiods": float(group["positive_share"].median()),
+            "positive_share_min": float(group["positive_share"].min()),
+            "positive_share_max": float(group["positive_share"].max()),
+            "subperiod_median_min": float(group["median"].min()),
+            "subperiod_median_max": float(group["median"].max()),
+        }
+        if not spreads.empty:
+            selected = spreads[
+                (spreads.signal_type == key[0]) &
+                (spreads.series_or_pair == key[1]) &
+                (spreads.horizon == key[2])
+            ]
+            for regime in ("normal_vol", "high_vol"):
+                values = selected.loc[
+                    selected.volatility_regime == regime, "q5_minus_q1_forward_mean"
+                ]
+                row[f"{regime}_q5_minus_q1"] = float(values.iloc[0]) if not values.empty else float("nan")
+            normal, high = row.get("normal_vol_q5_minus_q1", float("nan")), row.get("high_vol_q5_minus_q1", float("nan"))
+            row["same_spread_direction_across_volatility"] = (
+                bool(np.sign(normal) == np.sign(high)) if np.isfinite(normal) and np.isfinite(high) else None
+            )
+            row["spread_regime_difference_high_minus_normal"] = (
+                float(high - normal) if np.isfinite(normal) and np.isfinite(high) else float("nan")
+            )
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+
 def _lag_correlations(x: np.ndarray, y: np.ndarray, lag_max: int) -> list[tuple[int, float, int]]:
     rows = []
     for lag in range(-lag_max, lag_max + 1):
@@ -688,6 +732,12 @@ Each asset uses an expanding, past-only 90th-percentile 20-observation realized-
 
 {md_table(tables["conditional_volatility_spreads"])}
 
+### Statistical synthesis: historical stability and volatility dependence
+
+This table joins two evidence layers for each series/pair and horizon: the sign and range of subperiod median MOM/RS distributions, and the Q5-minus-Q1 forward-mean contrast within normal/high-volatility regimes. It is an evidence map, not a model score. A relationship that changes sign across eras or volatility regimes should be treated as state-dependent rather than universal.
+
+{md_table(tables["statistical_synthesis"])}
+
 ## 6. Cross-market dependencies
 
 Pearson and Spearman correlations use exact common dates. Downside correlation is calculated in both directions: conditioning on A being at or below its own 20th percentile and then on B being at or below its own 20th percentile. Both directional values are retained, alongside their mean. Joint-negative share counts simultaneous negative returns; joint-bottom-decile share counts observations where both series are in their own bottom deciles. These are sample summaries, not formal asymptotic tail-dependence coefficients.
@@ -776,6 +826,7 @@ def run(root:Path,config_path:Path|None=None,report_path:Path|None=None)->dict[s
         float(config.get("conditional_volatility_quantile",.90)),
     )
     tables["conditional_volatility_spreads"]=conditional_spread_summary(tables["conditional_forward_by_volatility"])
+    tables["statistical_synthesis"]=statistical_synthesis(tables["subperiod_distributions"],tables["conditional_volatility_spreads"])
     tables["dependencies"],tables["lead_lag"],tables["lead_lag_summary"]=dependencies(
         rets, int(config["lead_lag_max_sessions"]),
         int(config.get("lead_lag_randomization_reps", 199)),
