@@ -1,0 +1,46 @@
+version: 1
+base_currency: RUB
+research_series:
+  - id: imoex
+    name: MOEX Russia Index
+    venue: MOEX
+    secid: IMOEX
+    engine: stock
+    market: index
+    role: equity_market_aggregate
+    expected_frequency: daily
+    public_history_expected: true
+    enabled: true
+  - id: gold_rub
+    name: Gold / RUB
+    venue: MOEX
+    secid: GLDRUB_TOM
+    engine: currency
+    market: selt
+    role: commodity_fx_cross
+    expected_frequency: daily
+    public_history_expected: false
+    enabled: true
+  - id: cny_rub
+    name: CNY / RUB
+    venue: MOEX
+    secid: CNYRUB_TOM
+    engine: currency
+    market: selt
+    role: fx
+    expected_frequency: daily
+    public_history_expected: false
+    enabled: true
+  - id: rgbi
+    name: RGBI Government Bond Index
+    venue: MOEX
+    secid: RGBI
+    engine: stock
+    market: index
+    role: government_bond_market_aggregate
+    expected_frequency: daily
+    public_history_expected: true
+    enabled: true
+
+# Tradable ETF and futures instruments are registered separately after
+# exact contract, board, roll and fee conventions have been audited.
