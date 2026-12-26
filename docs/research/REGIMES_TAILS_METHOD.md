@@ -18,7 +18,7 @@ Estimate observable state persistence, state durations, state-conditional forwar
 
 For each state sequence, estimate empirical conditional transition frequencies at lags 1, 5, 20, 60 and 240 observations. Store transition counts, origin counts, probabilities and Wilson score intervals. A row is conditional on the origin state; probabilities across destination states sum to one when origin support is nonzero.
 
-The lag-k estimate is a k-observation transition, not a one-step Markov transition iterated k times. Overlapping origin/destination pairs make uncertainty intervals optimistic under serial dependence; counts and intervals must be interpreted descriptively.
+The lag-k estimate is a k-observation transition, not a one-step Markov transition iterated k times. Origin-state support below 30 is flagged as sparse. Overlapping origin/destination pairs make Wilson intervals optimistic under serial dependence; counts and intervals must be interpreted descriptively.
 
 ## Duration estimates
 
@@ -32,7 +32,7 @@ For horizon h, forward cumulative log return is `log(P[t+h] / P[t])`. The condit
 
 For each series/state/horizon, report empirical quantiles, negative-return probability, and probabilities of crossing the unconditional horizon-specific q05/q95 thresholds. Tail severity is the mean forward return among observations beyond the relevant threshold. The same threshold definition is applied to every starting state for a given series and horizon, making state-conditional tail frequencies comparable.
 
-Wilson intervals quantify binomial uncertainty for tail-event probabilities. They do not correct for serial dependence, overlapping forward horizons or regime persistence. Quantile and severity estimates remain point estimates; rare extreme-state tails can have very weak support. The minimum-support flag is descriptive and does not delete observations.
+Wilson intervals quantify binomial uncertainty for tail-event probabilities. They do not correct for serial dependence, overlapping forward horizons or regime persistence. Quantile and severity estimates remain point estimates. In addition to a minimum state sample of 30, each tail side is separately flagged sparse until it contains at least 10 threshold events; this avoids calling a state sample usable merely because its total n is large. These support flags are descriptive and do not delete observations.
 
 ## Joint stress and tail behaviour
 
