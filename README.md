@@ -82,3 +82,25 @@ MOEX ISS access differs by data class and endpoint. The project uses the `candle
 ## Status
 
 Bootstrap phase. No validated forecasting model exists yet. Initial work is data discovery, candle ingestion and audit, not portfolio decisions.
+
+
+## Daily candle refresh and OHLC repair
+
+The MOEX transport uses Python's standard-library `urllib.request`, matching the working transport pattern in the frozen `pipeline` repository. TLS verification remains enabled and uses the Python/OS trust configuration. Retryable HTTP/network failures use bounded exponential backoff; malformed JSON or an invalid response shape is rejected.
+
+Initial historical download:
+
+```powershell
+python scripts/data/moex_probe.py
+python scripts/data/moex_download_candles.py --mode full --start 2010-01-01
+```
+
+Subsequent daily refresh:
+
+```powershell
+python scripts/data/moex_download_candles.py --mode update --overlap-days 14
+```
+
+Update mode re-fetches a rolling 14-calendar-day overlap so delayed and revised candles can replace previous observations. It also scans the existing series for invalid OHLC rows and requests those dates individually for repair. Only valid source candles are eligible to replace existing rows. The Parquet file is written atomically after the full instrument refresh succeeds; a failed request leaves the previous Parquet file untouched.
+
+The raw ISS response pages, candle borders, run report and per-series manifest are retained locally. A calendar-gap audit is deliberately not inferred from OHLC data alone: missing exchange sessions require an authoritative trading calendar. Unresolved invalid rows are reported in the manifest rather than silently filled.
