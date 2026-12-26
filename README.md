@@ -64,6 +64,7 @@ Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equi
 - `data/raw/`, `data/interim/`, `data/processed/` — local-only datasets.
 - `docs/data_audit/` — audit reports and data decisions.
 - `docs/research/` — research notes and experiment reports.
+- [Experimental journal](docs/experimental_log.md) — chronological record of experiments, data decisions and unresolved issues.
 - `src/generative_agent/` — reusable ingestion, audit and modelling code.
 - `scripts/` — command-line entry points.
 - `llm_memory/` — agent role, governance, skills and current state.
@@ -86,7 +87,6 @@ MOEX ISS access differs by data class and endpoint. The project uses the `candle
 ## Status
 
 Bootstrap phase. No validated forecasting model exists yet. Initial work is data discovery, candle ingestion and audit, not portfolio decisions.
-
 
 ## Daily candle refresh and OHLC repair
 
@@ -111,7 +111,6 @@ Update mode re-fetches a rolling 14-calendar-day overlap so delayed and revised 
 
 The raw ISS response pages, candle borders, run report and per-series manifest are retained locally. A calendar-gap audit is deliberately not inferred from OHLC data alone: missing exchange sessions require an authoritative trading calendar. Unresolved invalid rows are reported in the manifest rather than silently filled.
 
-
 ### Exporting the probe result to Markdown
 
 After running `python scripts/data/moex_probe.py`, create a compact report for review from GitHub:
@@ -121,3 +120,4 @@ python scripts/reports/moex_probe_to_markdown.py
 ```
 
 Default output: `docs/data_audit/moex_probe_report.md`. Commit and push this Markdown report so it can be reviewed without sharing the full local JSON. Custom paths are supported with `--input` and `--output`.
+`
