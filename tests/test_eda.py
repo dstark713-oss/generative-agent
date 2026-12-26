@@ -37,7 +37,7 @@ def test_dependencies_use_inner_join_and_lag_signs():
     prices=sample_prices()
     prices["a"]=prices["a"].iloc[::2]
     rets=returns_of(prices)
-    corr,lag=dependencies(rets,3)
+    corr,lag,_=dependencies(rets,3)
     assert int(corr.iloc[0].n_common)==len(rets["a"].index.intersection(rets["b"].index))
     assert set(lag.lag_b_sessions)=={-3,-2,-1,0,1,2,3}
 
