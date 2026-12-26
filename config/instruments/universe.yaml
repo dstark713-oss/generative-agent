@@ -9,7 +9,19 @@ research_series:
     market: index
     board: null
     data_class: index
-    role: equity_market_aggregate
+    role: equity_market_aggregate_price
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: mcftr
+    name: MOEX Russia Index Total Return
+    venue: MOEX
+    secid: MCFTR
+    engine: stock
+    market: index
+    board: null
+    data_class: total_return_index
+    role: equity_market_aggregate_total_return
     expected_frequency: daily
     candle_interval: 24
     enabled: true
@@ -45,12 +57,24 @@ research_series:
     market: index
     board: null
     data_class: index
-    role: government_bond_market_aggregate
+    role: government_bond_market_aggregate_price
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: rgb_itr
+    name: RGBI Total Return Index
+    venue: MOEX
+    secid: RGBITR
+    engine: stock
+    market: index
+    board: null
+    data_class: total_return_index
+    role: government_bond_market_aggregate_total_return
     expected_frequency: daily
     candle_interval: 24
     enabled: true
 
-# Board is deliberately unset until the live probe confirms whether a
-# market-level or board-specific candle route is canonical for each series.
-# Tradable ETF and futures instruments are registered separately after
-# exact contract, board, roll and fee conventions have been audited.
+# Board is deliberately unset until the live probe confirms the canonical
+# market-level or board-specific candle route for each series.
+# ETF and futures contracts are registered separately after their own
+# identity, board, roll, fee and adjustment conventions are audited.
