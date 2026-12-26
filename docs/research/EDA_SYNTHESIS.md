@@ -188,16 +188,16 @@ The EDA supports the following conceptual information groups, without freezing a
 
 Historical estimates should inform and constrain the reasoning layer, not be copied blindly as future probabilities. The LLM remains responsible for combining current world evidence, empirical base rates and model uncertainty into a forecast vintage.
 
-## 10. Next research module
+## 10. Research handoff: implementation status
 
-A separate regimes_tails research module is the appropriate next step. It should read the existing local processed price data independently and must not modify or extend research/eda.py.
+The approved first version is implemented as a separate `regimes_tails` module. It reads the configured local processed price series independently and does not modify or extend `research/eda.py`.
 
-Its first version should use transparent empirical/conditional statistics rather than ML:
-- construct explicit volatility-state sequences;
-- estimate transition matrices and state durations;
-- estimate conditional return and tail distributions;
-- estimate joint stress/tail behaviour;
-- report support counts and uncertainty;
-- export research artifacts that can later inform the approved forecast JSON contract.
+- Module: `src/generative_agent/research/regimes_tails.py`
+- Configuration: `config/research/regimes_tails.yaml`
+- Runner: `scripts/research/run_regimes_tails.py`
+- Tests: `tests/test_regimes_tails.py`
+- Estimator notes: `docs/research/REGIMES_TAILS_METHOD.md`
 
-The state taxonomy, estimator choices, minimum support rules, uncertainty method and artifact schema must be designed and approved before implementation.
+The implementation uses empirical volatility buckets, transition counts/probabilities, spell-duration summaries with censoring, conditional forward-return distributions and joint-tail event frequencies. No ML, regime classifier, strategy, backtest or walk-forward experiment is included.
+
+The first version of the versioned forecast input contract is also established at `schemas/probability_input/v0.schema.json`, with its semantics documented in `docs/research/PROBABILITY_INPUT_CONTRACT.md`. The empirical module does not silently populate forecast probabilities: historical evidence and forward scenario beliefs remain separate layers.
