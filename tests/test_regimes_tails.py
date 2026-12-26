@@ -68,7 +68,9 @@ def test_joint_tail_uses_exact_date_alignment_and_flags_sparse_support():
     ra = rng.normal(0, .01, len(dates))
     rb = .5 * ra + rng.normal(0, .01, len(dates))
     pa = pd.Series(100 * np.exp(np.cumsum(ra)), index=dates, name="a")
-    keep = np.ones(len(dates), dtype=bool)\n    keep[[3, 10]] = False\n    pb = pd.Series(100 * np.exp(np.cumsum(rb))[keep], index=dates[keep], name="b")
+    keep = np.ones(len(dates), dtype=bool)
+    keep[[3, 10]] = False
+    pb = pd.Series(100 * np.exp(np.cumsum(rb))[keep], index=dates[keep], name="b")
     prices = {"a": pa, "b": pb}
     states, _, _ = volatility_states(prices, 20, [.5, .8, .95])
     out = joint_tail_tables(prices, states, [5], set(), .05, .95, 30)
