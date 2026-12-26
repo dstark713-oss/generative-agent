@@ -1,0 +1,72 @@
+# Generative Agent
+
+Open research project for probabilistic modelling and generation of financial-market trajectories.
+
+The system studies how observable economic and market conditions may evolve, how those conditions transmit across instruments, and what joint future price paths are consistent with the available evidence. It is not a price-point prediction service and does not claim that an LLM can infer calibrated probabilities by intuition.
+
+## Research scope
+
+Initial market coverage:
+
+| Research series | MOEX identifier | Role |
+|---|---|---|
+| IMOEX | `IMOEX` | Russian equity-market aggregate |
+| Gold / RUB | `GLDRUB_TOM` | Gold priced in rubles |
+| CNY / RUB | `CNYRUB_TOM` | Yuan-ruble FX market |
+| RGBI | `RGBI` | Russian government-bond index |
+
+The research series are not automatically investable instruments. ETF and futures contracts will be catalogued separately, with their own fees, roll, basis, expiry, liquidity and trading-session properties.
+
+Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equity sectors and issuers when a research question requires them. The research universe must not be restricted to a Quant ranking.
+
+## Research cycle
+
+1. **Data foundation** — point-in-time observations, source metadata, calendars, instrument identity and reproducible ingestion.
+2. **Data audit** — coverage, duplicates, gaps, OHLC invariants, stale values, corporate actions, contract changes and revisions.
+3. **World representation** — macro-financial state variables and explicit epistemic uncertainty.
+4. **Transmission research** — testable causal hypotheses across macro factors, sectors and instruments.
+5. **Probabilistic forecasting** — distributions and event probabilities anchored in evidence and empirical base rates.
+6. **Joint path generation** — coherent multivariate OHLC paths over 240 sessions, evaluated at 5/20/60/120/240 sessions.
+7. **Portfolio-space analysis** — evaluate broad feasible allocations against owner objectives; no execution.
+8. **Calibration** — compare each forecast vintage with realized outcomes every five trading sessions.
+
+## Principles
+
+- No invented or hand-waved probabilities. Forecasts must carry evidence, assumptions, horizon, uncertainty and calibration status.
+- Separate aleatory uncertainty (randomness conditional on a model) from epistemic uncertainty (uncertainty about the model, parameters and world).
+- More Monte Carlo paths reduce simulation error, not epistemic uncertainty.
+- Preserve forecast vintages and point-in-time information. No look-ahead leakage.
+- Do not silently fill missing observations or splice incompatible instruments.
+- Keep raw data out of Git. Commit code, schemas, metadata, audit reports and reproducible research artifacts only.
+- Public code and methods do not grant redistribution rights for exchange or vendor data.
+- No live trading, broker execution or investment advice.
+- Existing `pipeline` research is a frozen knowledge archive, not a runtime dependency.
+
+## Repository map
+
+- `config/` — instrument and source registries.
+- `data/raw/`, `data/interim/`, `data/processed/` — local-only datasets.
+- `docs/data_audit/` — audit reports and data decisions.
+- `docs/research/` — research notes and experiment reports.
+- `src/generative_agent/` — reusable ingestion, audit and modelling code.
+- `scripts/` — command-line entry points.
+- `llm_memory/` — agent role, governance, skills and current state.
+
+## First run
+
+Python 3.11+.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python scripts/data/moex_probe.py
+python scripts/data/moex_download_indices.py --start 2010-01-01
+python scripts/audit/run_data_audit.py
+```
+
+MOEX ISS access differs by data class. Exchange index history is publicly available; full historical security trade data is subscription-controlled. The initial ingestion scripts must report access limitations explicitly rather than substitute another source silently. See [MOEX ISS documentation](https://docshub.moex.com/docs/protocols/ISS/developer_guide/response_format).
+
+## Status
+
+Bootstrap phase. No validated forecasting model exists yet. Initial work is data discovery, ingestion and audit, not portfolio decisions.
