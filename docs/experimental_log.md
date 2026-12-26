@@ -34,3 +34,24 @@ This is the project evidence log, not agent memory or a narrative status summary
 **Interpretation**
 - The data is sufficiently clean to proceed with exploratory research that respects the limitations above.
 - The unresolved calendar questions are recorded, not a reason to restart the entire audit for every subsequent experiment.
+
+## 2026-12-26 — Historical RGBI/RGBITR weekend observations (2003) checked
+
+**Question**
+- Why do RGBI and RGBITR contain observations dated Saturday 2003-01-04 and Sunday 2003-01-05?
+
+**Evidence found**
+- A 2004 MICEX announcement states that RGBI had been calculated since 2003-01-01, that the index family included the total-return index, and that index calculations were performed continuously during bond trading as constituent-bond transactions occurred. Initial index values were set as of 2002-12-31. Source: [MICEX announcement, 2004-11-29](https://mondovisione.com/media-and-resources/news/micex-begins-to-calculate-indices-of-russian-government-bonds/).
+- A historical daily RGBI series attributed to Moscow Exchange independently lists 2003-01-04 = 100.16 and 2003-01-05 = 100.88, followed by 2003-01-08 = 101.03. It also contains another Saturday observation, 2003-06-21. Source: [Forecast Economy, RGBI 2003](https://forecasteconomy.com/russia/indicator/rgbi/2003).
+- MOEX's current index descriptions confirm the 2002-12-31 base date/value convention. Current weekend calculation sessions introduced in 2026 explain modern weekend records, but do not by themselves explain the 2003 records.
+
+**Conclusion**
+- The 2003 weekend dates are not isolated malformed timestamps introduced by our downloader: they appear in an independently published historical RGBI series attributed to MOEX, and the index itself was calculated from the start of 2003.
+- The exact operational reason for those specific 2003 weekend observations was not established from the available public documentation. Do not claim that normal weekend bond trading occurred, and do not delete or shift the observations.
+- For research, preserve the source dates and values as published. Calendar/session interpretation remains metadata, not a reason to mutate the price history.
+
+**Decision**
+- Close the 2003 weekend-date anomaly as non-blocking for the current research phase.
+- No data repair, date shifting, weekend-row deletion or broad re-audit required.
+- Keep instrument-specific calendar semantics and live freshness checks as a later Data Foundation task.
+
