@@ -104,3 +104,14 @@ python scripts/data/moex_download_candles.py --mode update --overlap-days 14
 Update mode re-fetches a rolling 14-calendar-day overlap so delayed and revised candles can replace previous observations. It also scans the existing series for invalid OHLC rows and requests those dates individually for repair. Only valid source candles are eligible to replace existing rows. The Parquet file is written atomically after the full instrument refresh succeeds; a failed request leaves the previous Parquet file untouched.
 
 The raw ISS response pages, candle borders, run report and per-series manifest are retained locally. A calendar-gap audit is deliberately not inferred from OHLC data alone: missing exchange sessions require an authoritative trading calendar. Unresolved invalid rows are reported in the manifest rather than silently filled.
+
+
+### Exporting the probe result to DOCX
+
+After running `python scripts/data/moex_probe.py`, create a concise Word report (instead of sharing the full JSON):
+
+```powershell
+python scripts/reports/moex_probe_to_docx.py
+```
+
+Default output: `data/interim/moex_probe_report.docx`. Custom paths are supported with `--input` and `--output`.
