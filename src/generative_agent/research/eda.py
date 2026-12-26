@@ -200,6 +200,123 @@ def relative_strength(returns: dict[str, pd.Series], horizons: list[int], exclud
     return pd.DataFrame(rows)
 
 
+def historical_momentum(returns: dict[str, pd.Series], horizons: list[int], quantiles: list[float]) -> pd.DataFrame:
+    """Summarize the full historical distribution of trailing cumulative returns."""
+    rows = []
+    for sid, ret in returns.items():
+        for h in horizons:
+            values = ret.rolling(h, min_periods=h).sum().dropna()
+            if values.empty:
+                continue
+            row: dict[str, Any] = {
+                "series": sid, "horizon": h, "n_observations": len(values),
+                "mean": float(values.mean()), "median": float(values.median()),
+                "positive_share": float((values > 0).mean()),
+                "negative_share": float((values < 0).mean()),
+                "min": float(values.min()), "max": float(values.max()),
+            }
+            for q in quantiles:
+                row[f"q{int(q * 100):02d}"] = float(values.quantile(q))
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def historical_relative_strength(
+    returns: dict[str, pd.Series], horizons: list[int], excluded: set[frozenset[str]],
+) -> pd.DataFrame:
+    """Summarize historical rolling relative-return distributions and leadership spells."""
+    rows = []
+    ids = list(returns)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if frozenset((a, b)) in excluded:
+                continue
+            pair = pd.concat([returns[a].rename("a"), returns[b].rename("b")], axis=1, join="inner").dropna()
+            if pair.empty:
+                continue
+            rs = pair.a - pair.b
+            positive_runs = run_lengths((rs > 0).to_numpy())
+            negative_runs = run_lengths((rs < 0).to_numpy())
+            daily = {
+                "asset_a": a, "asset_b": b, "n_common": len(rs),
+                "rs_positive_share": float((rs > 0).mean()),
+                "rs_negative_share": float((rs < 0).mean()),
+                "daily_rs_sign_persistence": float(np.mean(np.sign(rs.to_numpy()[1:]) == np.sign(rs.to_numpy()[:-1]))) if len(rs) > 1 else float("nan"),
+                "positive_leadership_episode_count": len(positive_runs),
+                "negative_leadership_episode_count": len(negative_runs),
+                "positive_leadership_median_days": float(np.median(positive_runs)) if positive_runs else 0.0,
+                "negative_leadership_median_days": float(np.median(negative_runs)) if negative_runs else 0.0,
+                "positive_leadership_max_days": max(positive_runs, default=0),
+                "negative_leadership_max_days": max(negative_runs, default=0),
+            }
+            for h in horizons:
+                values = rs.rolling(h, min_periods=h).sum().dropna()
+                if values.empty:
+                    continue
+                row = dict(daily)
+                row.update({
+                    "horizon": h, "n_horizon_observations": len(values),
+                    "rs_mean": float(values.mean()), "rs_median": float(values.median()),
+                    "rs_positive_share": float((values > 0).mean()),
+                    "rs_negative_share": float((values < 0).mean()),
+                    "rs_q05": float(values.quantile(.05)), "rs_q25": float(values.quantile(.25)),
+                    "rs_q75": float(values.quantile(.75)), "rs_q95": float(values.quantile(.95)),
+                    "rs_min": float(values.min()), "rs_max": float(values.max()),
+                })
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def conditional_forward_outcomes(
+    returns: dict[str, pd.Series], horizons: list[int],
+    excluded: set[frozenset[str]],
+) -> pd.DataFrame:
+    """Describe forward outcomes conditional on trailing MOM or RS quintiles.
+
+    Quintiles are retrospective full-sample descriptive buckets, not point-in-time
+    trading signals. Forward windows overlap; counts are not independent samples.
+    """
+    rows = []
+
+    def add_condition(kind: str, label: str, signal: pd.Series, forward: pd.Series, h: int) -> None:
+        sample = pd.concat([signal.rename("signal"), forward.rename("forward")], axis=1).dropna()
+        if len(sample) < 10:
+            return
+        buckets = np.ceil(sample.signal.rank(method="first", pct=True) * 5).clip(1, 5).astype(int)
+        sample = sample.assign(signal_quintile=buckets)
+        for bucket, group in sample.groupby("signal_quintile", sort=True):
+            outcomes = group.forward
+            rows.append({
+                "signal_type": kind, "series_or_pair": label, "horizon": h,
+                "signal_quintile": int(bucket), "n": len(group),
+                "signal_median": float(group.signal.median()),
+                "forward_mean": float(outcomes.mean()),
+                "forward_median": float(outcomes.median()),
+                "forward_positive_share": float((outcomes > 0).mean()),
+                "forward_q05": float(outcomes.quantile(.05)),
+                "forward_q95": float(outcomes.quantile(.95)),
+            })
+
+    for sid, ret in returns.items():
+        for h in horizons:
+            signal = ret.rolling(h, min_periods=h).sum()
+            forward = ret.shift(-1).rolling(h, min_periods=h).sum().shift(-(h - 1))
+            add_condition("momentum", sid, signal, forward, h)
+
+    ids = list(returns)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            if frozenset((a, b)) in excluded:
+                continue
+            pair = pd.concat([returns[a].rename("a"), returns[b].rename("b")], axis=1, join="inner").dropna()
+            rs = pair.a - pair.b
+            label = f"{a}_vs_{b}"
+            for h in horizons:
+                signal = rs.rolling(h, min_periods=h).sum()
+                forward = rs.shift(-1).rolling(h, min_periods=h).sum().shift(-(h - 1))
+                add_condition("relative_strength", label, signal, forward, h)
+    return pd.DataFrame(rows)
+
 def _lag_correlations(x: np.ndarray, y: np.ndarray, lag_max: int) -> list[tuple[int, float, int]]:
     rows = []
     for lag in range(-lag_max, lag_max + 1):
@@ -427,6 +544,24 @@ Pairwise relative strength is the difference between aligned log returns, equiva
 
 {md_table(tables["relative_strength"])}
 
+### Historical RS distributions and leadership duration
+
+The following table summarizes rolling cumulative relative returns over the full aligned history. Leadership episode lengths are based on the sign of daily relative returns; horizon-level RS distributions are overlapping observations.
+
+{md_table(tables["historical_relative_strength"])}
+
+### Historical momentum distributions
+
+These are empirical distributions of rolling cumulative returns across the full available history, not forecasts.
+
+{md_table(tables["historical_momentum"])}
+
+### Forward outcomes conditional on prior momentum and relative strength
+
+Trailing MOM/RS signals are grouped into retrospective full-sample quintiles. The table describes the subsequent same-horizon return/relative return distribution. It is an exploratory conditional association, not a causal effect or a point-in-time backtest. Forward windows overlap, so observations are dependent.
+
+{md_table(tables["conditional_forward"])}
+
 ## 6. Cross-market dependencies
 
 Pearson and Spearman correlations use exact common dates. Downside correlation is calculated in both directions: conditioning on A being at or below its own 20th percentile and then on B being at or below its own 20th percentile. Both directional values are retained, alongside their mean. Joint-negative share counts simultaneous negative returns; joint-bottom-decile share counts observations where both series are in their own bottom deciles. These are sample summaries, not formal asymptotic tail-dependence coefficients.
@@ -501,6 +636,9 @@ def run(root:Path,config_path:Path|None=None,report_path:Path|None=None)->dict[s
     tables["volatility"],tables["high_volatility_episodes"]=volatility(prices,list(config["volatility_windows"]),list(config["high_vol_quantiles"]))
     excluded={frozenset(x) for x in config["excluded_rs_pairs"]}
     tables["relative_strength"]=relative_strength(rets,horizons,excluded)
+    tables["historical_momentum"]=historical_momentum(rets,horizons,list(config["distribution_quantiles"]))
+    tables["historical_relative_strength"]=historical_relative_strength(rets,horizons,excluded)
+    tables["conditional_forward"]=conditional_forward_outcomes(rets,horizons,excluded)
     tables["dependencies"],tables["lead_lag"],tables["lead_lag_summary"]=dependencies(
         rets, int(config["lead_lag_max_sessions"]),
         int(config.get("lead_lag_randomization_reps", 199)),
