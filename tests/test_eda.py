@@ -1,7 +1,7 @@
 from __future__ import annotations
 import numpy as np
 import pandas as pd
-from generative_agent.research.eda import dependencies, relative_strength, returns_of, univariate, volatility
+from generative_agent.research.eda import dependencies, relative_strength, regime_comparison, returns_of, structural, univariate, volatility
 
 
 def sample_prices():
@@ -40,3 +40,14 @@ def test_dependencies_use_inner_join_and_lag_signs():
     corr,lag=dependencies(rets,3)
     assert int(corr.iloc[0].n_common)==len(rets["a"].index.intersection(rets["b"].index))
     assert set(lag.lag_b_sessions)=={-3,-2,-1,0,1,2,3}
+
+
+def test_high_vol_regime_comparison_and_pelt_candidates():
+    prices=sample_prices()
+    rets=returns_of(prices)
+    regimes=regime_comparison(prices,rets)
+    assert len(regimes)==1
+    assert "corr_high_vol_either" in regimes.columns
+    breaks=structural(rets,120)
+    assert "pelt_return_mean_breaks" in breaks.columns
+    assert "pelt_abs_return_breaks" in breaks.columns

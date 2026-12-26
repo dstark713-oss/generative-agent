@@ -57,7 +57,7 @@ All cross-market calculations use exact timestamp intersections. There is no for
 
 ### 5. Structural stability
 
-The first implementation reports rolling mean and volatility ranges and a standardized cumulative-sum screening statistic. These are diagnostics, not calibrated break tests. It deliberately does not claim Bai-Perron or PELT break dates and does not automatically label economic regimes. Formal multiple-break inference, block-bootstrap uncertainty and sensitivity analysis remain a subsequent research extension.
+The first implementation reports rolling mean and volatility ranges and a standardized cumulative-sum screening statistic. These are diagnostics, not calibrated break tests. It deliberately does not claim Bai-Perron or PELT break dates and does not automatically label economic regimes. PELT is run on returns and absolute returns with a variance-scaled penalty and minimum segment length. These are candidate breakpoints, not validated economic regime boundaries. Block-bootstrap uncertainty, penalty sensitivity and formal Bai-Perron inference remain further research.
 
 ## Instrument-specific interpretation limits
 
@@ -68,12 +68,16 @@ The first implementation reports rolling mean and volatility ranges and a standa
 - Weekend and irregular timestamps are preserved as supplied. No authoritative exchange calendar is imposed.
 - Missing observations are not forward-filled. Cross-market sample sizes and coverage are reported explicitly.
 
+## High-volatility regime dependence
+
+The runner compares pairwise correlation, joint-negative frequency and relative-strength mean between observations where either series is in a trailing 90th-percentile 20-observation realized-volatility state and the remaining observations. This is a descriptive conditional comparison; sample sizes are shown and small stress subsets should not be over-interpreted.
+
 ## Research gaps
 
 1. Introduce an authoritative session calendar before interpreting gaps or cross-market timing.
 2. Decompose RUB gold into global gold and FX contributions using independently sourced series.
 3. Add block-bootstrap confidence intervals and rolling-window sensitivity for dependence measures.
-4. Implement formal multiple-break tests with explicit penalties, minimum segment lengths and corrected inference.
+4. Add formal Bai-Perron inference and sensitivity analysis for PELT penalties/minimum segment lengths.
 5. Keep price-return/total-return comparisons separate from cross-asset RS rankings.
 6. Treat EDA as empirical context and calibration evidence, not as a substitute for forward scenario reasoning.
 

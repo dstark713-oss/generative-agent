@@ -8,6 +8,7 @@ import math
 import numpy as np
 import pandas as pd
 import yaml
+import ruptures as rpt
 
 
 def read_yaml(path: Path) -> dict[str, Any]:
@@ -220,6 +221,19 @@ def dependencies(returns: dict[str, pd.Series], lag_max: int) -> tuple[pd.DataFr
     return pd.DataFrame(corr_rows),pd.DataFrame(lag_rows)
 
 
+def pelt_break_dates(series: pd.Series, min_segment: int) -> list[str]:
+    values = series.to_numpy(dtype=float)
+    values = values[np.isfinite(values)]
+    if len(values) < 2 * min_segment:
+        return []
+    variance = float(np.var(values))
+    if variance <= 0:
+        return []
+    penalty = 3.0 * math.log(len(values)) * variance
+    endpoints = rpt.Pelt(model="l2", min_size=min_segment, jump=5).fit(values.reshape(-1, 1)).predict(pen=penalty)
+    return [str(series.index[min(point, len(series)) - 1].date()) for point in endpoints[:-1]]
+
+
 def structural(returns: dict[str,pd.Series],window:int)->pd.DataFrame:
     rows=[]
     for sid,r in returns.items():
@@ -228,11 +242,54 @@ def structural(returns: dict[str,pd.Series],window:int)->pd.DataFrame:
         x=r.to_numpy()
         z=(x-x.mean())/x.std(ddof=1) if len(x)>2 and x.std(ddof=1)>0 else np.array([])
         cusum=float(np.max(np.abs(np.cumsum(z)))/math.sqrt(len(z))) if len(z) else float("nan")
+        mean_breaks=pelt_break_dates(r, max(30, window//4))
+        vol_breaks=pelt_break_dates(r.abs(), max(30, window//4))
         rows.append({"series":sid,"window":window,"n":len(r),"rolling_mean_latest":float(mean.dropna().iloc[-1]) if mean.notna().any() else float("nan"),
             "rolling_vol_latest":float(vol.dropna().iloc[-1]) if vol.notna().any() else float("nan"),
             "rolling_mean_range":float(mean.max()-mean.min()) if mean.notna().any() else float("nan"),
             "rolling_vol_range":float(vol.max()-vol.min()) if vol.notna().any() else float("nan"),
-            "cusum_mean_screen":cusum})
+            "cusum_mean_screen":cusum,"pelt_return_mean_breaks":"; ".join(mean_breaks),
+            "pelt_abs_return_breaks":"; ".join(vol_breaks)})
+    return pd.DataFrame(rows)
+
+
+def high_volatility_flags(prices: dict[str, pd.Series], window: int = 20, quantile: float = .90) -> dict[str, pd.Series]:
+    flags = {}
+    for sid, price in prices.items():
+        ret = np.log(price).diff()
+        rv = ret.rolling(window, min_periods=max(5, window//2)).std(ddof=1) * math.sqrt(252)
+        threshold = rv.expanding(min_periods=60).quantile(quantile).shift(1)
+        flags[sid] = (rv > threshold).fillna(False).rename(sid)
+    return flags
+
+
+def regime_comparison(prices: dict[str, pd.Series], returns: dict[str, pd.Series]) -> pd.DataFrame:
+    flags = high_volatility_flags(prices)
+    rows, ids = [], list(returns)
+    for i, a in enumerate(ids):
+        for b in ids[i+1:]:
+            pair = pd.concat([returns[a].rename("a"), returns[b].rename("b"),
+                              flags[a].rename("flag_a"), flags[b].rename("flag_b")],
+                             axis=1, join="inner").dropna()
+            if len(pair) < 60:
+                continue
+            stress = pair.flag_a.astype(bool) | pair.flag_b.astype(bool)
+            normal = ~stress
+            def corr(mask: pd.Series) -> float:
+                sample = pair.loc[mask, ["a", "b"]]
+                return float(np.corrcoef(sample.a, sample.b)[0, 1]) if len(sample) > 3 and sample.a.std() > 0 and sample.b.std() > 0 else float("nan")
+            stressed = pair.loc[stress]
+            calm = pair.loc[normal]
+            rows.append({
+                "asset_a": a, "asset_b": b, "n_common": len(pair),
+                "high_vol_either_days": int(stress.sum()), "normal_days": int(normal.sum()),
+                "corr_high_vol_either": corr(stress), "corr_normal": corr(normal),
+                "corr_difference": corr(stress)-corr(normal) if stress.sum()>3 and normal.sum()>3 else float("nan"),
+                "joint_negative_high_vol": float(((stressed.a<0)&(stressed.b<0)).mean()) if len(stressed) else float("nan"),
+                "joint_negative_normal": float(((calm.a<0)&(calm.b<0)).mean()) if len(calm) else float("nan"),
+                "rs_mean_high_vol": float((stressed.a-stressed.b).mean()) if len(stressed) else float("nan"),
+                "rs_mean_normal": float((calm.a-calm.b).mean()) if len(calm) else float("nan"),
+            })
     return pd.DataFrame(rows)
 
 
@@ -324,13 +381,19 @@ Lead-lag convention: positive lag compares A at t with B at t+lag. It does not e
 
 {md_table(lag)}
 
-## 7. Structural stability
+## 7. High-volatility regime dependence
 
-Rolling mean/volatility ranges quantify parameter variation. The standardized cumulative-sum maximum is a screening statistic, not a calibrated break test. This first implementation does not claim Bai-Perron or PELT break dates and does not assign economic regime labels. Candidate breaks require independent validation and economic interpretation.
+For each pair, the stress subset is defined when either series is flagged high-volatility by its own trailing 90th-percentile 20-observation realized-volatility threshold. Correlation, joint-negative frequency and relative-strength mean are compared between stress and non-stress observations. These conditional samples can be small and the comparison is descriptive, not causal.
+
+{md_table(tables["regime_comparison"])}
+
+## 8. Structural stability and candidate change points
+
+Rolling mean/volatility ranges and a standardized cumulative-sum statistic screen parameter instability. PELT is applied to returns (mean changes) and absolute returns (volatility-level changes), with a minimum segment length and a BIC-like variance-scaled penalty. Returned dates are candidate statistical change points, not economic regime boundaries. They require penalty/minimum-segment sensitivity, dependence-aware inference and economic validation.
 
 {md_table(tables["structural"])}
 
-## 8. Interpretation constraints
+## 9. Interpretation constraints
 
 - This is not a repeat of Data Audit. Load-time checks reject missing columns, duplicate timestamps, and non-positive closes.
 - IMOEX/MCFTR and RGBI/RGBITR are related index constructions, not independent markets.
@@ -343,7 +406,7 @@ Rolling mean/volatility ranges quantify parameter variation. The standardized cu
 - This pass does not apply block-bootstrap confidence intervals or multiple-testing corrections.
 - Historical EDA does not define future scenario probabilities. Those belong to the separate LLM scenario and forecast-contract layer.
 
-## 9. Research gaps
+## 10. Research gaps
 
 1. Add an authoritative session calendar before interpreting gaps or cross-market timing.
 2. Decompose RUB gold into global gold and FX contributions using independent series.
@@ -352,7 +415,7 @@ Rolling mean/volatility ranges quantify parameter variation. The standardized cu
 5. Keep price-return/total-return comparisons separate from cross-asset RS rankings.
 6. Use EDA as empirical context and calibration evidence, not as a substitute for forward scenario reasoning.
 
-## 10. Reproducibility
+## 11. Reproducibility
 
 Run from the repository root:
 
@@ -374,6 +437,7 @@ def run(root:Path,config_path:Path|None=None,report_path:Path|None=None)->dict[s
     tables["relative_strength"]=relative_strength(rets,horizons,excluded)
     tables["dependencies"],tables["lead_lag"]=dependencies(rets,int(config["lead_lag_max_sessions"]))
     tables["structural"]=structural(rets,int(config["structural_window"]))
+    tables["regime_comparison"]=regime_comparison(prices,rets)
     out=root/config["output_dir"]
     out.mkdir(parents=True,exist_ok=True)
     outputs={}
