@@ -10,10 +10,12 @@ Initial market coverage:
 
 | Research series | MOEX identifier | Data class | Role |
 |---|---|---|---|
-| IMOEX | `IMOEX` | Index candles | Russian equity-market aggregate |
+| IMOEX | `IMOEX` | Price index candles | Russian equity-market aggregate |
+| MCFTR | `MCFTR` | Total-return index candles | Russian equity-market total return |
 | Gold / RUB | `GLDRUB_TOM` | Currency-market candles | Gold priced in rubles |
 | CNY / RUB | `CNYRUB_TOM` | Currency-market candles | Yuan-ruble FX market |
-| RGBI | `RGBI` | Index candles | Russian government-bond index |
+| RGBI | `RGBI` | Price index candles | Russian government-bond aggregate |
+| RGBITR | `RGBITR` | Total-return index candles | Russian government-bond total return |
 
 All four series enter the initial Data Foundation. They are ingested through the MOEX ISS `candles` endpoint using daily candles (`interval=24`), not the `history` endpoint. The exact SECID, engine, market, board and available candle range remain subject to live probing.
 
@@ -88,12 +90,14 @@ Bootstrap phase. No validated forecasting model exists yet. Initial work is data
 
 The MOEX transport uses Python's standard-library `urllib.request`, matching the working transport pattern in the frozen `pipeline` repository. TLS verification remains enabled and uses the Python/OS trust configuration. Retryable HTTP/network failures use bounded exponential backoff; malformed JSON or an invalid response shape is rejected.
 
-Initial historical download:
+Initial full-history download (each series resolves its own earliest available date from candleborders):
 
 ```powershell
 python scripts/data/moex_probe.py
 python scripts/data/moex_download_candles.py --mode full
 ```
+
+Use `--start YYYY-MM-DD` only when intentionally imposing a later lower bound. If MOEX does not return a usable start bound for interval 24, that instrument fails closed instead of silently falling back to an arbitrary date.
 
 Subsequent daily refresh:
 
