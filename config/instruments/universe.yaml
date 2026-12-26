@@ -1,4 +1,4 @@
-version: 1
+version: 2
 base_currency: RUB
 research_series:
   - id: imoex
@@ -7,9 +7,11 @@ research_series:
     secid: IMOEX
     engine: stock
     market: index
+    board: null
+    data_class: index
     role: equity_market_aggregate
     expected_frequency: daily
-    public_history_expected: true
+    candle_interval: 24
     enabled: true
   - id: gold_rub
     name: Gold / RUB
@@ -17,9 +19,11 @@ research_series:
     secid: GLDRUB_TOM
     engine: currency
     market: selt
-    role: commodity_fx_cross
+    board: null
+    data_class: commodity_fx
+    role: gold_rub_price
     expected_frequency: daily
-    public_history_expected: false
+    candle_interval: 24
     enabled: true
   - id: cny_rub
     name: CNY / RUB
@@ -27,9 +31,11 @@ research_series:
     secid: CNYRUB_TOM
     engine: currency
     market: selt
+    board: null
+    data_class: fx
     role: fx
     expected_frequency: daily
-    public_history_expected: false
+    candle_interval: 24
     enabled: true
   - id: rgbi
     name: RGBI Government Bond Index
@@ -37,10 +43,14 @@ research_series:
     secid: RGBI
     engine: stock
     market: index
+    board: null
+    data_class: index
     role: government_bond_market_aggregate
     expected_frequency: daily
-    public_history_expected: true
+    candle_interval: 24
     enabled: true
 
+# Board is deliberately unset until the live probe confirms whether a
+# market-level or board-specific candle route is canonical for each series.
 # Tradable ETF and futures instruments are registered separately after
 # exact contract, board, roll and fee conventions have been audited.

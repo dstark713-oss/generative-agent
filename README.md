@@ -8,16 +8,28 @@ The system studies how observable economic and market conditions may evolve, how
 
 Initial market coverage:
 
-| Research series | MOEX identifier | Role |
-|---|---|---|
-| IMOEX | `IMOEX` | Russian equity-market aggregate |
-| Gold / RUB | `GLDRUB_TOM` | Gold priced in rubles |
-| CNY / RUB | `CNYRUB_TOM` | Yuan-ruble FX market |
-| RGBI | `RGBI` | Russian government-bond index |
+| Research series | MOEX identifier | Data class | Role |
+|---|---|---|---|
+| IMOEX | `IMOEX` | Index candles | Russian equity-market aggregate |
+| Gold / RUB | `GLDRUB_TOM` | Currency-market candles | Gold priced in rubles |
+| CNY / RUB | `CNYRUB_TOM` | Currency-market candles | Yuan-ruble FX market |
+| RGBI | `RGBI` | Index candles | Russian government-bond index |
+
+All four series enter the initial Data Foundation. They are ingested through the MOEX ISS `candles` endpoint using daily candles (`interval=24`), not the `history` endpoint. The exact SECID, engine, market, board and available candle range remain subject to live probing.
 
 The research series are not automatically investable instruments. ETF and futures contracts will be catalogued separately, with their own fees, roll, basis, expiry, liquidity and trading-session properties.
 
 Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equity sectors and issuers when a research question requires them. The research universe must not be restricted to a Quant ranking.
+
+## Data ingestion design
+
+- One shared ingestion and storage contract for all initial series.
+- Instrument metadata and endpoint routing are registry-driven; index and currency/commodity-FX series are not assumed to share the same engine, market or board.
+- Probe metadata and `candleborders` before downloading. Record the available intervals and date ranges rather than assuming ten or fifteen years exist.
+- Download HLOCV candles with `interval=24`, retaining raw ISS JSON pages and a manifest for every series.
+- Paginate with `start` and `limit`; never silently treat an empty or denied response as a zero-activity market day.
+- Keep source timestamps (`begin`, `end`) and original OHLCV fields. Do not synthesize candles from history rows.
+- A daily candle is an exchange-calculated aggregate, not a tick/trade archive. Its session and board semantics must be audited before cross-series alignment.
 
 ## Research cycle
 
@@ -61,12 +73,12 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 python scripts/data/moex_probe.py
-python scripts/data/moex_download_indices.py --start 2010-01-01
+python scripts/data/moex_download_candles.py --start 2010-01-01 --interval 24
 python scripts/audit/run_data_audit.py
 ```
 
-MOEX ISS access differs by data class. Exchange index history is publicly available; full historical security trade data is subscription-controlled. The initial ingestion scripts must report access limitations explicitly rather than substitute another source silently. See [MOEX ISS documentation](https://docshub.moex.com/docs/protocols/ISS/developer_guide/response_format).
+MOEX ISS access differs by data class and endpoint. The project uses the `candles` and `candleborders` methods for price bars; it does not use `/history` to construct OHLC. Actual candle availability and access must be established by the live probe for each instrument. See [MOEX ISS candle method](https://docshub.moex.com/docs/protocols/ISS/stock/stock_candles/iss_engines_stock_markets_shares_securities_candles) and [MOEX ISS getting started](https://docshub.moex.com/docs/protocols/ISS/developer_guide/getting_started).
 
 ## Status
 
-Bootstrap phase. No validated forecasting model exists yet. Initial work is data discovery, ingestion and audit, not portfolio decisions.
+Bootstrap phase. No validated forecasting model exists yet. Initial work is data discovery, candle ingestion and audit, not portfolio decisions.

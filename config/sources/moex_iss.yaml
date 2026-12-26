@@ -1,16 +1,33 @@
 source_id: moex_iss
 name: Moscow Exchange Information and Statistical Server
 base_url: https://iss.moex.com/iss
-documentation: https://docshub.moex.com/docs/protocols/ISS/developer_guide/response_format
+documentation:
+  getting_started: https://docshub.moex.com/docs/protocols/ISS/developer_guide/getting_started
+  candles: https://docshub.moex.com/docs/protocols/ISS/stock/stock_candles/iss_engines_stock_markets_shares_securities_candles
+  candleborders: https://docshub.moex.com/docs/protocols/ISS/stock/stock_candles/iss_engines_stock_markets_shares_securities_candleborders
 transport: HTTPS
 format: JSON
-pagination: start_limit_cursor
+price_data_method: candles
+availability_method: candleborders
+default_interval: 24
+intervals:
+  1: 1_minute
+  10: 10_minutes
+  60: 1_hour
+  24: 1_day
+  7: 1_week
+  31: 1_month
+  4: 1_quarter
+pagination:
+  parameters: [start, limit]
+  page_size: 500
 rate_limit:
   requests_per_second: 2
   retries: 5
   backoff_seconds: [1, 2, 4, 8, 16]
 access_notes:
-  - Historical index data is publicly available.
-  - Historical security trade data is subscription-controlled.
-  - Real-time market data access differs from historical access.
+  - Candle availability is instrument-, engine-, market-, board- and interval-specific.
+  - Probe candleborders before requesting a full date range.
+  - Do not assume that historical candles and historical trade-result endpoints have identical access rules.
+  - Preserve raw JSON pages and source timestamps.
   - Never replace a denied MOEX series with another source without recording a source change.
