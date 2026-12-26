@@ -147,15 +147,9 @@ def process_instrument(instrument: dict, args: argparse.Namespace) -> dict:
 
     existing = pd.read_parquet(parquet_path) if args.mode == "update" and parquet_path.exists() else pd.DataFrame()
     till = args.till
-    if args.mode == "update" and not existing.empty and "begin" in existing:
-        latest = pd.to_datetime(existing["begin"], errors="coerce").max()
-        if pd.isna(latest):
-            raise ValueError(f"{secid}: existing parquet has no valid candle timestamps")
-        start = max(date.fromisoformat(args.start), latest.date() - timedelta(days=args.overlap_days))
-    else:
-        start = date.fromisoformat(args.start)
-    start_text = start.isoformat()
 
+    # Resolve each series' own earliest available date from candleborders.
+    # No common-start truncation or cross-series calendar synchronization occurs.
     borders_payload = request_json(
         instrument_url(instrument, "candleborders"),
         {"iss.meta": "off"}, delay=args.delay,
@@ -165,6 +159,19 @@ def process_instrument(instrument: dict, args: argparse.Namespace) -> dict:
     )
     borders = rows_from_block(borders_payload, "borders") if "borders" in borders_payload else []
     durations = rows_from_block(borders_payload, "durations") if "durations" in borders_payload else []
+    available_start = earliest_available_start(borders, args.interval)
+    requested_floor = date.fromisoformat(args.start) if args.start else available_start
+
+    if args.mode == "update" and not existing.empty and "begin" in existing:
+        latest = pd.to_datetime(existing["begin"], errors="coerce").max()
+        if pd.isna(latest):
+            raise ValueError(f"{secid}: existing parquet has no valid candle timestamps")
+        start = max(requested_floor, latest.date() - timedelta(days=args.overlap_days))
+    else:
+        start = requested_floor
+    if start > date.fromisoformat(till):
+        raise ValueError(f"{secid}: resolved start {start} is later than till={till}")
+    start_text = start.isoformat()
 
     downloaded = fetch_range(
         instrument, start_text, till, args.interval, args.page_size,
@@ -205,7 +212,7 @@ def process_instrument(instrument: dict, args: argparse.Namespace) -> dict:
         "engine": instrument["engine"], "market": instrument["market"],
         "board": instrument.get("board"), "data_class": instrument["data_class"],
         "source": "MOEX ISS", "endpoint": "candles", "interval": args.interval,
-        "mode": args.mode, "requested_from": start_text, "requested_till": till,
+        "mode": args.mode, "requested_from": start_text, "requested_till": till,\n        "earliest_candleborder_start": available_start.isoformat(),\n        "start_resolution": "explicit_override" if args.start else "earliest_candleborder_for_interval",
         "retrieved_rows_this_run": len(fresh),
         "repair_dates_requested": repaired_dates,
         "repair_rows_retrieved": len(repairs),
@@ -227,17 +234,18 @@ def process_instrument(instrument: dict, args: argparse.Namespace) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="MOEX ISS daily candles: full download or rolling daily update.")
     parser.add_argument("--mode", choices=("full", "update"), default="full")
-    parser.add_argument("--start", default="2010-01-01")
+    parser.add_argument("--start", default=None, help="Optional explicit lower date; default is each series' earliest candleborders date")
     parser.add_argument("--till", default=date.today().isoformat())
     parser.add_argument("--interval", type=int, default=INTERVAL, choices=(24,))
     parser.add_argument("--page-size", type=int, default=PAGE_SIZE)
     parser.add_argument("--overlap-days", type=int, default=14)
     parser.add_argument("--delay", type=float, default=0.5)
     args = parser.parse_args()
-    date.fromisoformat(args.start)
+    if args.start is not None:
+        date.fromisoformat(args.start)
+        if args.start > args.till:
+            parser.error("--start must not be later than --till")
     date.fromisoformat(args.till)
-    if args.start > args.till:
-        parser.error("--start must not be later than --till")
     if not 1 <= args.page_size <= 500:
         parser.error("--page-size must be between 1 and 500")
     if args.overlap_days < 1:
