@@ -55,3 +55,47 @@ This is the project evidence log, not agent memory or a narrative status summary
 - No data repair, date shifting, weekend-row deletion or broad re-audit required.
 - Keep instrument-specific calendar semantics and live freshness checks as a later Data Foundation task.
 
+## 2026-12-26 — Initial operating assumptions for the Generative Agent
+
+**Current starting point**
+- The agent starts at capability/representation level 0. Its initial world representation consists of current news and external sources plus an accumulating knowledge pool. Quant signals are an additional input.
+- Do not require a complete macroeconomic ontology, latent-state model, causal graph or prebuilt world model before the agent can operate.
+- The agent is expected to form and investigate hypotheses as it works. The world representation and data foundation may expand in response to identified explanatory gaps and research needs.
+- Broad agent freedom at this early stage is an explicit architectural assumption: the agent may interpret narratives, form hypotheses, seek evidence, identify missing data and propose research directions. The architecture and governance will become more constrained as evidence, calibration requirements and operational experience accumulate.
+- Freedom to research and hypothesize does not itself authorize unreviewed changes to production code, methodology or capital execution.
+
+**Initial reasoning-to-allocation workflow**
+1. Ingest Quant signals and independently gather/review relevant news, sources and accumulated knowledge.
+2. Assess the instruments and construct a probabilistic forecast representation for each relevant research series/instrument.
+3. Produce a JSON forecast contract containing the probability matrix/distributions required by the path generator.
+4. Generate instrument trajectories and joint market paths.
+5. Evaluate portfolio variants across the generated ensemble, select a candidate allocation and reduce risk when the resulting risk profile requires it.
+
+**Forecast contract status**
+- The intended interface is conceptually a JSON object carrying probabilistic assessments from the reasoning layer to the trajectory generator.
+- An illustrative set of possible fields discussed includes probability of positive return, upper/lower return quantiles, volatility increase/decrease and trajectory asymmetry, evaluated by instrument and forecast horizon.
+- These examples illustrate the principle only. They are not an approved field list, probability taxonomy, schema or final contract. No schema is introduced or frozen by this journal entry.
+- The user will provide or reconstruct the agreed probability-matrix skeleton. The reasoning layer can then develop its contents into a generator-ready contract in a separate design discussion.
+
+**Research series versus investable instruments**
+- Initial research/reference series:
+  - Equity: IMOEX and MCFTR.
+  - Government bonds: RGBI and RGBITR.
+  - FX and gold: CNYRUB_TOM and GLDRUB_TOM.
+- Initial instruments considered for real portfolio allocation:
+  - Equity: SBMX, IMOEXF and MIX.
+  - Government bonds: SBLB, SBGB and RGBIF.
+  - CNY/RUB and gold exposure: relevant ETFs/funds (including CNY-denominated bond/repo exposure and a spot-gold fund), plus CNYRUBF and GLDRUBF.
+- Research series describe/reference the underlying market behaviour; investable instruments are used to construct portfolio allocations. Their mapping is not assumed to be one-to-one. Fund fees/tracking differences and futures basis, expiry/roll, liquidity and margin characteristics must be accounted for when relevant.
+- The specific Sber gold-fund ticker and the exact CNY fund/instrument set remain to be verified before being treated as a final instrument mapping.
+- This is an initial working universe, not a permanent whitelist restricting future research or allocation candidates.
+
+**Portfolio decision principle**
+- Portfolio selection follows trajectory generation: compare candidate allocations over the generated ensemble, not by selecting one attractive path.
+- Evaluate joint behaviour and portfolio-level risk, including correlated drawdowns and tail outcomes. The selected allocation may be de-risked if its risk profile is unacceptable.
+- Forecast quality and portfolio preference remain distinct: the portfolio layer chooses among forecast-conditioned outcomes using the owner's objectives; it must not distort the forecast to manufacture a preferred CAGR/MDD/Sharpe result.
+
+**Open work**
+- Define the JSON forecast contract from the user's probability-matrix skeleton. This remains the next major design task and is not approved by this entry.
+- Verify the exact investable fund tickers and instrument specifications for CNY and gold exposure.
+- Develop the calibration/evaluation process as forecasts and realized outcomes accumulate.
