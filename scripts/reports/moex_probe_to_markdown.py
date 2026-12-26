@@ -54,9 +54,9 @@ def _range_summary(rows: list[dict]) -> str:
         lower = {str(k).lower(): v for k, v in row.items()}
         start = lower.get("from", lower.get("begin", lower.get("date")))
         end = lower.get("till", lower.get("to", lower.get("end")))
-        board = lower.get("boardid", lower.get("board"))
+        board = lower.get("boardid", lower.get("board", lower.get("board_group_id")))
         interval = lower.get("interval")
-        parts.append(f"{_fmt(start)} → {_fmt(end)} [BOARDID={_fmt(board)}, INTERVAL={_fmt(interval)}]")
+        parts.append(f"{_fmt(start)} → {_fmt(end)} [BOARD/BOARD_GROUP={_fmt(board)}, INTERVAL={_fmt(interval)}]")
     return "; ".join(parts) if parts else "не получен"
 
 
@@ -147,7 +147,7 @@ def build_report(payload: dict, output: Path) -> None:
 
     lines.extend([
         "## Interpretation limits", "",
-        "- Every returned candleborders row is shown with its original column names and all values, including BOARDID and INTERVAL where supplied.",
+        "- Every returned candleborders row is shown with its original column names and all values, including BOARDID or BOARD_GROUP_ID and INTERVAL where supplied.",
         "- Candleborders reports server-provided bounds; it does not prove continuous trading-session coverage.",
         "- A market-level candle request is not automatically equivalent to downloading each board separately. Board semantics must be resolved before treating board rows as independent series.",
         "- A successful first-page request proves endpoint access for the tested route, not full-history availability.",
