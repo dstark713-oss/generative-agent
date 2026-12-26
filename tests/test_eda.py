@@ -81,3 +81,26 @@ def test_markdown_table_does_not_silently_truncate_rows():
     from generative_agent.research.eda import md_table
     rendered = md_table(pd.DataFrame({"value": range(55)}))
     assert "| 54 |" in rendered
+
+
+
+def test_historical_momentum_and_rs_distributions_cover_all_horizons():
+    from generative_agent.research.eda import historical_momentum, historical_relative_strength
+    rets = returns_of(sample_prices())
+    mom = historical_momentum(rets, [5, 20, 60], [.05, .5, .95])
+    rs = historical_relative_strength(rets, [5, 20, 60], set())
+    assert set(mom.horizon) == {5, 20, 60}
+    assert {"q05", "q50", "q95", "positive_share"}.issubset(mom.columns)
+    assert set(rs.horizon) == {5, 20, 60}
+    assert {"positive_leadership_episode_count", "positive_leadership_median_days",
+            "rs_q05", "rs_q95"}.issubset(rs.columns)
+
+
+def test_conditional_forward_outcomes_are_labeled_and_nonempty():
+    from generative_agent.research.eda import conditional_forward_outcomes
+    rets = returns_of(sample_prices())
+    out = conditional_forward_outcomes(rets, [5, 20], set())
+    assert {"momentum", "relative_strength"} == set(out.signal_type)
+    assert set(out.signal_quintile).issubset({1, 2, 3, 4, 5})
+    assert {"forward_positive_share", "forward_q05", "forward_q95"}.issubset(out.columns)
+    assert (out.n >= 10).all()
