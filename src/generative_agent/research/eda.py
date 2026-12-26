@@ -186,7 +186,7 @@ def relative_strength(returns: dict[str, pd.Series], horizons: list[int], exclud
                    "date_start":str(rs.index.min().date()),"date_end":str(rs.index.max().date()),
                    "rs_mean_daily":float(rs.mean()),"rs_vol_daily":float(rs.std(ddof=1)),
                    "rs_positive_share":float((rs>0).mean()),
-                   "rs_persistence":float((np.sign(rs.iloc[1:])==np.sign(rs.iloc[:-1])).mean()) if len(rs)>1 else float("nan"),
+                   "rs_persistence":float((np.sign(rs.to_numpy()[1:])==np.sign(rs.to_numpy()[:-1])).mean()) if len(rs)>1 else float("nan"),
                    "rs_volatility_20d":float(rs.tail(20).std(ddof=1)) if len(rs)>=20 else float("nan"),
                    "rs_reversal_20d":float(np.sign(rs.tail(20).sum()) != np.sign(rs.iloc[-40:-20].sum())) if len(rs)>=40 else float("nan")}
             for h in horizons:
@@ -209,7 +209,7 @@ def dependencies(returns: dict[str, pd.Series], lag_max: int) -> tuple[pd.DataFr
             downside=y[x<=cutoff]
             corr_rows.append({"asset_a":a,"asset_b":b,"n_common":len(pair),
                 "pearson":float(np.corrcoef(x,y)[0,1]),
-                "spearman":float(pair.a.corr(pair.b,method="spearman")),
+                "spearman":float(np.corrcoef(pair.a.rank(method="average").to_numpy(),pair.b.rank(method="average").to_numpy())[0,1]),
                 "downside_corr":float(np.corrcoef(x[x<=cutoff],downside)[0,1]) if len(downside)>3 and np.std(downside)>0 else float("nan"),
                 "joint_negative_share":float(np.mean((x<0)&(y<0))),
                 "joint_bottom_decile_share":float(np.mean((x<=np.quantile(x,.1))&(y<=np.quantile(y,.1))))})
