@@ -5,35 +5,24 @@ import json
 import time
 from pathlib import Path
 
-import requests
 import yaml
+
+try:
+    from moex_http import request_json
+except ImportError:  # supports package-style imports in tests/tools
+    from scripts.data.moex_http import request_json
 
 BASE = "https://iss.moex.com/iss"
 ROOT = Path(__file__).resolve().parents[2]
-TIMEOUT = 30
 INTERVAL = 24
 
 
-def get_json(url: str, params: dict | None = None) -> dict:
-    response = requests.get(
-        url, params=params, timeout=TIMEOUT,
-        headers={"User-Agent": "generative-agent/0.1"},
-    )
-    response.raise_for_status()
-    return response.json()
-
-
 def route(instrument: dict, suffix: str = "") -> str:
-    base = (
-        f"{BASE}/engines/{instrument['engine']}/markets/"
-        f"{instrument['market']}/"
-    )
+    base = f"{BASE}/engines/{instrument['engine']}/markets/{instrument['market']}/"
     if instrument.get("board"):
         base += f"boards/{instrument['board']}/"
-    return (
-        f"{base}securities/{instrument['secid']}/{suffix}.json"
-        if suffix else f"{base}securities/{instrument['secid']}.json"
-    )
+    tail = f"/{suffix}" if suffix else ""
+    return f"{base}securities/{instrument['secid']}{tail}.json"
 
 
 def summarize_blocks(payload: dict) -> dict:
@@ -56,13 +45,10 @@ def main() -> None:
         if not instrument.get("enabled", True):
             continue
         item = {
-            "id": instrument["id"],
-            "secid": instrument["secid"],
-            "engine": instrument["engine"],
-            "market": instrument["market"],
+            "id": instrument["id"], "secid": instrument["secid"],
+            "engine": instrument["engine"], "market": instrument["market"],
             "board_configured": instrument.get("board"),
-            "data_class": instrument["data_class"],
-            "interval": INTERVAL,
+            "data_class": instrument["data_class"], "interval": INTERVAL,
         }
         probes = [
             ("security_metadata", f"{BASE}/securities/{instrument['secid']}.json", {}),
@@ -74,8 +60,14 @@ def main() -> None:
         ]
         for label, url, params in probes:
             try:
-                payload = get_json(url, params)
+                payload = request_json(url, params, delay=0.25)
                 item[label] = {"status": "ok", "blocks": summarize_blocks(payload)}
+                if label == "security_metadata":
+                    item[label]["security"] = payload.get("securities", {}).get("data", [])[:1]
+                    item[label]["columns"] = payload.get("securities", {}).get("columns", [])
+                if label == "market_security":
+                    item[label]["security"] = payload.get("securities", {}).get("data", [])[:1]
+                    item[label]["columns"] = payload.get("securities", {}).get("columns", [])
                 if label == "candleborders":
                     item[label]["borders"] = payload.get("borders", {}).get("data", [])
                     item[label]["durations"] = payload.get("durations", {}).get("data", [])
@@ -84,25 +76,19 @@ def main() -> None:
                     candles = payload.get("candles", {})
                     item[label]["columns"] = candles.get("columns", [])
                     item[label]["sample"] = candles.get("data", [])[:1]
-            except requests.HTTPError as exc:
-                item[label] = {
-                    "status": "http_error",
-                    "code": exc.response.status_code,
-                    "body": exc.response.text[:500],
-                }
-            except requests.RequestException as exc:
-                item[label] = {"status": "request_error", "error": str(exc)}
-            time.sleep(0.5)
-
+            except Exception as exc:
+                item[label] = {"status": "request_error", "error": f"{type(exc).__name__}: {exc}"}
+                item["status"] = "probe_error"
+                break
         results.append(item)
+        time.sleep(0.25)
 
     out = ROOT / "data/interim/moex_probe.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps({"source": "MOEX ISS", "method": "candles", "results": results},
-                   ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    out.write_text(json.dumps({
+        "source": "MOEX ISS", "method": "candles",
+        "transport": "urllib", "results": results,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(results, ensure_ascii=False, indent=2))
     print(f"\nSaved: {out}")
 
