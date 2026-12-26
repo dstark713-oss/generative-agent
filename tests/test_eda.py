@@ -130,3 +130,20 @@ def test_volatility_conditional_forward_outcomes_and_q5_q1_spreads():
     spreads = conditional_spread_summary(out)
     assert "q5_minus_q1_forward_mean" in spreads.columns
     assert set(spreads.volatility_regime).issubset({"normal_vol", "high_vol"})
+
+
+def test_statistical_synthesis_joins_subperiod_and_regime_evidence():
+    from generative_agent.research.eda import (
+        conditional_forward_by_volatility, conditional_spread_summary,
+        statistical_synthesis, subperiod_distributions,
+    )
+    prices = sample_prices()
+    rets = returns_of(prices)
+    subperiods = subperiod_distributions(rets, [5], set())
+    conditional = conditional_forward_by_volatility(prices, rets, [5], set())
+    spreads = conditional_spread_summary(conditional)
+    synthesis = statistical_synthesis(subperiods, spreads)
+    assert not synthesis.empty
+    assert {"subperiod_count", "positive_median_subperiods",
+            "normal_vol_q5_minus_q1", "high_vol_q5_minus_q1",
+            "same_spread_direction_across_volatility"}.issubset(synthesis.columns)
