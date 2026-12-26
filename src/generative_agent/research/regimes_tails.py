@@ -406,7 +406,7 @@ def run(root: Path, config_path: Path | None = None, report_path: Path | None = 
 
 
 def main() -> int:
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=root / "config/research/regimes_tails.yaml")
     parser.add_argument("--report", type=Path, default=None)
