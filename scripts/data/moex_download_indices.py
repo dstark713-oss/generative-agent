@@ -87,7 +87,8 @@ def main() -> None:
         (out / f"{instrument['id']}_manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(f"Saved {len(frame)} rows: {out / f'{instrument['id']}_raw.parquet'}")
+        output_path = out / f"{instrument['id']}_raw.parquet"
+        print(f"Saved {len(frame)} rows: {output_path}")
 
 
 if __name__ == "__main__":
