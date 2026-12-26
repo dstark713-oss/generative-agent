@@ -55,7 +55,7 @@ def fetch_borders(instrument: dict) -> dict:
 
 def fetch_candle_page(
     instrument: dict, start_date: str, till_date: str,
-    interval: int, offset: int,
+    interval: int, offset: int, page_size: int,
 ) -> dict:
     return request_json(
         instrument_url(instrument, "candles"),
@@ -64,7 +64,7 @@ def fetch_candle_page(
             "till": till_date,
             "interval": interval,
             "start": offset,
-            "limit": PAGE_SIZE,
+            "limit": page_size,
             "iss.meta": "off",
             "iss.only": "candles",
         },
@@ -87,9 +87,6 @@ def main() -> None:
         parser.error("--start must not be later than --till")
     if not 1 <= args.page_size <= 500:
         parser.error("--page-size must be between 1 and 500")
-
-    global PAGE_SIZE
-    PAGE_SIZE = args.page_size
 
     universe = yaml.safe_load(
         (ROOT / "config/instruments/universe.yaml").read_text(encoding="utf-8")
@@ -129,7 +126,7 @@ def main() -> None:
         while True:
             try:
                 payload = fetch_candle_page(
-                    instrument, args.start, args.till, interval, offset
+                    instrument, args.start, args.till, interval, offset, args.page_size
                 )
             except requests.RequestException as exc:
                 print(f"{secid}: candle page {page_no} failed: {exc}")
@@ -153,7 +150,7 @@ def main() -> None:
             )
             offset += len(batch)
             page_no += 1
-            if len(batch) < PAGE_SIZE:
+            if len(batch) < args.page_size:
                 break
             time.sleep(0.5)
 
