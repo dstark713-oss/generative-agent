@@ -37,6 +37,17 @@ class MoexCandleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             earliest_available_start([{"BOARDID": "A", "INTERVAL": 24}], 24)
 
+    def test_earliest_available_start_reads_actual_moex_board_group_schema(self):
+        borders = [
+            {"begin": "1997-09-22 00:00:00", "end": "2026-12-26 17:49:46",
+             "interval": 24, "board_group_id": 9},
+            {"begin": "2011-12-15 10:00:00", "end": "2026-12-26 17:49:46",
+             "interval": 1, "board_group_id": 9},
+            {"begin": "2002-12-30 00:00:00", "end": "2026-12-26 17:49:46",
+             "interval": 24, "board_group_id": 13},
+        ]
+        self.assertEqual(earliest_available_start(borders, 24), date(1997, 9, 22))
+
 
 if __name__ == "__main__":
     unittest.main()
