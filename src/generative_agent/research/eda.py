@@ -258,7 +258,7 @@ def md_table(frame:pd.DataFrame)->str:
     for values in view.itertuples(index=False,name=None):
         cells=[str(v).replace("|","\\|").replace("\\n"," ") for v in values]
         lines.append("| "+" | ".join(cells)+" |")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def generate_report(specs:list[dict],prices:dict[str,pd.Series],tables:dict[str,pd.DataFrame],config:dict)->str:
