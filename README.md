@@ -106,12 +106,12 @@ Update mode re-fetches a rolling 14-calendar-day overlap so delayed and revised 
 The raw ISS response pages, candle borders, run report and per-series manifest are retained locally. A calendar-gap audit is deliberately not inferred from OHLC data alone: missing exchange sessions require an authoritative trading calendar. Unresolved invalid rows are reported in the manifest rather than silently filled.
 
 
-### Exporting the probe result to DOCX
+### Exporting the probe result to Markdown
 
-After running `python scripts/data/moex_probe.py`, create a concise Word report (instead of sharing the full JSON):
+After running `python scripts/data/moex_probe.py`, create a compact report for review from GitHub:
 
 ```powershell
-python scripts/reports/moex_probe_to_docx.py
+python scripts/reports/moex_probe_to_markdown.py
 ```
 
-Default output: `data/interim/moex_probe_report.docx`. Custom paths are supported with `--input` and `--output`.
+Default output: `docs/data_audit/moex_probe_report.md`. Commit and push this Markdown report so it can be reviewed without sharing the full local JSON. Custom paths are supported with `--input` and `--output`.
