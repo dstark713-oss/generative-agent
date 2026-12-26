@@ -4,73 +4,60 @@ Updated: 2026-12-26
 
 ## Project status
 
-Repository bootstrap committed. MOEX probe, daily candle downloader and structural candle audit are authored but have not yet been executed on the owner's local Windows machine. No downloaded dataset has been verified and no forecasting model exists.
+Repository bootstrap and MOEX data-ingestion foundation are in progress. The MOEX probe and downloader have not been executed on the owner's local Windows machine after the latest universe expansion. No local market dataset has been downloaded or validated. No forecasting model exists.
 
-## Initial universe
+## Initial research universe
 
-All four initial research series are in the first ingestion scope:
+Six independent MOEX daily series are configured:
 
-- IMOEX — MOEX equity index.
+- IMOEX — equity-market price index.
+- MCFTR — equity-market total-return index.
 - GLDRUB_TOM — gold/ruble instrument.
-- CNYRUB_TOM — yuan/ruble instrument.
-- RGBI — Russian government bond index.
+- CNYRUB_TOM — yuan/ruble FX instrument.
+- RGBI — government-bond price index.
+- RGBITR — government-bond total-return index.
 
-The data layer uses MOEX ISS `candles` and `candleborders`, not `/history`, for price bars. Daily candles are interval `24`. Index and currency/commodity-FX instruments share a storage and audit contract, while engine/market/board routing remains instrument-specific and subject to probe confirmation.
+MCFTR and RGBITR are configured as provisional index routes (`stock/index`, board unset); the live probe must confirm their exact SECID metadata, route, board identifiers and interval-24 candle availability before bulk retrieval is considered successful.
 
-ETF and futures instruments are not yet registered. They require separate instrument definitions and audited adjustment/roll conventions.
+The ingestion contract deliberately does not synchronize series to common dates. Each instrument is downloaded from its own earliest available daily candleborders start. Calendar alignment, missingness treatment and common observation windows belong to later research layers and must not mutate the source series.
 
 ## Implemented
 
 - Repository README, Python project configuration and local-data ignore rules.
-- Instrument and MOEX ISS source registries for all four initial series.
+- Six-series instrument registry and MOEX ISS source registry.
 - Agent role, research governance, skill stack and current-state memory.
-- MOEX metadata, candleborders and first-candle probe.
-- Registry-driven daily candle downloader for all enabled initial series, retaining raw JSON pages and manifests.
+- MOEX metadata, complete candleborders and first-candle probe.
+- Probe JSON now retains both candleborders and durations column schemas.
+- Markdown probe report now prints every candleborders row with all original columns and values, including BOARDID and INTERVAL where returned.
+- Registry-driven daily candle downloader with raw JSON pages and per-series manifests.
+- Full-download mode resolves its own start date from the earliest candleborders row for interval 24. It fails closed if no usable start bound is returned; it no longer silently defaults to 2010-01-01.
+- Optional `--start YYYY-MM-DD` remains available as an explicit later lower bound.
+- Rolling-overlap update mode and invalid-OHLC repair.
 - First-pass structural OHLCV candle audit.
-- MOEX candle access assessment and staged audit documentation.
+- Unit tests cover complete candleborders reporting and per-series earliest-start selection.
 
-## Current data-access status
+## Important ingestion semantics
 
-Candle availability is instrument-, engine-, market-, board- and interval-specific. The live probe must establish the exact route, board, supported interval and available date range for each series. Do not infer candle access from the separate `/history` access policy. Configured SECIDs and market paths remain provisional until the probe confirms them.
+- No common-start truncation or cross-series calendar synchronization during download.
+- Market-level candle retrieval is not assumed to be equivalent to retrieving each board separately. Returned BOARDID rows are exposed in the report; board semantics still require review.
+- Raw MOEX JSON, source timestamps and manifests are retained locally.
+- Raw market data stays out of Git.
+- A clean OHLC structure does not prove complete trading-session coverage, methodology consistency or economic comparability.
+- Index seed/base observations (for example all-100 initial index rows) are not silently removed merely because they look unusual; their treatment must be audited explicitly before return calculations.
 
-## Next actions
+## Next local execution
 
-1. Owner runs the MOEX probe and returns `data/interim/moex_probe.json` or console output.
-2. Review exact SECID, engine, market, board, candle columns, interval and candleborders results. Correct the registry before treating it as canonical.
-3. Download daily candles for all four series from the requested start date, bounded by actual availability.
-4. Run the initial OHLCV structural audit.
-5. Inspect index methodology, trading calendars, missing sessions, candle sessions/timezones and historical continuity.
-6. Only then begin regime and cross-asset dependency research.
+1. `git pull`.
+2. `python -m pip install -e ".[dev]"`.
+3. `python -m pytest -q`.
+4. `python scripts/data/moex_probe.py`.
+5. `python scripts/reports/moex_probe_to_markdown.py`.
+6. Inspect all six SECIDs, route identities, candleborders columns/BOARDID/INTERVAL rows, supported durations and first candle samples in `docs/data_audit/moex_probe_report.md`.
+7. If all six interval-24 routes are confirmed, run the full independent-history download: `python scripts/data/moex_download_candles.py --mode full`. Do not pass a shared `--start`.
+8. Run the structural audit and inspect each series' actual first/last candle, row count, invalid OHLC count and unresolved issues.
+
+No small test download is planned. The first bulk retrieval is intended to be the full available history per series, after the six-series live probe confirms routes and candleborders.
 
 ## Execution boundary
 
-The assistant can author repository files and inspect public GitHub/API documentation. It cannot execute code on the owner's local Windows machine or write local datasets directly. No claim of successful local download or test execution has been made.
-
-
-## MOEX transport and refresh implementation (2026-12-26)
-
-The MOEX HTTP transport now uses Python standard-library `urllib.request`, following the working transport pattern in the frozen `pipeline` repository. TLS verification remains enabled; no `verify=False`, custom certificate bypass or new CA bundle was introduced. Retryable HTTP/network errors use bounded exponential backoff and JSON response shape is validated.
-
-Implemented:
-- Shared `scripts/data/moex_http.py` transport used by probe and candle downloader.
-- Probe now uses urllib rather than requests.
-- Candle downloader supports `--mode full` and `--mode update`.
-- Update mode refreshes a rolling overlap window (default 14 calendar days), allowing delayed/revised candles to replace previous rows.
-- Update mode scans existing Parquet rows for invalid OHLC values and re-requests those dates individually.
-- Only valid OHLC source candles are retained; existing rows are replaced only by valid newer source rows.
-- Parquet output is atomically replaced after the full instrument operation succeeds. Request failure leaves the prior Parquet file unchanged.
-- Raw pages, candleborders, per-series manifests and a run report are retained locally.
-- Unresolved invalid rows are reported. Calendar gaps are not inferred without an authoritative trading calendar.
-- `requests` removed from project dependencies.
-- Unit tests and GitHub Actions workflow added.
-
-GitHub Actions run for commit `785846fa900e4f1d60bc6c49b3f2ecccaa49a89d` completed successfully: 5 tests passed. This is CI validation on GitHub's Ubuntu/Python 3.11 runner, not execution on the owner's Windows machine and not a live MOEX data-access test.
-
-Next local steps:
-1. `git pull`.
-2. `python -m pytest -q`.
-3. Run `python scripts/data/moex_probe.py` and review live route/board/candle availability before bulk download.
-4. After probe validation, run full initial download.
-5. Subsequent daily refresh: `python scripts/data/moex_download_candles.py --mode update --overlap-days 14`.
-
-Do not claim live MOEX access, verified instrument routes, downloaded datasets or local Windows test success until the owner returns those results.
+The assistant can author repository files and inspect GitHub state. It cannot execute code on the owner's local Windows machine or write local datasets directly. No claim of successful local test execution, live MOEX access or completed bulk download is made.
