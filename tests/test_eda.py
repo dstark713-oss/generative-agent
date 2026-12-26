@@ -51,3 +51,33 @@ def test_high_vol_regime_comparison_and_pelt_candidates():
     breaks=structural(rets,120)
     assert "pelt_return_mean_breaks" in breaks.columns
     assert "pelt_abs_return_breaks" in breaks.columns
+
+
+def test_volatility_persistence_avoids_overlapping_rolling_windows():
+    vol, episodes = volatility(sample_prices(), [20], [.8, .9])
+    assert {"abs_return_acf_1", "squared_return_acf_1", "nonoverlap_rv_acf_1",
+            "nonoverlap_rv_n", "log_rv_slope_acceleration"}.issubset(vol.columns)
+    assert (vol.nonoverlap_rv_n < vol.n).all()
+    assert set(episodes.threshold_method) == {"expanding_past_only_shift_1"}
+
+
+def test_downside_dependence_is_reported_in_both_directions():
+    corr, lag, summary = dependencies(returns_of(sample_prices()), 3, bootstrap_reps=19)
+    assert {"downside_corr_a_tail", "downside_corr_b_tail", "downside_corr_mean"}.issubset(corr.columns)
+    assert len(summary) == 1
+    assert "max_stat_circular_shift_pvalue" in summary.columns
+    assert summary.iloc[0].null_repetitions == 19
+
+
+def test_extreme_return_table_contains_prices_for_validation():
+    from generative_agent.research.eda import extreme_returns
+    out = extreme_returns(sample_prices(), n_each_tail=3)
+    assert {"previous_close", "close", "log_return", "source_candle_review"}.issubset(out.columns)
+    assert len(out) <= 12
+    assert set(out.source_candle_review) == {"pending"}
+
+
+def test_markdown_table_does_not_silently_truncate_rows():
+    from generative_agent.research.eda import md_table
+    rendered = md_table(pd.DataFrame({"value": range(55)}))
+    assert "| 54 |" in rendered

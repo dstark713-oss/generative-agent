@@ -11,3 +11,7 @@ structural_window: 240
 excluded_rs_pairs:
   - [imoex, mcftr]
   - [rgbi, rgb_itr]
+
+lead_lag_randomization_reps: 199
+random_seed: 42
+extreme_returns_each_tail: 10

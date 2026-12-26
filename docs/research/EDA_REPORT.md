@@ -238,3 +238,6 @@ Run from the repository root:
     python scripts/research/run_eda.py
 
 The command regenerates this report, a local Parquet feature panel, and CSV tables under data/processed/eda/. Local data outputs are git-ignored and are not committed.
+
+
+> **Rebuild required:** this committed report predates the corrected EDA calculations. Run `python scripts/research/run_eda.py` against the local Parquet dataset to regenerate the report and tables. Source Parquet files are intentionally not stored in Git.

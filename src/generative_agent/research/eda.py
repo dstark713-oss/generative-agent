@@ -137,29 +137,32 @@ def volatility(prices: dict[str, pd.Series], windows: list[int], qs: list[float]
     for sid, price in prices.items():
         ret = np.log(price).diff()
         for w in windows:
-            rv = ret.rolling(w, min_periods=max(5, w//2)).std(ddof=1) * math.sqrt(252)
+            rv = ret.rolling(w, min_periods=max(5, w // 2)).std(ddof=1) * math.sqrt(252)
             valid = rv.dropna()
-            rv_delta = np.sign(valid.diff().dropna().to_numpy())
             log_rv = np.log(valid.clip(lower=1e-12))
-            half = max(3, len(log_rv)//2)
-            rv_acceleration = slope(np.diff(log_rv.tail(2*half).to_numpy())) if len(log_rv)>=2*half else float("nan")
+            prior, latest = log_rv.iloc[-2 * w:-w], log_rv.iloc[-w:]
+            acceleration = slope(latest.to_numpy()) - slope(prior.to_numpy()) if len(prior) == w and len(latest) == w else float("nan")
+            nonoverlap_rv = valid.iloc[::w]
+            delta = np.sign(valid.diff().dropna().to_numpy())
             summary.append({
                 "series": sid, "window": w, "n": len(valid),
                 "rv_latest_annualized": float(valid.iloc[-1]) if len(valid) else float("nan"),
                 "rv_median_annualized": float(valid.median()) if len(valid) else float("nan"),
                 "rv_p90_annualized": float(valid.quantile(.9)) if len(valid) else float("nan"),
-                "volatility_of_volatility": float(valid.std(ddof=1)) if len(valid)>1 else float("nan"),
-                "log_rv_slope": slope(np.log(valid.tail(w).clip(lower=1e-12)).to_numpy()) if len(valid)>=5 else float("nan"),
-                "rv_autocorr_1": acf(valid.to_numpy(), 1),
-                "log_rv_acceleration": rv_acceleration,
-                "longest_rising_vol_streak": streak(rv_delta, 1),
-                "longest_falling_vol_streak": streak(rv_delta, -1),
+                "volatility_of_volatility": float(valid.std(ddof=1)) if len(valid) > 1 else float("nan"),
+                "log_rv_slope_latest_window": slope(latest.to_numpy()) if len(latest) >= 5 else float("nan"),
+                "abs_return_acf_1": acf(ret.abs().dropna().to_numpy(), 1),
+                "squared_return_acf_1": acf(ret.pow(2).dropna().to_numpy(), 1),
+                "nonoverlap_rv_n": len(nonoverlap_rv),
+                "nonoverlap_rv_acf_1": acf(nonoverlap_rv.to_numpy(), 1),
+                "log_rv_slope_acceleration": acceleration,
+                "longest_rising_vol_streak": streak(delta, 1),
+                "longest_falling_vol_streak": streak(delta, -1),
             })
             for q in qs:
-                # The threshold is based only on observations strictly before the tested observation.
                 threshold = rv.expanding(min_periods=max(60, w)).quantile(q).shift(1)
                 eligible = threshold.notna()
-                active = (rv > threshold).fillna(False)
+                active = (rv > threshold) & eligible
                 lengths = run_lengths(active.to_numpy())
                 episodes.append({
                     "series": sid, "window": w, "threshold_quantile": q,
@@ -171,7 +174,6 @@ def volatility(prices: dict[str, pd.Series], windows: list[int], qs: list[float]
                     "max_episode_days": max(lengths) if lengths else 0,
                 })
     return pd.DataFrame(summary), pd.DataFrame(episodes)
-
 
 def relative_strength(returns: dict[str, pd.Series], horizons: list[int], excluded: set[frozenset[str]]) -> pd.DataFrame:
     rows, ids = [], list(returns)
@@ -198,28 +200,63 @@ def relative_strength(returns: dict[str, pd.Series], horizons: list[int], exclud
     return pd.DataFrame(rows)
 
 
-def dependencies(returns: dict[str, pd.Series], lag_max: int) -> tuple[pd.DataFrame,pd.DataFrame]:
-    corr_rows, lag_rows, ids = [], [], list(returns)
-    for i,a in enumerate(ids):
-        for b in ids[i+1:]:
-            pair = pd.concat([returns[a].rename("a"),returns[b].rename("b")],axis=1,join="inner").dropna()
-            if len(pair)<30:
-                continue
-            x,y = pair.a.to_numpy(),pair.b.to_numpy()
-            cutoff=np.quantile(x,.2)
-            downside=y[x<=cutoff]
-            corr_rows.append({"asset_a":a,"asset_b":b,"n_common":len(pair),
-                "pearson":float(np.corrcoef(x,y)[0,1]),
-                "spearman":float(np.corrcoef(pair.a.rank(method="average").to_numpy(),pair.b.rank(method="average").to_numpy())[0,1]),
-                "downside_corr":float(np.corrcoef(x[x<=cutoff],downside)[0,1]) if len(downside)>3 and np.std(downside)>0 else float("nan"),
-                "joint_negative_share":float(np.mean((x<0)&(y<0))),
-                "joint_bottom_decile_share":float(np.mean((x<=np.quantile(x,.1))&(y<=np.quantile(y,.1))))})
-            for lag in range(-lag_max,lag_max+1):
-                xx,yy=(x[-lag:],y[:lag]) if lag<0 else ((x[:-lag],y[lag:]) if lag>0 else (x,y))
-                value=float(np.corrcoef(xx,yy)[0,1]) if len(xx)>3 and np.std(xx)>0 and np.std(yy)>0 else float("nan")
-                lag_rows.append({"asset_a":a,"asset_b":b,"lag_b_sessions":lag,"correlation":value,"n":len(xx)})
-    return pd.DataFrame(corr_rows),pd.DataFrame(lag_rows)
+def _lag_correlations(x: np.ndarray, y: np.ndarray, lag_max: int) -> list[tuple[int, float, int]]:
+    rows = []
+    for lag in range(-lag_max, lag_max + 1):
+        if lag < 0:
+            xx, yy = x[-lag:], y[:lag]
+        elif lag > 0:
+            xx, yy = x[:-lag], y[lag:]
+        else:
+            xx, yy = x, y
+        value = float(np.corrcoef(xx, yy)[0, 1]) if len(xx) > 3 and np.std(xx) > 0 and np.std(yy) > 0 else float("nan")
+        rows.append((lag, value, len(xx)))
+    return rows
 
+
+def dependencies(returns: dict[str, pd.Series], lag_max: int, bootstrap_reps: int = 199, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    corr_rows, lag_rows, lag_summary, ids = [], [], [], list(returns)
+    rng = np.random.default_rng(seed)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            pair = pd.concat([returns[a].rename("a"), returns[b].rename("b")], axis=1, join="inner").dropna()
+            if len(pair) < max(30, 2 * lag_max + 10):
+                continue
+            x, y = pair.a.to_numpy(), pair.b.to_numpy()
+            mask_a, mask_b = x <= np.quantile(x, .2), y <= np.quantile(y, .2)
+            corr_a = float(np.corrcoef(x[mask_a], y[mask_a])[0, 1]) if mask_a.sum() > 3 and np.std(y[mask_a]) > 0 else float("nan")
+            corr_b = float(np.corrcoef(x[mask_b], y[mask_b])[0, 1]) if mask_b.sum() > 3 and np.std(x[mask_b]) > 0 else float("nan")
+            corr_rows.append({
+                "asset_a": a, "asset_b": b, "n_common": len(pair),
+                "pearson": float(np.corrcoef(x, y)[0, 1]),
+                "spearman": float(np.corrcoef(pair.a.rank(method="average"), pair.b.rank(method="average"))[0, 1]),
+                "downside_corr_a_tail": corr_a, "downside_corr_b_tail": corr_b,
+                "downside_corr_mean": float(np.nanmean([corr_a, corr_b])) if np.isfinite([corr_a, corr_b]).any() else float("nan"),
+                "joint_negative_share": float(np.mean((x < 0) & (y < 0))),
+                "joint_bottom_decile_share": float(np.mean((x <= np.quantile(x, .1)) & (y <= np.quantile(y, .1)))),
+            })
+            observed = _lag_correlations(x, y, lag_max)
+            for lag, value, n in observed:
+                lag_rows.append({"asset_a": a, "asset_b": b, "lag_b_sessions": lag, "correlation": value, "n": n})
+            finite = [(lag, value) for lag, value, _ in observed if np.isfinite(value)]
+            if finite:
+                best_lag, best_corr = max(finite, key=lambda item: abs(item[1]))
+                null_max = []
+                low, high = lag_max + 1, len(y) - lag_max - 1
+                if bootstrap_reps > 0 and high > low:
+                    for _ in range(bootstrap_reps):
+                        shifted = np.roll(y, int(rng.integers(low, high)))
+                        values = [abs(v) for _, v, _ in _lag_correlations(x, shifted, lag_max) if np.isfinite(v)]
+                        if values:
+                            null_max.append(max(values))
+                p_value = (1 + sum(v >= abs(best_corr) for v in null_max)) / (1 + len(null_max)) if null_max else float("nan")
+                lag_summary.append({
+                    "asset_a": a, "asset_b": b, "max_abs_lag": best_lag,
+                    "correlation_at_max_abs_lag": best_corr,
+                    "max_stat_circular_shift_pvalue": p_value,
+                    "null_repetitions": len(null_max), "n_common": len(pair),
+                })
+    return pd.DataFrame(corr_rows), pd.DataFrame(lag_rows), pd.DataFrame(lag_summary)
 
 def pelt_break_dates(series: pd.Series, min_segment: int) -> list[str]:
     values = series.to_numpy(dtype=float)
@@ -257,11 +294,10 @@ def high_volatility_flags(prices: dict[str, pd.Series], window: int = 20, quanti
     flags = {}
     for sid, price in prices.items():
         ret = np.log(price).diff()
-        rv = ret.rolling(window, min_periods=max(5, window//2)).std(ddof=1) * math.sqrt(252)
-        threshold = rv.expanding(min_periods=60).quantile(quantile).shift(1)
-        flags[sid] = (rv > threshold).fillna(False).rename(sid)
+        rv = ret.rolling(window, min_periods=max(5, window // 2)).std(ddof=1) * math.sqrt(252)
+        threshold = rv.expanding(min_periods=max(60, window)).quantile(quantile).shift(1)
+        flags[sid] = ((rv > threshold) & threshold.notna()).rename(sid)
     return flags
-
 
 def regime_comparison(prices: dict[str, pd.Series], returns: dict[str, pd.Series]) -> pd.DataFrame:
     flags = high_volatility_flags(prices)
@@ -293,6 +329,29 @@ def regime_comparison(prices: dict[str, pd.Series], returns: dict[str, pd.Series
     return pd.DataFrame(rows)
 
 
+def extreme_returns(prices: dict[str, pd.Series], n_each_tail: int = 10) -> pd.DataFrame:
+    rows = []
+    for sid, price in prices.items():
+        frame = pd.DataFrame({
+            "date": price.index, "previous_close": price.shift(1).to_numpy(),
+            "close": price.to_numpy(), "log_return": np.log(price).diff().to_numpy(),
+        }).dropna(subset=["log_return"])
+        selected = pd.concat([
+            frame.nlargest(n_each_tail, "log_return").assign(tail="positive"),
+            frame.nsmallest(n_each_tail, "log_return").assign(tail="negative"),
+        ]).drop_duplicates(subset=["date"]).sort_values("log_return")
+        for rank, row in enumerate(selected.itertuples(index=False), 1):
+            rows.append({
+                "series": sid, "tail": row.tail, "rank_within_selected": rank,
+                "date": str(pd.Timestamp(row.date).date()),
+                "previous_close": float(row.previous_close), "close": float(row.close),
+                "log_return": float(row.log_return),
+                "simple_return_pct": float(np.expm1(row.log_return) * 100),
+                "source_candle_review": "pending",
+            })
+    return pd.DataFrame(rows)
+
+
 def features(prices:dict[str,pd.Series],returns:dict[str,pd.Series],windows:list[int])->pd.DataFrame:
     cols={}
     for sid,p in prices.items():
@@ -307,7 +366,7 @@ def features(prices:dict[str,pd.Series],returns:dict[str,pd.Series],windows:list
 def md_table(frame:pd.DataFrame)->str:
     if frame.empty:
         return "_No observations available._"
-    view=frame.head(40).copy()
+    view=frame.copy()
     for col in view.select_dtypes(include="number"):
         view[col]=view[col].map(lambda v:"" if pd.isna(v) else f"{v:.5g}")
     columns=[str(c) for c in view.columns]
@@ -321,10 +380,11 @@ def md_table(frame:pd.DataFrame)->str:
 def generate_report(specs:list[dict],prices:dict[str,pd.Series],tables:dict[str,pd.DataFrame],config:dict)->str:
     coverage=pd.DataFrame([{"series":k,"observations":len(v),"first_date":str(v.index.min().date()),"last_date":str(v.index.max().date())} for k,v in prices.items()])
     corr=tables["dependencies"]
-    lag=tables["lead_lag"]
-    if not lag.empty:
-        idx=lag.groupby(["asset_a","asset_b"])["correlation"].apply(lambda s:s.abs().idxmax()).to_numpy()
-        lag=lag.loc[idx]
+    lag=tables["lead_lag_summary"]
+    uni=tables["univariate"]
+    distribution_cols=["series","n_returns","date_start","date_end","mean_daily","median_daily","std_daily","skew","excess_kurtosis","positive_share","negative_share"]+[c for c in uni if c.startswith("q")]
+    momentum_cols=["series"]+[c for c in uni if c.startswith("momentum_")]
+    trend_cols=["series"]+[c for c in uni if c.startswith("trend_")]+["acf_1","acf_5","sign_persistence","positive_longest_streak","negative_longest_streak"]
     return f"""# Exploratory Data Analysis: Market Reference Series
 
 > Generated {pd.Timestamp.now(tz="UTC").isoformat()}. Historical description only, not a forecast or trading signal.
@@ -347,13 +407,13 @@ Daily close-to-close log return is ln(P[t]/P[t-1]). Moments and quantiles are em
 
 Trendiness includes the efficiency ratio abs(net log-price move)/sum(abs(daily log-price moves)), OLS slope and R-squared on log price, and directional consistency. Sign persistence and longest positive/negative streaks describe observed return sequences.
 
-{md_table(tables["univariate"])}
+### Return distributions\n\n{md_table(uni[[c for c in distribution_cols if c in uni]])}\n\n### Momentum\n\n{md_table(uni[[c for c in momentum_cols if c in uni]])}\n\n### Trendiness and directional persistence\n\n{md_table(uni[[c for c in trend_cols if c in uni]])}
 
 ## 4. Volatility dynamics and high-volatility episodes
 
-Realized volatility is rolling sample standard deviation of daily log returns, annualized by sqrt(252). Persistence uses lag-1 autocorrelation of rolling volatility. Volatility-of-volatility and log-volatility slope provide complementary measures.
+Realized volatility is rolling sample standard deviation of daily log returns, annualized by sqrt(252). Persistence uses lag-1 autocorrelation of absolute and squared daily returns, plus lag-1 autocorrelation of non-overlapping realized-volatility blocks. This avoids mechanical inflation from adjacent rolling windows sharing observations. Volatility-of-volatility, latest-window log-volatility slope and its change versus the preceding window provide complementary measures.
 
-High-volatility thresholds are expanding quantiles of prior observations shifted by one observation. Today's value cannot influence its own threshold. The first eligible threshold requires at least max(60, window) observations. Episodes are descriptive, not a regime classifier.
+High-volatility thresholds are expanding historical quantiles of prior observations, shifted by one observation. This is an expanding-memory threshold, not a finite rolling lookback. Today's value cannot influence its own threshold. The first eligible threshold requires at least max(60, window) realized-volatility observations. Episodes are descriptive, not a regime classifier.
 
 {md_table(tables["volatility"])}
 
@@ -369,9 +429,9 @@ Pairwise relative strength is the difference between aligned log returns, equiva
 
 ## 6. Cross-market dependencies
 
-Pearson and Spearman correlations use exact common dates. Downside correlation conditions on A being at or below its own 20th percentile. Joint-negative share counts simultaneous negative returns; joint-bottom-decile share counts observations where both series are in their own bottom deciles. These are sample summaries, not formal asymptotic tail-dependence coefficients.
+Pearson and Spearman correlations use exact common dates. Downside correlation is calculated in both directions: conditioning on A being at or below its own 20th percentile and then on B being at or below its own 20th percentile. Both directional values are retained, alongside their mean. Joint-negative share counts simultaneous negative returns; joint-bottom-decile share counts observations where both series are in their own bottom deciles. These are sample summaries, not formal asymptotic tail-dependence coefficients.
 
-Lead-lag convention: positive lag compares A at t with B at t+lag. It does not establish causality or tradable predictability. Selecting the largest absolute lag correlation creates a multiple-comparison problem.
+Lead-lag convention: positive lag compares A at t with B at t+lag. It does not establish causality or tradable predictability. The maximum absolute lag is accompanied by a circular-shift randomization p-value based on the maximum statistic over the full lag grid. Circular shifts preserve each marginal series' serial ordering except at the wrap boundary. This is a screening test, not a causal test; the p-value is conditional on the circular-shift null.
 
 ### Pairwise dependence
 
@@ -383,7 +443,7 @@ Lead-lag convention: positive lag compares A at t with B at t+lag. It does not e
 
 ## 7. High-volatility regime dependence
 
-For each pair, the stress subset is defined when either series is flagged high-volatility by its own trailing 90th-percentile 20-observation realized-volatility threshold. Correlation, joint-negative frequency and relative-strength mean are compared between stress and non-stress observations. These conditional samples can be small and the comparison is descriptive, not causal.
+For each pair, the stress subset is defined when either series is flagged high-volatility by its own expanding, past-only 90th-percentile 20-observation realized-volatility threshold. Correlation, joint-negative frequency and relative-strength mean are compared between stress and non-stress observations. These conditional samples can be small and the comparison is descriptive, not causal.
 
 {md_table(tables["regime_comparison"])}
 
@@ -393,7 +453,13 @@ Rolling mean/volatility ranges and a standardized cumulative-sum statistic scree
 
 {md_table(tables["structural"])}
 
-## 9. Interpretation constraints
+## 9. Extreme daily returns for source-candle review
+
+The table lists the largest absolute daily close-to-close log returns for each series, with previous and current closes for manual comparison against source candles. These are review candidates, not automatically classified as errors or genuine market events.
+
+{md_table(tables["extreme_returns"])}
+
+## 10. Interpretation constraints
 
 - This is not a repeat of Data Audit. Load-time checks reject missing columns, duplicate timestamps, and non-positive closes.
 - IMOEX/MCFTR and RGBI/RGBITR are related index constructions, not independent markets.
@@ -403,10 +469,10 @@ Rolling mean/volatility ranges and a standardized cumulative-sum statistic scree
 - Weekend/irregular timestamps are preserved; no exchange calendar is imposed.
 - Correlation and lead-lag are descriptive, not causal.
 - Rolling windows overlap, reducing effective sample size. Tail estimates can be noisy.
-- This pass does not apply block-bootstrap confidence intervals or multiple-testing corrections.
+- Lead-lag p-values use a circular-shift max-statistic screen; dependence-aware confidence intervals for all correlations remain a separate validation layer.\n- Extreme returns require manual validation against source candles and methodology notes before interpretation.
 - Historical EDA does not define future scenario probabilities. Those belong to the separate LLM scenario and forecast-contract layer.
 
-## 10. Research gaps
+## 11. Research gaps
 
 1. Add an authoritative session calendar before interpreting gaps or cross-market timing.
 2. Decompose RUB gold into global gold and FX contributions using independent series.
@@ -415,7 +481,7 @@ Rolling mean/volatility ranges and a standardized cumulative-sum statistic scree
 5. Keep price-return/total-return comparisons separate from cross-asset RS rankings.
 6. Use EDA as empirical context and calibration evidence, not as a substitute for forward scenario reasoning.
 
-## 11. Reproducibility
+## 12. Reproducibility
 
 Run from the repository root:
 
@@ -435,8 +501,13 @@ def run(root:Path,config_path:Path|None=None,report_path:Path|None=None)->dict[s
     tables["volatility"],tables["high_volatility_episodes"]=volatility(prices,list(config["volatility_windows"]),list(config["high_vol_quantiles"]))
     excluded={frozenset(x) for x in config["excluded_rs_pairs"]}
     tables["relative_strength"]=relative_strength(rets,horizons,excluded)
-    tables["dependencies"],tables["lead_lag"]=dependencies(rets,int(config["lead_lag_max_sessions"]))
+    tables["dependencies"],tables["lead_lag"],tables["lead_lag_summary"]=dependencies(
+        rets, int(config["lead_lag_max_sessions"]),
+        int(config.get("lead_lag_randomization_reps", 199)),
+        int(config.get("random_seed", 42)),
+    )
     tables["structural"]=structural(rets,int(config["structural_window"]))
+    tables["extreme_returns"]=extreme_returns(prices,int(config.get("extreme_returns_each_tail",10)))
     tables["regime_comparison"]=regime_comparison(prices,rets)
     out=root/config["output_dir"]
     out.mkdir(parents=True,exist_ok=True)
