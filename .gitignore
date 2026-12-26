@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+
+# Local data and credentials
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+.env
+*.sqlite
+*.db
+*.parquet
+*.feather
+*.csv
+*.jsonl
+
+# Local outputs
+outputs/
+.DS_Store
+Thumbs.db
