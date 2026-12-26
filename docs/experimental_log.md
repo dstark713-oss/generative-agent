@@ -194,3 +194,60 @@ This is the project evidence log, not agent memory or a narrative status summary
 **Validation**
 - Added synthetic tests for subperiod coverage, both MOM and RS signal types, volatility-regime classification, quintile output and Q5–Q1 spread generation.
 - CI status is to be checked after the implementation commits complete.
+
+
+## 2026-12-27 — Conditional distribution dynamics: research-direction checkpoint
+
+**Checkpoint status**
+- The EDA and first `regimes_tails` empirical run have been reviewed together as evidence for the probability/path generator.
+- CI for the current documentation interpretation is complete: workflow run `52007685843` succeeded.
+- This entry records a research hypothesis and candidate next stage, not an approved implementation specification. No model features, targets, parameters, training procedure or JSON fields are frozen here.
+- The next-stage choice is intentionally subject to independent review by the owner, this assistant, Qwen and Claude. Final selection is pending comparison of those four views.
+
+**Empirical evidence re-read**
+
+- Absolute-return lag-1 autocorrelation is positive across all six series (approximately 0.28–0.40), while signed-return autocorrelation is weak. Non-overlapping realized-volatility blocks also show persistence in several series/windows. The clearest dependence is in movement magnitude, not direction.
+- Daily return distributions are strongly non-Gaussian and asymmetric. Skewness differs by series and can be dominated by a small number of extreme observations; tail estimates therefore require support and stability diagnostics.
+- In the first `regimes_tails` run, 5-session left- and right-tail threshold-crossing frequencies rise monotonically from low to extreme starting-volatility state in all six series. This is the strongest common conditional-tail pattern found so far. It concerns tail scale/exposure, not return direction, and is not a calibrated forecast probability.
+- At 20 sessions the conditional tail pattern is mixed by series and tail direction; at 60/240 sessions it is heterogeneous. No universal horizon-scaling rule is supported.
+- Transition/duration estimates are not yet clean regime dynamics: adjacent 20-session rolling-RV observations overlap mechanically; the state thresholds in the first run are retrospective full-sample quantiles; lag-1/lag-5 transitions are especially contaminated. Lag-20 evidence is more informative but remains descriptive.
+- Joint-tail state cells are mostly too sparse for multivariate tail calibration. Cross-market dependence is visibly state-sensitive in EDA, but the current joint-tail estimates are not ready to become generator parameters.
+- Existing EDA also shows material differences in tail shape and volatility scale across instruments. IMOEX/MCFTR and RGBI/RGBITR are methodology-related pairs, not independent factors; GLDRUB_TOM combines gold and RUB effects.
+
+**Owner's working hypothesis (not a specification)**
+
+The owner proposes intensifying research on volatility, tails, asymmetry and volatility-defined states. Candidate future forecast quantities mentioned for exploration include VaR, binary volatility increase/decrease, volatility quantile/state probabilities and probability of crossing a lower-tail quantile. EWMA, GARCH, logistic regression and Ridge were named as possible simple baselines. These are ideas only: targets, features, model families, parameters and their relationships remain undefined. The intended sequence is conditional EDA and target design first, then simple quantitative models, walk-forward statistical evaluation, and Monte Carlo comparison of conditional versus unconditional path generation.
+
+**Independent assistant hypothesis**
+
+The most useful next object for the generator is not a collection of separate volatility labels or risk indicators. It is a **point-in-time conditional return-distribution process** whose scale, asymmetry and tail exposure evolve through time.
+
+Working decomposition:
+- conditional location/drift (likely secondary until evidence supports it);
+- conditional scale/volatility dynamics;
+- conditional innovation shape (left/right asymmetry and tail thickness);
+- dependence of these components on recent volatility level, volatility change/acceleration, recent shock direction/magnitude and possibly the age of the current volatility episode;
+- cross-market dependence as a later extension, not assumed independent or solved by pairwise correlations alone.
+
+The key open hypothesis is that current volatility level explains a meaningful part of near-term distribution scale, but may not fully explain conditional shape. Volatility change, recent shock sign/magnitude and state age may contain incremental information about left/right tail imbalance and the persistence of stress. This must be tested against simpler baselines; it is not assumed to be true.
+
+**Candidate next stage for independent review**
+
+A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage:
+1. Reconstruct volatility measurements and state features using only information available at each timestamp; compare overlapping rolling RV with less-overlapping/non-overlapping alternatives.
+2. Test continuous volatility level/percentile, volatility change and acceleration, recent signed/absolute shocks, and volatility-episode age as separate conditional dimensions.
+3. Estimate conditional distributions of future returns at 1/5/20 sessions first, with 60/240 as lower-support exploratory horizons. Separate left/right tail event frequency from tail severity; inspect conditional quantile curves and asymmetry.
+4. Recompute the main effects across alternative state thresholds and historical subperiods; use block/episode-aware uncertainty rather than treating overlapping observations as independent.
+5. Decide which forecast targets are genuinely distinct and useful to path generation. In particular, test whether VaR/tail probabilities can be derived from a forecast conditional distribution instead of becoming redundant parallel outputs.
+6. Only after the empirical target/feature design is agreed, compare simple baselines (for example EWMA/GARCH for scale and regularized/GLM/quantile-regression baselines for distributional quantities). Model selection and walk-forward evaluation are a later stage, not part of this EDA checkpoint.
+
+**Current research judgment**
+- Prioritize conditional scale-and-shape dynamics over directional prediction or generic momentum signals.
+- Do not assume discrete hidden states are necessary. Start with observable continuous conditional variables and empirical state buckets as diagnostics; hidden-state models remain a later competing hypothesis.
+- Do not start cross-market joint-tail calibration until marginal conditional distributions and dependence-aware support are better understood.
+- The generator's objective is coherent future paths. A collection of individually accurate horizon metrics is insufficient unless it can be translated into a temporally coherent path process.
+
+**Next-stage decision**
+- Candidate above is submitted for four-way review (owner / assistant / Qwen / Claude).
+- Final next-stage selection is pending the two external model reviews. No code or model specification is authorized by this entry.
+- **Episode checkpoint:** empirical interpretation and candidate research direction recorded; CI verified. This research episode is closed at the review checkpoint. Reopen for the four-opinion comparison and final next-stage selection; do not silently continue implementation in the meantime.
