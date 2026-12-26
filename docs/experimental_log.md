@@ -132,3 +132,23 @@ This is the project evidence log, not agent memory or a narrative status summary
 - Clarify whether asymmetry refers to skewness of the terminal-return distribution, asymmetry of path shapes, or both.
 - Specify path-dependent stress, drawdown, persistence and recovery measures.
 - Keep this as conceptual design progress: no JSON schema, final field list or generator implementation is approved by this entry.
+
+## 2026-12-27 — EDA priorities: historical statistical interpretation and bounded extreme-event validation
+
+**Owner decisions**
+- For 1998 extreme-event candidates, record the exact owner disposition: **"владелец посчитал дату не целесообразной для исследования"**. Do not spend further research effort validating those dates. This is an owner-set research-priority exclusion, not a claim that the observations are erroneous.
+- **Statistical interpretation is a mandatory EDA completion stage.** It must investigate historical behaviour, not merely describe the latest snapshot. Historical RS and momentum structure are explicit priorities.
+- **Extreme-event validation remains in scope**, but is deliberately bounded: use a proportionate check against the real-world news/event context and readily available sources. Do not pursue deep archival or candle-by-candle bureaucracy where the result will not materially improve the generator's JSON input.
+
+**Required statistical interpretation focus**
+- Historical RS and momentum distributions across 5/20/60/240-observation horizons.
+- Persistence and duration of relative leadership; leadership rotation and reversal.
+- Conditional outcomes following strong/weak momentum and positive/negative RS.
+- Differences across high-volatility and normal-volatility observations, with sample-size and selection limitations stated.
+- Stability across historical subperiods and rolling windows; distinguish robust recurring behaviour from crisis-specific effects.
+- Report effect sizes, empirical frequencies/distributions and uncertainty/limitations. Historical frequencies are evidence for reasoning and calibration, not future probabilities or forecasts.
+
+**Completion principle**
+- Separate EDA implementation status, statistical-interpretation status and extreme-event-validation status. An unfinished bounded validation task must not automatically mark the entire EDA implementation incomplete.
+- Prioritize work by whether it improves historical market understanding or the quality/reliability of the future generator input. Avoid work performed solely for procedural completeness.
+
