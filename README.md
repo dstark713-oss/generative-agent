@@ -17,7 +17,7 @@ Initial market coverage:
 
 All four series enter the initial Data Foundation. They are ingested through the MOEX ISS `candles` endpoint using daily candles (`interval=24`), not the `history` endpoint. The exact SECID, engine, market, board and available candle range remain subject to live probing.
 
-The research series are not automatically investable instruments. ETF and futures contracts will be catalogued separately, with their own fees, roll, basis, expiry, liquidity and trading-session properties.
+Each series is downloaded from its own earliest available daily candleborders date. Series are not truncated to a common start date and are not calendar-synchronized during ingestion; alignment is a later research-layer operation that must preserve missingness and source timestamps.\n\nThe research series are not automatically investable instruments. ETF and futures contracts will be catalogued separately, with their own fees, roll, basis, expiry, liquidity and trading-session properties.
 
 Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equity sectors and issuers when a research question requires them. The research universe must not be restricted to a Quant ranking.
 
@@ -73,7 +73,7 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 python scripts/data/moex_probe.py
-python scripts/data/moex_download_candles.py --start 2010-01-01 --interval 24
+python scripts/data/moex_download_candles.py --mode full --interval 24
 python scripts/audit/run_data_audit.py
 ```
 
@@ -92,7 +92,7 @@ Initial historical download:
 
 ```powershell
 python scripts/data/moex_probe.py
-python scripts/data/moex_download_candles.py --mode full --start 2010-01-01
+python scripts/data/moex_download_candles.py --mode full
 ```
 
 Subsequent daily refresh:
