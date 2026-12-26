@@ -71,6 +71,7 @@ def main() -> None:
                 if label == "candleborders":
                     item[label]["borders"] = payload.get("borders", {}).get("data", [])
                     item[label]["durations"] = payload.get("durations", {}).get("data", [])
+                    item[label]["durations_columns"] = payload.get("durations", {}).get("columns", [])
                     item[label]["borders_columns"] = payload.get("borders", {}).get("columns", [])
                 if label == "candles_first_page":
                     candles = payload.get("candles", {})
