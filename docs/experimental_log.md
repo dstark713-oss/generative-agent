@@ -99,3 +99,36 @@ This is the project evidence log, not agent memory or a narrative status summary
 - Define the JSON forecast contract from the user's probability-matrix skeleton. This remains the next major design task and is not approved by this entry.
 - Verify the exact investable fund tickers and instrument specifications for CNY and gold exposure.
 - Develop the calibration/evaluation process as forecasts and realized outcomes accumulate.
+
+## 2026-12-26 — Forecast distribution: quantiles, tails and path characteristics
+
+**Clarifications**
+- Forecast horizons are 5, 20, 60 and 240 trading days. These are evaluation horizons within the same 240-day forecast path, not four unrelated path simulations.
+- Quantiles refer to the **forecast return distribution**, not historical instrument quantiles. Historical observations remain useful for baselines, model fitting, calibration and evaluation, but must not replace the agent's estimate of the future distribution.
+- Quantiles are preferred to a manually enumerated set of arbitrary fixed return thresholds (for example, +5%, +10%, +25%) as the primary representation of the return distribution. The generator should receive enough distributional information to reconstruct/sample from the forecast distribution. Exact quantile levels, interpolation and tail extrapolation methods remain engineering/design questions.
+- Extreme positive and negative outcomes are not treated as additional ordinary return-direction metrics. They belong in a separate **Tails** block.
+- The Tails block should distinguish tail-event probability from conditional severity: how likely a tail event is, and how large the outcome is conditional on that event. Left and right tails are both relevant.
+- Tail thresholds/event definitions must be explicit and consistent with the forecast distribution. Exact thresholds and parameterization remain open.
+
+**Conceptual separation**
+- Terminal-return distribution characteristics (direction probabilities, quantiles, distribution asymmetry and tail probabilities/severity) are distinct from path-dependent characteristics (drawdown depth/duration, stress timing/persistence and recovery).
+- Two paths can have the same terminal return but materially different drawdowns and stress histories. The generator must preserve path information rather than reducing a forecast to terminal return alone.
+- Epistemic uncertainty is not a market tail metric. Tails describe extreme outcomes under the forecast distribution; epistemic uncertainty describes uncertainty about the model/forecast itself. Keep epistemic assessment as separate forecast-quality metadata rather than merging it into the Tails block.
+- Aleatory variability and epistemic uncertainty must remain conceptually distinguishable.
+
+**Working metric groups (not a frozen schema)**
+- Return direction.
+- Forecast-distribution quantiles.
+- Volatility behaviour.
+- Distribution/trajectory asymmetry (precise definition still to be resolved).
+- Left and right tails.
+- Drawdowns and stress behaviour.
+- Path dynamics.
+
+**Open design questions**
+- Select quantile levels and specify a numerically sound method for constructing a usable distribution between quantiles and beyond the outer quantiles.
+- Define left/right tail events, thresholds, probabilities and conditional severity without duplicating the quantile representation.
+- Define volatility-change baselines and mutually exclusive volatility states, if categorical probabilities are used.
+- Clarify whether asymmetry refers to skewness of the terminal-return distribution, asymmetry of path shapes, or both.
+- Specify path-dependent stress, drawdown, persistence and recovery measures.
+- Keep this as conceptual design progress: no JSON schema, final field list or generator implementation is approved by this entry.
