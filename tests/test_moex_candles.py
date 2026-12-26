@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.data.moex_download_candles import normalize_rows, valid_ohlc
+from scripts.data.moex_download_candles import earliest_available_start, normalize_rows, valid_ohlc
+from datetime import date
 
 
 class MoexCandleTests(unittest.TestCase):
@@ -23,6 +24,18 @@ class MoexCandleTests(unittest.TestCase):
         frame, invalid = normalize_rows(rows)
         self.assertEqual(len(frame), 1)
         self.assertEqual(invalid, 1)
+
+    def test_earliest_available_start_uses_requested_interval_and_all_boards(self):
+        borders = [
+            {"SECID": "IMOEX", "BOARDID": "A", "INTERVAL": 24, "FROM": "1997-09-22", "TILL": "2026-12-25"},
+            {"SECID": "IMOEX", "BOARDID": "B", "INTERVAL": 24, "FROM": "2001-01-01", "TILL": "2026-12-25"},
+            {"SECID": "IMOEX", "BOARDID": "A", "INTERVAL": 7, "FROM": "1990-01-01", "TILL": "2026-12-25"},
+        ]
+        self.assertEqual(earliest_available_start(borders, 24), date(1997, 9, 22))
+
+    def test_earliest_available_start_fails_closed_without_interval_bounds(self):
+        with self.assertRaises(ValueError):
+            earliest_available_start([{"BOARDID": "A", "INTERVAL": 24}], 24)
 
 
 if __name__ == "__main__":
