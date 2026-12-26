@@ -1,0 +1,16 @@
+source_id: moex_iss
+name: Moscow Exchange Information and Statistical Server
+base_url: https://iss.moex.com/iss
+documentation: https://docshub.moex.com/docs/protocols/ISS/developer_guide/response_format
+transport: HTTPS
+format: JSON
+pagination: start_limit_cursor
+rate_limit:
+  requests_per_second: 2
+  retries: 5
+  backoff_seconds: [1, 2, 4, 8, 16]
+access_notes:
+  - Historical index data is publicly available.
+  - Historical security trade data is subscription-controlled.
+  - Real-time market data access differs from historical access.
+  - Never replace a denied MOEX series with another source without recording a source change.
