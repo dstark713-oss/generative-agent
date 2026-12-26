@@ -57,6 +57,41 @@ def valid_ohlc(row: dict[str, Any]) -> bool:
     return h >= max(o, c) and l <= min(o, c) and h >= l
 
 
+def earliest_available_start(borders: list[dict[str, Any]], interval: int) -> date:
+    """Resolve the earliest candle start for an interval from MOEX candleborders.
+
+    MOEX's market-level candleborders schema uses begin/end/interval and
+    board_group_id. Some endpoints or fixtures may expose FROM/TILL aliases.
+    Board groups are not board IDs and are intentionally not filtered here.
+    """
+    starts: list[date] = []
+    for row in borders:
+        lower = {str(key).lower(): value for key, value in row.items()}
+        raw_interval = lower.get("interval")
+        if raw_interval is None:
+            continue
+        try:
+            if int(raw_interval) != interval:
+                continue
+        except (TypeError, ValueError):
+            continue
+
+        raw_start = lower.get("begin", lower.get("from"))
+        if raw_start in (None, ""):
+            continue
+        try:
+            starts.append(pd.Timestamp(raw_start).date())
+        except (TypeError, ValueError):
+            continue
+
+    if not starts:
+        raise ValueError(
+            f"No usable candleborders start found for interval={interval}; "
+            "refusing to silently truncate the historical download"
+        )
+    return min(starts)
+
+
 def fetch_range(
     instrument: dict, start_date: str, till_date: str,
     interval: int, page_size: int, delay: float, raw_dir: Path,
