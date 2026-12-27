@@ -92,12 +92,20 @@ def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]
     results, cache = [], {}
     for forecast_id, as_of, raw in rows:
         payload = json.loads(raw); cutoff = pd.Timestamp(as_of)
-        if cutoff.tzinfo is not None: cutoff = cutoff.tz_convert(None)
-        cutoff = cutoff.normalize()
+        if cutoff.tzinfo is not None: cutoff = cutoff.tz_convert("UTC").tz_localize(None)
+        data_cutoff = payload.get("empirical_context", {}).get("data_cutoff")
+        if data_cutoff:
+            declared_cutoff = pd.Timestamp(data_cutoff)
+            if declared_cutoff.tzinfo is not None: declared_cutoff = declared_cutoff.tz_convert("UTC").tz_localize(None)
+            cutoff = min(cutoff, declared_cutoff)
+        # A daily close is not available at the start of its date. Conservatively
+        # mark it available only at 23:59:59 UTC to avoid intraday look-ahead.
         for instrument in payload["universe"]:
             series_id = instrument["series_id"]
             if series_id not in cache: cache[series_id] = _load_prices(data_dir, series_id)
-            prices = cache[series_id]; eligible = np.flatnonzero(prices.index <= cutoff)
+            prices = cache[series_id]
+            available_at = prices.index + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+            eligible = np.flatnonzero(available_at <= cutoff)
             if not len(eligible): continue
             origin_idx = int(eligible[-1]); origin_date = prices.index[origin_idx]; origin_close = float(prices.iloc[origin_idx]["close"])
             for horizon in payload["horizons_sessions"]:
