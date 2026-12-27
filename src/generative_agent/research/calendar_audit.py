@@ -1,8 +1,4 @@
-"""Historical source-observation audit against an exchange session calendar.
-
-This is a data-quality diagnostic. It does not alter prices or returns and does not
-assume that calendar-day gaps imply missing market observations.
-"""
+"""Market-group-aware calendar screen; never modifies source prices or returns."""
 from __future__ import annotations
 
 from importlib.metadata import version
@@ -34,62 +30,85 @@ def _session_date(value: Any, timezone: str) -> pd.Timestamp:
 def audit_series(
     series_id: str,
     observations: pd.DatetimeIndex,
-    sessions: pd.DatetimeIndex,
+    sessions: pd.DatetimeIndex | None,
     timezone: str = "Europe/Moscow",
+    market_group: str = "unspecified",
+    known_closures: list[dict[str, Any]] | None = None,
+    calendar_verified: bool = True,
 ) -> pd.DataFrame:
-    """Classify each adjacent source-observation interval by expected sessions."""
+    """Classify intervals without inferring missing sessions from an unsupported calendar."""
     observed = pd.DatetimeIndex([_session_date(x, timezone) for x in observations])
-    expected = pd.DatetimeIndex(sessions).tz_localize(None).normalize().unique().sort_values()
-    session_set = set(expected)
+    closures = known_closures or []
     rows: list[dict[str, Any]] = []
 
+    if not calendar_verified or sessions is None:
+        for previous, current in zip(observed[:-1], observed[1:]):
+            rows.append({
+                "series": series_id, "market_group": market_group,
+                "previous_observation": previous.date().isoformat(),
+                "current_observation": current.date().isoformat(),
+                "elapsed_calendar_days": int((current - previous).days),
+                "expected_sessions_between": pd.NA,
+                "missing_expected_sessions": pd.NA,
+                "missing_session_dates": "",
+                "known_closure_dates": "",
+                "classification": "market_calendar_unverified",
+            })
+        return pd.DataFrame(rows)
+
+    expected = pd.DatetimeIndex(sessions).tz_localize(None).normalize().unique().sort_values()
+    session_set = set(expected)
     coverage_start = expected.min() if len(expected) else None
     coverage_end = expected.max() if len(expected) else None
 
     for previous, current in zip(observed[:-1], observed[1:]):
         in_coverage = (
-            coverage_start is not None
-            and coverage_end is not None
-            and previous >= coverage_start
-            and current <= coverage_end
+            coverage_start is not None and coverage_end is not None
+            and previous >= coverage_start and current <= coverage_end
         )
         if not in_coverage:
             rows.append({
-                "series": series_id,
+                "series": series_id, "market_group": market_group,
                 "previous_observation": previous.date().isoformat(),
                 "current_observation": current.date().isoformat(),
                 "elapsed_calendar_days": int((current - previous).days),
-                "previous_observation_is_session": pd.NA,
-                "current_observation_is_session": pd.NA,
                 "expected_sessions_between": pd.NA,
                 "missing_expected_sessions": pd.NA,
-                "missing_session_dates": "",
+                "missing_session_dates": "", "known_closure_dates": "",
                 "classification": "calendar_out_of_coverage",
             })
             continue
 
-        previous_in_calendar = previous in session_set
-        current_in_calendar = current in session_set
         between = expected[(expected > previous) & (expected <= current)]
-        missing = between[between < current] if current_in_calendar else between
-
+        closure_dates: list[pd.Timestamp] = []
+        for closure in closures:
+            start = pd.Timestamp(closure["start"]).normalize()
+            end = pd.Timestamp(closure["end"]).normalize()
+            closure_dates.extend(d for d in between if start <= d <= end)
+        closure_set = set(closure_dates)
+        effective = pd.DatetimeIndex([d for d in between if d not in closure_set])
+        missing = effective[effective < current]
         if len(missing):
-            classification = "missing_expected_sessions"
-        elif not previous_in_calendar or not current_in_calendar:
-            classification = "observation_off_calendar"
+            classification = (
+                "missing_expected_sessions_with_known_closure"
+                if closure_dates else "missing_expected_sessions"
+            )
+        elif closure_dates:
+            classification = "known_market_closure_only"
         else:
             classification = "adjacent_sessions"
 
         rows.append({
-            "series": series_id,
+            "series": series_id, "market_group": market_group,
             "previous_observation": previous.date().isoformat(),
             "current_observation": current.date().isoformat(),
             "elapsed_calendar_days": int((current - previous).days),
-            "previous_observation_is_session": previous_in_calendar,
-            "current_observation_is_session": current_in_calendar,
             "expected_sessions_between": int(len(between)),
             "missing_expected_sessions": int(len(missing)),
-            "missing_session_dates": ";".join(x.date().isoformat() for x in missing),
+            "missing_session_dates": ";".join(d.date().isoformat() for d in missing),
+            "known_closure_dates": ";".join(
+                d.date().isoformat() for d in sorted(closure_set)
+            ),
             "classification": classification,
         })
     return pd.DataFrame(rows)
@@ -99,17 +118,22 @@ def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for sid, frame in intervals.groupby("series", sort=True):
         missing = frame[frame.missing_expected_sessions.fillna(0) > 0]
-        off_calendar = frame[frame.classification == "observation_off_calendar"]
         rows.append({
             "series": sid,
+            "market_group": str(frame.market_group.iloc[0]),
             "intervals": int(len(frame)),
             "adjacent_sessions": int((frame.classification == "adjacent_sessions").sum()),
+            "known_market_closure_only": int(
+                (frame.classification == "known_market_closure_only").sum()
+            ),
             "intervals_with_missing_sessions": int(len(missing)),
             "missing_sessions_total": int(missing.missing_expected_sessions.sum()),
             "max_missing_sessions_in_interval": (
                 int(missing.missing_expected_sessions.max()) if len(missing) else 0
             ),
-            "observations_off_calendar_intervals": int(len(off_calendar)),
+            "calendar_unverified_intervals": int(
+                (frame.classification == "market_calendar_unverified").sum()
+            ),
             "intervals_outside_calendar_coverage": int(
                 (frame.classification == "calendar_out_of_coverage").sum()
             ),
@@ -121,54 +145,66 @@ def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
 def build_report(
     summary: pd.DataFrame,
     intervals: pd.DataFrame,
-    calendar_name: str,
     calendar_version: str,
-    coverage_start: str,
-    coverage_end: str,
+    group_config: dict[str, Any],
     requested_start: str,
     requested_end: str,
 ) -> str:
-    anomalies = intervals[
-        intervals.classification != "adjacent_sessions"
-    ].copy()
-    if anomalies.empty:
-        anomaly_table = "_No non-adjacent or off-calendar intervals detected._"
+    anomaly_mask = ~intervals.classification.isin(
+        ["adjacent_sessions", "known_market_closure_only"]
+    )
+    anomalies = intervals.loc[anomaly_mask].copy()
+    # Keep the report readable: at most 10 most material intervals per series.
+    if not anomalies.empty:
+        anomalies = (
+            anomalies.sort_values(
+                ["series", "missing_expected_sessions", "elapsed_calendar_days"],
+                ascending=[True, False, False], na_position="last",
+            ).groupby("series", sort=True).head(10)
+        )
+        anomaly_table = anomalies[[
+            "series", "market_group", "previous_observation", "current_observation",
+            "elapsed_calendar_days", "missing_expected_sessions", "classification",
+        ]].to_markdown(index=False)
     else:
-        cols = [
-            "series", "previous_observation", "current_observation",
-            "elapsed_calendar_days", "expected_sessions_between",
-            "missing_expected_sessions", "missing_session_dates", "classification",
-        ]
-        anomaly_table = anomalies[cols].to_markdown(index=False)
+        anomaly_table = "_No candidate intervals._"
+
+    group_lines = []
+    for name, cfg in group_config.items():
+        calendar_name = cfg.get("calendar_name") or "not configured"
+        state = "screening calendar" if cfg.get("calendar_verified", False) else "unverified"
+        group_lines.append(
+            f"- `{name}`: series={', '.join(cfg['series_ids'])}; "
+            f"calendar=`{calendar_name}`; status={state}."
+        )
+        for closure in cfg.get("known_closures", []):
+            group_lines.append(
+                f"  - Known closure {closure['start']} to {closure['end']}: "
+                f"{closure['reason']} ([MOEX notice]({closure['source']}))."
+            )
+
     return "\n".join([
-        "# Historical Trading-Calendar Audit", "",
-        f"- Calendar: `{calendar_name}`",
+        "# Market-Grouped Calendar Screen", "",
+        f"- Source-data date range: `{requested_start}` to `{requested_end}`",
         f"- exchange-calendars package: `{calendar_version}`",
-        "- Timezone used to map source timestamps to session dates: `Europe/Moscow`",
-        f"- Calendar supported coverage: `{coverage_start}` to `{coverage_end}`",
-        f"- Requested source-data range: `{requested_start}` to `{requested_end}`",
-        "- Intervals outside supported calendar coverage are marked `calendar_out_of_coverage`; "
-        "they are not classified as missing sessions or off-calendar observations.",
-        "- Scope: classify adjacent source observations; no price or return is modified.", "",
-        "## Per-series summary", "",
-        summary.to_markdown(index=False), "",
-        "## Non-adjacent / off-calendar intervals", "",
-        anomaly_table, "",
-        "## Interpretation", "",
-        "- `adjacent_sessions`: the observations are on consecutive sessions in the configured calendar. "
-        "A long calendar-day gap can therefore be a normal holiday closure.",
-        "- `missing_expected_sessions`: one or more calendar sessions occur between two observed bars. "
-        "The close-to-close return spans multiple expected sessions and must not be treated as an ordinary "
-        "single-session innovation without an explicit policy.",
-        "- `observation_off_calendar`: at least one source observation date is not a session in the "
-        "configured calendar. This can indicate a timestamp convention, a market-specific calendar "
-        "difference, or a source-data issue; it is not automatically a bad bar.",
-        "- `calendar_out_of_coverage`: the interval touches dates outside the package's supported "
-        "calendar range. No missing-session conclusion is made for that interval.",
+        "- This is a calendar metadata screen, not a dataset acceptance or repair step.",
+        "- Source Parquet files, prices and returns are read-only and are not modified.", "",
+        "## Market groups", "", *group_lines, "",
+        "## Per-series summary", "", summary.to_markdown(index=False), "",
+        "## Candidate intervals (maximum 10 per series)", "", anomaly_table, "",
+        "## Classification", "",
+        "- `adjacent_sessions`: consecutive sessions under the configured screening calendar.",
+        "- `known_market_closure_only`: the interval crosses a documented closure; those dates are "
+        "excluded from expected-session counts.",
+        "- `missing_expected_sessions`: candidate missing observations under the configured calendar, "
+        "not proof of a source defect.",
+        "- `market_calendar_unverified`: no suitable market-specific calendar is configured; "
+        "no missing-session claim is made.",
+        "- `calendar_out_of_coverage`: interval touches dates outside package coverage.",
         "",
-        "The calendar is a maintained third-party schedule, not an authoritative reconstruction of every "
-        "historical MOEX market/board exception. Treat flagged dates as candidates for source-level review. "
-        "Do not silently delete, rescale, or interpolate any observation based on this report.",
+        "Calendar results never authorize deleting, interpolating, rescaling, or re-downloading data. "
+        "A flagged interval is metadata for interpretation only. The XMOS calendar is a third-party "
+        "screening schedule, not an authoritative reconstruction of every historical MOEX market session.",
         "",
     ])
 
@@ -176,25 +212,33 @@ def build_report(
 def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     config = read_config(config_path)
     prices, _ = load_prices(root, config)
-    calendar_name = str(config["calendar_name"])
     timezone = str(config.get("timezone", "Europe/Moscow"))
     start = min(s.index.min() for s in prices.values()).date().isoformat()
     end = max(s.index.max() for s in prices.values()).date().isoformat()
-    # Calendar packages have finite supported bounds. Clamp the requested data
-    # range to those bounds and mark any intervals beyond them as unverified.
-    calendar = xcals.get_calendar(calendar_name)
-    requested_start = pd.Timestamp(start)
-    requested_end = pd.Timestamp(end)
-    coverage_start = max(requested_start, calendar.first_session.tz_localize(None))
-    coverage_end = min(requested_end, calendar.last_session.tz_localize(None))
-    if coverage_start <= coverage_end:
-        sessions = calendar.sessions_in_range(coverage_start, coverage_end)
-    else:
-        sessions = pd.DatetimeIndex([])
-    frames = [
-        audit_series(sid, series.index, sessions, timezone)
-        for sid, series in prices.items()
-    ]
+    group_config = config["market_groups"]
+
+    frames = []
+    for group_name, group in group_config.items():
+        for sid in group["series_ids"]:
+            if sid not in prices:
+                continue
+            if group.get("calendar_verified", False):
+                calendar = xcals.get_calendar(str(group["calendar_name"]))
+                requested_start = pd.Timestamp(prices[sid].index.min()).tz_localize(None)
+                requested_end = pd.Timestamp(prices[sid].index.max()).tz_localize(None)
+                coverage_start = max(requested_start, calendar.first_session.tz_localize(None))
+                coverage_end = min(requested_end, calendar.last_session.tz_localize(None))
+                sessions = (
+                    calendar.sessions_in_range(coverage_start, coverage_end)
+                    if coverage_start <= coverage_end else pd.DatetimeIndex([])
+                )
+            else:
+                sessions = None
+            frames.append(audit_series(
+                sid, prices[sid].index, sessions, timezone, group_name,
+                group.get("known_closures", []), bool(group.get("calendar_verified", False)),
+            ))
+
     intervals = pd.concat(frames, ignore_index=True)
     summary = summarize(intervals)
     output_dir = root / config["output_dir"]
@@ -204,21 +248,7 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     intervals.to_csv(interval_path, index=False)
     summary.to_csv(summary_path, index=False)
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(
-        build_report(
-            summary,
-            intervals,
-            calendar_name,
-            version("exchange-calendars"),
-            calendar.first_session.date().isoformat(),
-            calendar.last_session.date().isoformat(),
-            start,
-            end,
-        ),
-        encoding="utf-8",
-    )
-    return {
-        "calendar_intervals": interval_path,
-        "calendar_summary": summary_path,
-        "report": report_path,
-    }
+    report_path.write_text(build_report(
+        summary, intervals, version("exchange-calendars"), group_config, start, end,
+    ), encoding="utf-8")
+    return {"calendar_intervals": interval_path, "calendar_summary": summary_path, "report": report_path}
