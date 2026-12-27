@@ -36,3 +36,16 @@ def test_summary_counts_missing_sessions():
     sessions = pd.DatetimeIndex(["2024-11-01", "2024-11-04", "2024-11-05"])
     summary = summarize(audit_series("x", observations, sessions))
     assert summary.iloc[0].missing_sessions_total == 1
+
+
+def test_intervals_outside_calendar_coverage_are_unverified_not_missing():
+    observations = pd.DatetimeIndex(["2026-12-25", "2026-12-26"])
+    sessions = pd.DatetimeIndex(["2026-12-25"])
+    result = audit_series("x", observations, sessions)
+    row = result.iloc[0]
+    assert row.classification == "calendar_out_of_coverage"
+    assert pd.isna(row.missing_expected_sessions)
+
+    summary = summarize(result)
+    assert summary.iloc[0].intervals_outside_calendar_coverage == 1
+    assert summary.iloc[0].intervals_with_missing_sessions == 0
