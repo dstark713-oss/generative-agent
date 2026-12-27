@@ -43,7 +43,31 @@ def audit_series(
     session_set = set(expected)
     rows: list[dict[str, Any]] = []
 
+    coverage_start = expected.min() if len(expected) else None
+    coverage_end = expected.max() if len(expected) else None
+
     for previous, current in zip(observed[:-1], observed[1:]):
+        in_coverage = (
+            coverage_start is not None
+            and coverage_end is not None
+            and previous >= coverage_start
+            and current <= coverage_end
+        )
+        if not in_coverage:
+            rows.append({
+                "series": series_id,
+                "previous_observation": previous.date().isoformat(),
+                "current_observation": current.date().isoformat(),
+                "elapsed_calendar_days": int((current - previous).days),
+                "previous_observation_is_session": pd.NA,
+                "current_observation_is_session": pd.NA,
+                "expected_sessions_between": pd.NA,
+                "missing_expected_sessions": pd.NA,
+                "missing_session_dates": "",
+                "classification": "calendar_out_of_coverage",
+            })
+            continue
+
         previous_in_calendar = previous in session_set
         current_in_calendar = current in session_set
         between = expected[(expected > previous) & (expected <= current)]
@@ -88,6 +112,9 @@ def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
                 int(missing.missing_expected_sessions.max()) if len(missing) else 0
             ),
             "observations_off_calendar_intervals": int(len(off_calendar)),
+            "intervals_outside_calendar_coverage": int(
+                (frame.classification == "calendar_out_of_coverage").sum()
+            ),
             "max_elapsed_calendar_days": int(frame.elapsed_calendar_days.max()),
         })
     return pd.DataFrame(rows)
@@ -116,6 +143,10 @@ def build_report(
         f"- Calendar: `{calendar_name}`",
         f"- exchange-calendars package: `{calendar_version}`",
         "- Timezone used to map source timestamps to session dates: `Europe/Moscow`",
+        f"- Calendar supported coverage: `{calendar.first_session.date()}` to `{calendar.last_session.date()}`",
+        f"- Requested source-data range: `{start}` to `{end}`",
+        "- Intervals outside supported calendar coverage are marked `calendar_out_of_coverage`; "
+        "they are not classified as missing sessions or off-calendar observations.",
         "- Scope: classify adjacent source observations; no price or return is modified.", "",
         "## Per-series summary", "",
         summary.to_markdown(index=False), "",
@@ -130,6 +161,8 @@ def build_report(
         "- `observation_off_calendar`: at least one source observation date is not a session in the "
         "configured calendar. This can indicate a timestamp convention, a market-specific calendar "
         "difference, or a source-data issue; it is not automatically a bad bar.",
+        "- `calendar_out_of_coverage`: the interval touches dates outside the package's supported "
+        "calendar range. No missing-session conclusion is made for that interval.",
         "",
         "The calendar is a maintained third-party schedule, not an authoritative reconstruction of every "
         "historical MOEX market/board exception. Treat flagged dates as candidates for source-level review. "
@@ -145,8 +178,17 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     timezone = str(config.get("timezone", "Europe/Moscow"))
     start = min(s.index.min() for s in prices.values()).date().isoformat()
     end = max(s.index.max() for s in prices.values()).date().isoformat()
-    calendar = xcals.get_calendar(calendar_name, start=start, end=end)
-    sessions = calendar.sessions_in_range(pd.Timestamp(start), pd.Timestamp(end))
+    # Calendar packages have finite supported bounds. Clamp the requested data
+    # range to those bounds and mark any intervals beyond them as unverified.
+    calendar = xcals.get_calendar(calendar_name)
+    requested_start = pd.Timestamp(start)
+    requested_end = pd.Timestamp(end)
+    coverage_start = max(requested_start, calendar.first_session.tz_localize(None))
+    coverage_end = min(requested_end, calendar.last_session.tz_localize(None))
+    if coverage_start <= coverage_end:
+        sessions = calendar.sessions_in_range(coverage_start, coverage_end)
+    else:
+        sessions = pd.DatetimeIndex([])
     frames = [
         audit_series(sid, series.index, sessions, timezone)
         for sid, series in prices.items()
