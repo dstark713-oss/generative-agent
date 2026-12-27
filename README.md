@@ -67,4 +67,5 @@ Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equi
 - [System design](docs/architecture/system_design.md) — purpose, architecture, lifecycle, uncertainty, calibration and open design decisions.\n- [Architecture diagrams](docs/architecture/diagrams.md) — editable Mermaid system and process diagrams.\n- [Experimental journal](docs/experimental_log.md) — chronological record of experiments, data decisions and unresolved issues.
 - `src/generative_agent/` — reusable ingestion, audit and modelling code.
 - `scripts/` — command-line entry points.
+- [Daily operations](docs/DAILY_OPERATIONS.md) — forecast forward testing, portfolio benchmarking and explicit data refresh commands.
 - `llm_memory/` — agent role, governance, skills and current state.
