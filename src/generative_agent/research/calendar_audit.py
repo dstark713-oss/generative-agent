@@ -49,10 +49,10 @@ def audit_series(
         between = expected[(expected > previous) & (expected <= current)]
         missing = between[between < current] if current_in_calendar else between
 
-        if not previous_in_calendar or not current_in_calendar:
-            classification = "observation_off_calendar"
-        elif len(missing):
+        if len(missing):
             classification = "missing_expected_sessions"
+        elif not previous_in_calendar or not current_in_calendar:
+            classification = "observation_off_calendar"
         else:
             classification = "adjacent_sessions"
 
@@ -74,8 +74,10 @@ def audit_series(
 def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for sid, frame in intervals.groupby("series", sort=True):
-        missing = frame[frame.classification == "missing_expected_sessions"]
-        off_calendar = frame[frame.classification == "observation_off_calendar"]
+        missing = frame[frame.missing_expected_sessions > 0]
+        off_calendar = frame[
+            (~frame.previous_observation_is_session) | (~frame.current_observation_is_session)
+        ]
         rows.append({
             "series": sid,
             "intervals": int(len(frame)),
