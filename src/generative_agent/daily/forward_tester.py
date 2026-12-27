@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import numpy as np
 import pandas as pd
+from jsonschema import Draft202012Validator, FormatChecker
 
 QUANTILE_LEVELS = (0.05, 0.25, 0.50, 0.75, 0.95)
 
@@ -62,9 +63,22 @@ def ingest_forecast(forecast_path: Path, store_path: Path) -> str:
     missing = required - payload.keys()
     if missing: raise ValueError(f"Forecast missing required fields: {sorted(missing)}")
     if payload["contract_version"] != "v0": raise ValueError("Only probability_input contract v0 is supported")
+    schema_path = Path(__file__).resolve().parents[3] / "schemas/probability_input/v0.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(payload), key=lambda e: list(e.path))
+    if errors: raise ValueError(f"Forecast does not satisfy probability-input v0 schema: {errors[0].message}")
     probability_sum = sum(float(s["probability"]) for s in payload["scenarios"])
     if not math.isclose(probability_sum, 1.0, abs_tol=1e-6): raise ValueError(f"Scenario probabilities sum to {probability_sum}, not 1")
     if any(float(s["probability"]) < 0 for s in payload["scenarios"]): raise ValueError("Scenario probabilities cannot be negative")
+    known_series = {item["series_id"] for item in payload["universe"]}
+    known_horizons = {int(value) for value in payload["horizons_sessions"]}
+    for scenario in payload["scenarios"]:
+        for path in scenario["paths"]:
+            if path["series_id"] not in known_series: raise ValueError(f"Path references series outside universe: {path['series_id']}")
+            if int(path["horizon_sessions"]) not in known_horizons: raise ValueError(f"Path uses undeclared horizon: {path['horizon_sessions']}")
+            q = path["return_quantiles"]
+            values = [float(q[key]) for key in ("q05","q25","q50","q75","q95")]
+            if values != sorted(values): raise ValueError(f"Unordered quantiles for {path['series_id']}/{path['horizon_sessions']}")
     initialize_store(store_path); serialized = _canonical_json(payload)
     with sqlite3.connect(store_path) as con:
         prior = con.execute("SELECT payload_json FROM forecasts WHERE forecast_id=?", (payload["forecast_id"],)).fetchone()
