@@ -16,6 +16,7 @@ dependencies = [
   "tabulate>=0.9",
   "ruptures>=1.1.9",
   "exchange-calendars>=4.5",
+  "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
