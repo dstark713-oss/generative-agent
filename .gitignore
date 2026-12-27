@@ -14,9 +14,11 @@ dist/
 data/raw/*
 data/interim/*
 data/processed/*
+data/daily/*
 !data/raw/.gitkeep
 !data/interim/.gitkeep
 !data/processed/.gitkeep
+!data/daily/.gitkeep
 .env
 *.sqlite
 *.db
