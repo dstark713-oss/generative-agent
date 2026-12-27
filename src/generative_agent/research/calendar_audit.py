@@ -98,10 +98,8 @@ def audit_series(
 def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for sid, frame in intervals.groupby("series", sort=True):
-        missing = frame[frame.missing_expected_sessions > 0]
-        off_calendar = frame[
-            (~frame.previous_observation_is_session) | (~frame.current_observation_is_session)
-        ]
+        missing = frame[frame.missing_expected_sessions.fillna(0) > 0]
+        off_calendar = frame[frame.classification == "observation_off_calendar"]
         rows.append({
             "series": sid,
             "intervals": int(len(frame)),
