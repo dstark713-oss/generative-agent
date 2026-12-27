@@ -18,6 +18,14 @@ def test_missing_expected_session_is_candidate_not_data_repair():
     assert result.iloc[0].missing_session_dates == "2024-11-04"
 
 
+def test_observation_on_non_session_is_separately_flagged():
+    result = audit_series(
+        "x", pd.DatetimeIndex(["2024-05-08", "2024-05-11"]),
+        pd.DatetimeIndex(["2024-05-08", "2024-05-13"]),
+    )
+    assert result.iloc[0].classification == "observation_off_calendar"
+
+
 def test_known_market_closure_is_not_counted_as_missing():
     result = audit_series(
         "x", pd.DatetimeIndex(["2022-02-25", "2022-03-24"]),
