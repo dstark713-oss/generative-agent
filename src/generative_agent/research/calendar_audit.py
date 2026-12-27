@@ -123,6 +123,10 @@ def build_report(
     intervals: pd.DataFrame,
     calendar_name: str,
     calendar_version: str,
+    coverage_start: str,
+    coverage_end: str,
+    requested_start: str,
+    requested_end: str,
 ) -> str:
     anomalies = intervals[
         intervals.classification != "adjacent_sessions"
@@ -141,8 +145,8 @@ def build_report(
         f"- Calendar: `{calendar_name}`",
         f"- exchange-calendars package: `{calendar_version}`",
         "- Timezone used to map source timestamps to session dates: `Europe/Moscow`",
-        f"- Calendar supported coverage: `{calendar.first_session.date()}` to `{calendar.last_session.date()}`",
-        f"- Requested source-data range: `{start}` to `{end}`",
+        f"- Calendar supported coverage: `{coverage_start}` to `{coverage_end}`",
+        f"- Requested source-data range: `{requested_start}` to `{requested_end}`",
         "- Intervals outside supported calendar coverage are marked `calendar_out_of_coverage`; "
         "they are not classified as missing sessions or off-calendar observations.",
         "- Scope: classify adjacent source observations; no price or return is modified.", "",
@@ -201,7 +205,16 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     summary.to_csv(summary_path, index=False)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(
-        build_report(summary, intervals, calendar_name, version("exchange-calendars")),
+        build_report(
+            summary,
+            intervals,
+            calendar_name,
+            version("exchange-calendars"),
+            calendar.first_session.date().isoformat(),
+            calendar.last_session.date().isoformat(),
+            start,
+            end,
+        ),
         encoding="utf-8",
     )
     return {
