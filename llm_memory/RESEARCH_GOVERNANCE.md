@@ -61,3 +61,11 @@ Portfolio objectives are selection criteria, not forecast-training labels:
 - dynamic MDD tolerance from approximately -15% in extremely adverse regimes to -30% in extremely favorable regimes.
 
 Risk constraints take priority. If objectives are mutually infeasible, report infeasibility rather than manufacture a solution. No portfolio is certified against MDD constraints without appropriate holdings, dependence, liquidity, gap and stress evidence.
+
+## Repository workflow and branch policy
+
+- The default working branch is `main`. All repository work must be performed directly on `main` unless the owner explicitly specifies another branch or approves creating one.
+- Do not create feature branches, worktrees, draft pull requests or other Git branch structures without the owner's prior explicit approval.
+- Do not merge, rebase, cherry-pick or otherwise move work between branches unless the owner has approved that workflow.
+- If the owner has not specified a branch, assume `main`; do not interpret silence as permission to branch.
+- Before any repository write, follow the owner's approval protocol for the specific scope of code or documentation changes.
