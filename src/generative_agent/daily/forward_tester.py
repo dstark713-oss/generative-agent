@@ -1,0 +1,104 @@
+"""Immutable forecast-vintage ingestion and walk-forward scoring."""
+from __future__ import annotations
+import json, math, sqlite3
+from pathlib import Path
+from typing import Any
+import numpy as np
+import pandas as pd
+
+QUANTILE_LEVELS = (0.05, 0.25, 0.50, 0.75, 0.95)
+
+def _canonical_json(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+def _load_prices(data_dir: Path, series_id: str) -> pd.DataFrame:
+    path = data_dir / f"{series_id}_candles.parquet"
+    if not path.exists(): raise FileNotFoundError(f"Missing local price series: {path}")
+    frame = pd.read_parquet(path)
+    date_col = "begin" if "begin" in frame.columns else "date"
+    if date_col not in frame.columns or "close" not in frame.columns: raise ValueError(f"{path}: expected begin/date and close columns")
+    frame = frame[[date_col, "close"]].copy()
+    frame[date_col] = pd.to_datetime(frame[date_col], errors="coerce", utc=True).dt.tz_convert(None).dt.normalize()
+    frame["close"] = pd.to_numeric(frame["close"], errors="coerce")
+    frame = frame.dropna().sort_values(date_col).drop_duplicates(date_col, keep="last")
+    if (frame["close"] <= 0).any(): raise ValueError(f"{path}: close prices must be positive")
+    return frame.set_index(date_col)
+
+def _crps_ensemble(samples: list[float], observation: float) -> float:
+    values = np.asarray(samples, dtype=float)
+    if not len(values) or not np.isfinite(values).all(): raise ValueError("Forecast mixture has no finite samples")
+    return float(np.abs(values-observation).mean() - 0.5*np.abs(values[:,None]-values[None,:]).mean())
+
+def _weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
+    order = np.argsort(values); vals, wts = values[order], weights[order]
+    cumulative = np.cumsum(wts) / np.sum(wts)
+    return float(vals[min(int(np.searchsorted(cumulative, q, side="left")), len(vals)-1)])
+
+def _forecast_distribution(payload: dict[str, Any], series_id: str, horizon: int) -> tuple[list[float], list[float]]:
+    samples, weights = [], []
+    for scenario in payload["scenarios"]:
+        probability = float(scenario["probability"])
+        for path in scenario["paths"]:
+            if path["series_id"] != series_id or int(path["horizon_sessions"]) != horizon: continue
+            quantiles = path["return_quantiles"]
+            values = [float(quantiles[f"q{int(level*100):02d}"]) for level in QUANTILE_LEVELS]
+            if values != sorted(values): raise ValueError(f"{series_id}/{horizon}: quantiles are not ordered")
+            samples.extend(values); weights.extend([probability/len(QUANTILE_LEVELS)]*len(values))
+    if not samples: raise ValueError(f"Forecast has no distribution for {series_id}, horizon={horizon}")
+    return samples, weights
+
+def initialize_store(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path) as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS forecasts (forecast_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, as_of TEXT NOT NULL, payload_json TEXT NOT NULL, ingested_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        con.execute("""CREATE TABLE IF NOT EXISTS scores (forecast_id TEXT NOT NULL, series_id TEXT NOT NULL, horizon_sessions INTEGER NOT NULL, origin_date TEXT NOT NULL, target_date TEXT NOT NULL, actual_log_return REAL NOT NULL, crps REAL NOT NULL, median_error REAL NOT NULL, p05 REAL NOT NULL, p95 REAL NOT NULL, interval_90_covered INTEGER NOT NULL, scored_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (forecast_id,series_id,horizon_sessions), FOREIGN KEY (forecast_id) REFERENCES forecasts(forecast_id))""")
+
+def ingest_forecast(forecast_path: Path, store_path: Path) -> str:
+    payload = json.loads(forecast_path.read_text(encoding="utf-8"))
+    required = {"contract_version","forecast_id","created_at","as_of","horizons_sessions","universe","scenarios"}
+    missing = required - payload.keys()
+    if missing: raise ValueError(f"Forecast missing required fields: {sorted(missing)}")
+    if payload["contract_version"] != "v0": raise ValueError("Only probability_input contract v0 is supported")
+    probability_sum = sum(float(s["probability"]) for s in payload["scenarios"])
+    if not math.isclose(probability_sum, 1.0, abs_tol=1e-6): raise ValueError(f"Scenario probabilities sum to {probability_sum}, not 1")
+    if any(float(s["probability"]) < 0 for s in payload["scenarios"]): raise ValueError("Scenario probabilities cannot be negative")
+    initialize_store(store_path); serialized = _canonical_json(payload)
+    with sqlite3.connect(store_path) as con:
+        prior = con.execute("SELECT payload_json FROM forecasts WHERE forecast_id=?", (payload["forecast_id"],)).fetchone()
+        if prior and prior[0] != serialized: raise ValueError("forecast_id already exists with different content; vintages are immutable")
+        con.execute("INSERT OR IGNORE INTO forecasts(forecast_id,created_at,as_of,payload_json) VALUES(?,?,?,?)", (payload["forecast_id"],payload["created_at"],payload["as_of"],serialized))
+    return str(payload["forecast_id"])
+
+def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]]:
+    initialize_store(store_path)
+    with sqlite3.connect(store_path) as con: rows = con.execute("SELECT forecast_id,as_of,payload_json FROM forecasts ORDER BY created_at").fetchall()
+    results, cache = [], {}
+    for forecast_id, as_of, raw in rows:
+        payload = json.loads(raw); cutoff = pd.Timestamp(as_of)
+        if cutoff.tzinfo is not None: cutoff = cutoff.tz_convert(None)
+        cutoff = cutoff.normalize()
+        for instrument in payload["universe"]:
+            series_id = instrument["series_id"]
+            if series_id not in cache: cache[series_id] = _load_prices(data_dir, series_id)
+            prices = cache[series_id]; eligible = np.flatnonzero(prices.index <= cutoff)
+            if not len(eligible): continue
+            origin_idx = int(eligible[-1]); origin_date = prices.index[origin_idx]; origin_close = float(prices.iloc[origin_idx]["close"])
+            for horizon in payload["horizons_sessions"]:
+                horizon = int(horizon); target_idx = origin_idx + horizon
+                if target_idx >= len(prices): continue
+                target_date = prices.index[target_idx]; actual = float(np.log(float(prices.iloc[target_idx]["close"])/origin_close))
+                try: samples, weights = _forecast_distribution(payload, series_id, horizon)
+                except ValueError: continue
+                vals, wts = np.asarray(samples), np.asarray(weights); wts = wts/wts.sum()
+                p05, p50, p95 = (_weighted_quantile(vals,wts,q) for q in (0.05,0.50,0.95))
+                score = _crps_ensemble(samples, actual)
+                record = (forecast_id,series_id,horizon,origin_date.date().isoformat(),target_date.date().isoformat(),actual,score,p50-actual,p05,p95,int(p05<=actual<=p95))
+                with sqlite3.connect(store_path) as con:
+                    cur = con.execute("""INSERT OR IGNORE INTO scores(forecast_id,series_id,horizon_sessions,origin_date,target_date,actual_log_return,crps,median_error,p05,p95,interval_90_covered) VALUES(?,?,?,?,?,?,?,?,?,?,?)""", record)
+                if cur.rowcount: results.append({"forecast_id":forecast_id,"series_id":series_id,"horizon_sessions":horizon,"origin_date":record[3],"target_date":record[4],"actual_log_return":actual,"crps":score,"median_error":p50-actual,"interval_90_covered":bool(record[10])})
+    return results
+
+def export_score_summary(store_path: Path, output_path: Path) -> None:
+    with sqlite3.connect(store_path) as con:
+        frame = pd.read_sql_query("""SELECT series_id,horizon_sessions,COUNT(*) n,AVG(crps) mean_crps,AVG(median_error) mean_median_error,AVG(interval_90_covered) coverage_90 FROM scores GROUP BY series_id,horizon_sessions ORDER BY series_id,horizon_sessions""", con)
+    output_path.parent.mkdir(parents=True, exist_ok=True); frame.to_csv(output_path,index=False)
