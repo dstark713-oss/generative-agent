@@ -237,7 +237,9 @@ def process_instrument(instrument: dict, args: argparse.Namespace) -> dict:
     combined = combined.drop_duplicates("begin", keep="last").reset_index(drop=True)
     unresolved = invalid_dates(combined)
 
-    # Never publish a partial/invalid refresh over the last known-good file.
+    # Fail closed: unresolved invalid candles must not replace the last known-good file.
+    if unresolved:
+        raise RuntimeError(f"{secid}: unresolved invalid candle dates; preserving existing parquet: {unresolved[:20]}")
     temp_parquet = parquet_path.with_name(parquet_path.stem + ".tmp.parquet")
     combined.to_parquet(temp_parquet, index=False)
     temp_parquet.replace(parquet_path)
