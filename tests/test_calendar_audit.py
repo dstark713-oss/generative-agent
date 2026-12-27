@@ -49,3 +49,20 @@ def test_intervals_outside_calendar_coverage_are_unverified_not_missing():
     summary = summarize(result)
     assert summary.iloc[0].intervals_outside_calendar_coverage == 1
     assert summary.iloc[0].intervals_with_missing_sessions == 0
+
+
+def test_build_report_receives_explicit_calendar_coverage():
+    from generative_agent.research.calendar_audit import build_report
+
+    summary = pd.DataFrame([{'series': 'x', 'intervals': 0}])
+    intervals = pd.DataFrame(columns=[
+        'series', 'previous_observation', 'current_observation',
+        'elapsed_calendar_days', 'expected_sessions_between',
+        'missing_expected_sessions', 'missing_session_dates', 'classification',
+    ])
+    report = build_report(
+        summary, intervals, 'XMOS', 'test-version',
+        '2020-01-01', '2026-12-25', '2020-01-01', '2026-12-26',
+    )
+    assert 'Calendar supported coverage: `2020-01-01` to `2026-12-25`' in report
+    assert 'Requested source-data range: `2020-01-01` to `2026-12-26`' in report
