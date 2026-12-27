@@ -1,0 +1,6 @@
+version: 1
+universe_path: config/instruments/universe.yaml
+data_dir: data/interim
+output_dir: data/processed/calendar_audit
+calendar_name: XMOS
+timezone: Europe/Moscow
