@@ -1,0 +1,28 @@
+version: 1
+universe_path: config/instruments/universe.yaml
+data_dir: data/interim
+output_dir: data/processed/eda_1d
+distribution_quantiles: [0.01, 0.05, 0.25, 0.50, 0.75, 0.95, 0.99]
+dependence_lags: [1, 2, 5, 10, 20]
+nonoverlap_block_sizes: [5, 20]
+minimum_period_observations: 60
+extreme_returns_each_tail: 10
+historical_periods:
+  - label: "1997-2002"
+    start: "1997-01-01"
+    end: "2002-12-31"
+  - label: "2003-2007"
+    start: "2003-01-01"
+    end: "2007-12-31"
+  - label: "2008-2013"
+    start: "2008-01-01"
+    end: "2013-12-31"
+  - label: "2014-2019"
+    start: "2014-01-01"
+    end: "2019-12-31"
+  - label: "2020-2021"
+    start: "2020-01-01"
+    end: "2021-12-31"
+  - label: "2022-2026"
+    start: "2022-01-01"
+    end: "2026-12-31"
