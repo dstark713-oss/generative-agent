@@ -24,10 +24,13 @@ def _load_prices(data_dir: Path, series_id: str) -> pd.DataFrame:
     if (frame["close"] <= 0).any(): raise ValueError(f"{path}: close prices must be positive")
     return frame.set_index(date_col)
 
-def _crps_ensemble(samples: list[float], observation: float) -> float:
-    values = np.asarray(samples, dtype=float)
-    if not len(values) or not np.isfinite(values).all(): raise ValueError("Forecast mixture has no finite samples")
-    return float(np.abs(values-observation).mean() - 0.5*np.abs(values[:,None]-values[None,:]).mean())
+def _crps_ensemble(samples: list[float], weights: list[float], observation: float) -> float:
+    values = np.asarray(samples, dtype=float); wts = np.asarray(weights, dtype=float)
+    if not len(values) or not np.isfinite(values).all() or len(values) != len(wts): raise ValueError("Forecast mixture has no finite samples or valid weights")
+    wts = wts / wts.sum()
+    first = np.sum(wts * np.abs(values - observation))
+    pairwise = np.sum(wts[:, None] * wts[None, :] * np.abs(values[:, None] - values[None, :]))
+    return float(first - 0.5 * pairwise)
 
 def _weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
     order = np.argsort(values); vals, wts = values[order], weights[order]
@@ -91,7 +94,7 @@ def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]
                 except ValueError: continue
                 vals, wts = np.asarray(samples), np.asarray(weights); wts = wts/wts.sum()
                 p05, p50, p95 = (_weighted_quantile(vals,wts,q) for q in (0.05,0.50,0.95))
-                score = _crps_ensemble(samples, actual)
+                score = _crps_ensemble(samples, weights, actual)
                 record = (forecast_id,series_id,horizon,origin_date.date().isoformat(),target_date.date().isoformat(),actual,score,p50-actual,p05,p95,int(p05<=actual<=p95))
                 with sqlite3.connect(store_path) as con:
                     cur = con.execute("""INSERT OR IGNORE INTO scores(forecast_id,series_id,horizon_sessions,origin_date,target_date,actual_log_return,crps,median_error,p05,p95,interval_90_covered) VALUES(?,?,?,?,?,?,?,?,?,?,?)""", record)
