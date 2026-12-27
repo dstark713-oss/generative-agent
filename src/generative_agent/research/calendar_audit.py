@@ -88,6 +88,7 @@ def audit_series(
         closure_set = set(closure_dates)
         effective = pd.DatetimeIndex([d for d in between if d not in closure_set])
         missing = effective[effective < current]
+        observation_off_calendar = previous not in session_set or current not in session_set
         if len(missing):
             classification = (
                 "missing_expected_sessions_with_known_closure"
@@ -95,6 +96,8 @@ def audit_series(
             )
         elif closure_dates:
             classification = "known_market_closure_only"
+        elif observation_off_calendar:
+            classification = "observation_off_calendar"
         else:
             classification = "adjacent_sessions"
 
@@ -125,6 +128,9 @@ def summarize(intervals: pd.DataFrame) -> pd.DataFrame:
             "adjacent_sessions": int((frame.classification == "adjacent_sessions").sum()),
             "known_market_closure_only": int(
                 (frame.classification == "known_market_closure_only").sum()
+            ),
+            "observations_off_calendar_intervals": int(
+                (frame.classification == "observation_off_calendar").sum()
             ),
             "intervals_with_missing_sessions": int(len(missing)),
             "missing_sessions_total": int(missing.missing_expected_sessions.sum()),
