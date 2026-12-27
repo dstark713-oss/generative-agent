@@ -1,6 +1,22 @@
-version: 1
+version: 2
 universe_path: config/instruments/universe.yaml
 data_dir: data/interim
 output_dir: data/processed/calendar_audit
-calendar_name: XMOS
 timezone: Europe/Moscow
+
+# The calendar layer is metadata only. Unsupported schedules remain explicitly unverified.
+market_groups:
+  equity_bond_indices:
+    series_ids: [imoex, mcftr, rgbi, rgb_itr]
+    calendar_name: XMOS
+    calendar_verified: true
+    known_closures:
+      - start: "2022-02-28"
+        end: "2022-03-23"
+        reason: "MOEX equity and bond benchmark publication/trading suspension; index calculation resumed 24 March."
+        source: "https://www.moex.com/n43973"
+  fx_precious_metals:
+    series_ids: [gold_rub, cny_rub]
+    calendar_name: null
+    calendar_verified: false
+    known_closures: []
