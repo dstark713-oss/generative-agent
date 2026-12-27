@@ -6,14 +6,16 @@ This is a bounded metadata screen for interpreting intervals between source obse
 
 ## Market groups
 
-- Equity and bond indices use the third-party `XMOS` calendar as a screening schedule. This is not an authoritative reconstruction of every historical MOEX session.
-- FX and precious-metals series are explicitly marked `market_calendar_unverified`. The available XMOS schedule is not silently reused as if it were the FX/precious-metals market calendar.
+- Equity indices (`IMOEX`, `MCFTR`) use the third-party `XMOS` calendar as a screening schedule.
+- Bond indices (`RGBI`, `RGBITR`) are separate because their 2022 reopening date differed from the equity market.
+- FX and precious-metals series (`CNYRUB_TOM`, `GLDRUB_TOM`) are explicitly marked `market_calendar_unverified`. The available XMOS schedule is not silently reused as if it were the FX/precious-metals market calendar.
 
-## Documented exceptional closure
+## Documented exceptional closures
 
-For equity/bond index series, 28 February through 23 March 2022 is overlaid as a known market closure. MOEX reported that equity and bond indices were not published on 28 February and 1 March due to the suspension, and announced resumption of IMOEX calculation on 24 March. The overlay prevents those dates from being misclassified as missing source observations. Source: https://www.moex.com/n43973 and https://www.moex.com/n45534.
+- Equity indices: 28 February through 23 March 2022. MOEX reported the suspension of equity and bond index publication, then announced that IMOEX calculation would resume on 24 March. Sources: https://www.moex.com/n43973 and https://www.moex.com/n45534.
+- Bond indices: 28 February through 20 March 2022. MOEX announced resumption of OFZ trading on 21 March, while the equity market remained closed. Source: https://www.moex.com/n45401.
 
-This is a narrow, source-backed exception, not an attempt to reconstruct every historical market schedule.
+These are narrow, source-backed overlays, not an attempt to reconstruct every historical market schedule.
 
 ## Classifications
 
