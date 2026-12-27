@@ -20,7 +20,7 @@ class ForwardTesterTests(unittest.TestCase):
    source,store=Path(tmp)/"f.json",Path(tmp)/"scores.sqlite"; source.write_text(json.dumps(payload),encoding="utf-8")
    with self.assertRaisesRegex(ValueError,"schema"): ingest_forecast(source,store)
  def test_intraday_forecast_does_not_use_unfinished_daily_close(self):
-  payload=valid_payload("f3"); payload["as_of"]="2026-01-02T12:00:00Z"; payload["empirical_context"]["data_cutoff"]="2026-01-02T12:00:00Z"
+  payload=valid_payload("f3"); payload["horizons_sessions"]=[1]; payload["scenarios"][0]["paths"][0]["horizon_sessions"]=1; payload["as_of"]="2026-01-02T12:00:00Z"; payload["empirical_context"]["data_cutoff"]="2026-01-02T12:00:00Z"
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp); source=root/"f.json"; store=root/"scores.sqlite"; data=root/"data"; data.mkdir()
    source.write_text(json.dumps(payload),encoding="utf-8")
