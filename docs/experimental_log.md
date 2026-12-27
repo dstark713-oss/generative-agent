@@ -287,3 +287,84 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Research hypothesis approved and recorded.
 - This commit closes the current decision episode.
 - Concept, design, architecture and engineering are explicitly deferred to the next work session. No further work is authorized in this episode.
+
+
+## 2026-12-28 — Research plan approved: conditional daily process and aggregation closure
+
+**Approval status**
+- The owner approved the research plan following clarification of volatility measurement scales and EWMA treatment.
+- This entry records the agreed research sequence and methodological boundaries. It does not authorize implementation beyond the separately approved stages.
+- The research object remains a point-in-time conditional daily return process, including evolution of process state, evaluated through multi-horizon aggregation and path behaviour.
+
+**Research sequence**
+
+0. **Research design and operational definitions**
+   - Freeze the point-in-time information boundary: every conditioning feature at date t may use only information available by the close of t; future returns and realized outcomes are stored separately as targets.
+   - Specify exact timestamp alignment, warm-up, missing-data handling, volatility calculations, state assignment and sampling grids before constructing the panel.
+   - Predefine the scale-versus-shape hypotheses and practical equivalence margins. Lack of statistical significance alone is not evidence for the scale-only null.
+   - Define dependence-aware uncertainty and effective-support reporting before interpreting conditional effects.
+   - Numerical equivalence margins and final operational support rules must be specified before the corresponding identification tests; they must not be selected after inspecting results.
+
+1. **One-day exploratory data analysis**
+   - Restrict this stage to daily returns.
+   - Examine daily return distribution, sign and magnitude dependence, tail behaviour, skewness, volatility clustering and temporal stability.
+   - Do not draw 5/20/60/240-session forecasting conclusions from this stage.
+
+2. **Point-in-time panel construction**
+   - Build a date-indexed panel whose predictors contain only information observable at the relevant date.
+   - Keep future returns and realized volatility outcomes in separate target fields, with explicit horizon alignment.
+   - Candidate trailing volatility measurements:
+     - RV5, RV20, RV60 and RV240, each calculated from past daily returns ending at the information cutoff.
+     - Fixed-grid non-overlapping RV5 and RV20 variants for diagnostics of mechanical overlap and persistence.
+     - Original rolling RV20 retained as a comparison/control where useful.
+   - Candidate EWMA measurements use fixed, non-trained settings during the initial identification stages. Use variance recursion with half-life parameterization lambda = 2^(-1 / h) and half-lives h = 5, 20, 60 and 120 trading sessions. These are diagnostic alternatives, not fitted submodels.
+   - No parameter optimization or training of an EWMA volatility model in these stages. If EWMA later becomes part of the process dynamics, parameter estimation requires a separate point-in-time training and walk-forward protocol.
+   - Compare candidate measurements for redundancy and incremental information; do not assume that a volatility lookback window must equal a forecast horizon.
+
+3. **Scale-versus-shape identification**
+   - Null hypothesis H0 (scale-only): conditional changes in daily return distributions are adequately explained by conditional scale; after scale normalization, standardized innovation shape is stable across the observable point-in-time conditions under test.
+   - Alternative H1 (conditional shape): after scale adjustment, standardized innovation distribution shape varies systematically with point-in-time information such as volatility level/change or recent shock history.
+   - Separate conditional location, scale and innovation shape. Do not infer shape changes solely from differences in terminal-return quantiles.
+   - Decision outcomes:
+     1. H1 is not supported and differences fall within pre-specified practical equivalence margins: retain H0 as the working baseline.
+     2. H1 is supported robustly: retain conditional innovation shape as a modelling dimension for further research.
+     3. Evidence is insufficient or unstable: classify the result as unresolved, not as confirmation of H0 or H1.
+   - Use a simple scale-only construction as a null/baseline where appropriate. Filtered Historical Simulation is a candidate construction, not an approved final generator architecture.
+
+4. **Robustness and effective support**
+   - Recheck identified effects across alternative point-in-time volatility thresholds and measurement methods.
+   - Primary discrete-state thresholds: expanding past-only P50/P80/P95, with states low (<P50), normal (P50–P80), high (P80–P95) and extreme (>P95).
+   - Alternative threshold schemes: P40/P75/P90 and P60/P85/P97. Use a past-only expanding estimation window; the proposed initial warm-up is 252 trading sessions.
+   - Preserve continuous volatility ranks/percentiles as diagnostics so results do not depend solely on discretization.
+   - Report, by series, horizon and condition: valid start dates, non-overlapping forward blocks, distinct stress episodes, left/right tail event counts, concentration of observations in the largest episode and dependence-aware confidence-interval width.
+   - Do not equate raw row counts with independent support. Define episode clustering and block construction explicitly; account for overlapping forward windows and dependence within stress episodes.
+   - Provisional support labels may be used for communication (A: at least 100 independent blocks/episodes; B: 40–99; C: 20–39; D: fewer than 20), but these are diagnostics rather than universal guarantees of statistical power. Tail claims additionally require explicit event counts; resampling cannot manufacture tail support.
+   - Use block/episode-aware uncertainty. Treat 60-session estimates as exploratory when support is weak; use 240-session estimates only where independent episode support justifies them, otherwise mark them as not identifiable.
+
+5. **Daily process baseline**
+   - Only after the conditional empirical structure is understood, define a simple coherent daily increment process and its state evolution as a baseline.
+   - Keep conditional location, scale and innovation shape distinct.
+   - Any fitted volatility dynamics or innovation resampling procedure must use point-in-time training data and a defined walk-forward protocol.
+   - Do not assume IID innovation resampling preserves shock clustering; evaluate that limitation explicitly.
+   - Cross-market dependence is a later extension, not a prerequisite for the initial marginal process.
+
+6. **Aggregation closure and path validation**
+   - Generate coherent daily paths from the candidate process and aggregate the same paths to 5/20/60/240 trading sessions.
+   - Compare simulated and empirical horizon return distributions and path-dependent statistics, including drawdown depth/duration, time under water, volatility clustering and time to tail events.
+   - Evaluate within appropriately estimated uncertainty and diagnose mismatches by location, scale, shape, state evolution or dependence.
+   - Do not fit each forecast horizon independently to conceal a daily-process mismatch.
+   - Treat 5/20 sessions as primary closure horizons; 60 sessions as exploratory subject to support; 240 sessions only where effective support is sufficient.
+
+**Core methodological constraints**
+- Predictor windows and forecast horizons are distinct concepts. RV5/20/60/240 are candidate summaries of past state, not one-to-one matches for 5/20/60/240-day forecasts.
+- RV and EWMA variants are candidate measurements. Retain only those that demonstrate incremental information and stable behaviour.
+- All conditioning and model fitting must respect point-in-time availability.
+- Separate aleatory variability from epistemic uncertainty.
+- Historical conditional frequencies are evidence for research and calibration, not automatically forecast probabilities.
+- Related price-return/total-return series remain dependent methodological variants, not independent replications.
+- No ML, hidden-state model, cross-market joint-tail calibration or production generator design is implied by approval of this research plan.
+
+**Checkpoint**
+- Research plan approved and recorded.
+- No code, data pipeline, model, schema or generator implementation was changed by this plan commit.
+- Next work begins with the operational details of Stage 0 and then the 1D EDA stage; later stages remain sequential and evidence-gated.
