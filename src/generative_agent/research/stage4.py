@@ -343,6 +343,19 @@ def _spearman_rank(x: np.ndarray, y: np.ndarray) -> float:
     return float(np.corrcoef(rx, ry)[0, 1])
 
 
+def standardized_next_returns(returns: np.ndarray, sigma: np.ndarray) -> np.ndarray:
+    """At origin t, standardize only the next return by scale known at t."""
+    values = np.asarray(returns, dtype=np.float64)
+    scale = np.asarray(sigma, dtype=np.float64)
+    if values.shape != scale.shape:
+        raise ValueError("returns and sigma must have identical shapes")
+    z = np.full(values.size, np.nan, dtype=np.float64)
+    valid = np.isfinite(scale[:-1]) & (scale[:-1] > 0)
+    origins = np.flatnonzero(valid)
+    z[origins] = values[origins + 1] / scale[origins]
+    return z
+
+
 def analyze_combination(
     series: str, frame: pd.DataFrame, spec: str, scheme: str,
     config: dict[str, Any], seed_offset: int,
@@ -352,10 +365,9 @@ def analyze_combination(
     ranks, labels = causal_rank_states(
         sigma, SCHEMES[scheme], int(config["minimum_prior_scale_observations"]),
     )
-    z_full = np.full(len(returns), np.nan)
+    z_full = standardized_next_returns(returns, sigma)
     valid = np.isfinite(sigma[:-1]) & (sigma[:-1] > 0)
     origins_full = np.flatnonzero(valid)
-    z_full[origins_full] = returns[origins_full + 1] / sigma[origins_full]
     eligible = (labels[origins_full] >= 0) & np.isfinite(z_full[origins_full])
     origins = origins_full[eligible]
     z = z_full[origins]
