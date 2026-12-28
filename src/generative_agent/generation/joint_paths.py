@@ -107,22 +107,21 @@ def _linear_quantile_map(values: np.ndarray, source_q: np.ndarray, target_q: np.
     counts = np.bincount(inverse)
     target_sums = np.bincount(inverse, weights=target_q)
     unique_target = target_sums / counts
-    mapped = np.interp(values, unique_source, unique_target)
-    left = unique_source[1] - unique_source[0]
-    right = unique_source[-1] - unique_source[-2]
-    left_slope = (unique_target[1] - unique_target[0]) / left
-    right_slope = (unique_target[-1] - unique_target[-2]) / right
-    below = values < unique_source[0]
-    above = values > unique_source[-1]
-    mapped[below] = unique_target[0] + (values[below] - unique_source[0]) * left_slope
-    mapped[above] = unique_target[-1] + (values[above] - unique_source[-1]) * right_slope
-    return mapped
+    # Do not extrapolate empirical tail slopes beyond q05/q95: the slope is
+    # estimated from sparse empirical knots and can manufacture unbounded tails.
+    # Winsorize to the outer target knots and expose the affected mass in diagnostics.
+    return np.interp(
+        values, unique_source, unique_target,
+        left=float(unique_target[0]), right=float(unique_target[-1]),
+    )
 
 
 def quantile_bridge(
     paths: np.ndarray,
     series_ids: list[str],
     forecast_paths: list[dict[str, Any]],
+    *,
+    diagnostics: list[dict[str, Any]] | None = None,
 ) -> np.ndarray:
     """Bridge cumulative checkpoint marginals while retaining joint path ranks."""
     result = np.asarray(paths, dtype=np.float64).copy()
@@ -151,6 +150,19 @@ def quantile_bridge(
                 raise ValueError(f"invalid forecast quantiles for {series_id} at {horizon}")
             raw = raw_cumulative[:, horizon - 1, asset_index]
             source_q = np.quantile(raw, QUANTILE_LEVELS)
+            below = int(np.count_nonzero(raw < source_q[0]))
+            above = int(np.count_nonzero(raw > source_q[-1]))
+            if diagnostics is not None:
+                diagnostics.append({
+                    "series_id": series_id,
+                    "horizon_sessions": horizon,
+                    "source_q05": float(source_q[0]),
+                    "source_q95": float(source_q[-1]),
+                    "paths_below_source_q05": below,
+                    "paths_above_source_q95": above,
+                    "fraction_outside_outer_knots": float((below + above) / len(raw)),
+                    "tail_policy": "winsorized_at_target_q05_q95_no_linear_extrapolation",
+                })
             desired = _linear_quantile_map(raw, source_q, target)
             current = np.sum(result[:, :horizon, asset_index], axis=1)
             correction = (desired - current) / float(horizon - previous_horizon)
@@ -194,21 +206,33 @@ def generate_scenario_ensemble(
             shape=(n_paths, horizon, len(series_ids)),
         )
     scenario_ids = np.empty(n_paths, dtype="U128")
+    # Quantile knots must be estimated on the complete scenario ensemble.
+    # Estimating them independently in each chunk creates a mixture of noisy
+    # transforms and fails to reproduce the requested marginal quantiles.
+    # Bootstrap sampling remains chunked internally; only one scenario's raw
+    # path cube is resident while its common bridge is applied.
+    max_scenario_count = int(counts.max()) if len(counts) else 0
+    scenario_buffer_bytes = max_scenario_count * horizon * len(series_ids) * 4
+    bridge_workspace_bytes = max_scenario_count * horizon * len(series_ids) * 16
+    required_bytes = estimated + scenario_buffer_bytes + bridge_workspace_bytes
+    if required_bytes > budget:
+        raise MemoryError(
+            f"two-pass scenario bridge requires approximately {required_bytes / 2**20:.1f} MiB, "
+            f"exceeding budget {memory_budget_mb} MiB; reduce paths/horizon/assets or raise budget"
+        )
+    bridge_diagnostics: list[dict[str, Any]] = []
     cursor = 0
     for scenario, count in zip(scenarios, counts, strict=True):
         scenario_count = int(count)
-        for local_start in range(0, scenario_count, chunk_size):
-            local_stop = min(local_start + chunk_size, scenario_count)
-            batch_count = local_stop - local_start
-            raw = moving_block_bootstrap(
-                panel, batch_count, horizon, block_length, rng,
-                chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
-            )
-            bridged = quantile_bridge(raw, series_ids, scenario["paths"])
-            target_start = cursor + local_start
-            target_stop = cursor + local_stop
-            all_paths[target_start:target_stop] = bridged
-            scenario_ids[target_start:target_stop] = str(scenario["scenario_id"])
+        raw_scenario = moving_block_bootstrap(
+            panel, scenario_count, horizon, block_length, rng,
+            chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
+        )
+        bridged = quantile_bridge(
+            raw_scenario, series_ids, scenario["paths"], diagnostics=bridge_diagnostics,
+        )
+        all_paths[cursor:cursor + scenario_count] = bridged
+        scenario_ids[cursor:cursor + scenario_count] = str(scenario["scenario_id"])
         cursor += scenario_count
     if isinstance(all_paths, np.memmap):
         all_paths.flush()
@@ -221,7 +245,9 @@ def generate_scenario_ensemble(
         "dtype": str(all_paths.dtype),
         "block_length": int(block_length),
         "seed": int(seed),
-        "memory_estimate_mib": round(estimated / 2**20, 3),
+        "memory_estimate_mib": round(required_bytes / 2**20, 3),
+        "quantile_bridge_diagnostics": bridge_diagnostics,
+        "quantile_bridge_tail_policy": "winsorized_at_target_q05_q95_no_linear_extrapolation",
         "memory_budget_mib": int(memory_budget_mb),
         "path_engine": "scenario_conditioned_multivariate_moving_block_bootstrap_quantile_bridge_v0",
     }
