@@ -85,6 +85,7 @@ The system-level objective is to calibrate coherent joint generations of possibl
 
 - The exact owner phrase "делаем дэйли по аллокации" activates the reasoning workflow in llm_memory/portfolio/DAILY_PROTOCOL.md. Read that protocol and restore current context from main before asking the owner to repeat anything.
 - The reasoning agent must make an independent portfolio decision, not summarize the Generator Decision Report or mechanically select the best static candidate.
+- HOLD is prohibited as the Portfolio Agent's own decision. The agent must state an independent target-allocation/action proposal. It may separately recommend that the owner retain the current portfolio, but that is owner-facing advice, not the agent's decision.
 - Separate strategic instrument attractiveness from tactical entry timing. Consider immediate, staged, conditional and delayed entry policies, with observable triggers and invalidation conditions.
 - Apply the currently approved portfolio-level risk budget before finalizing exposure. Inspect aggregate and scenario-conditioned terminal-return tails and pathwise drawdown tails; never substitute terminal q05 for MDD.
 - Cash and SBMM remain at the meta-level when the owner specifies that boundary. Fully invested generator candidate weights do not imply investing all owner capital.
