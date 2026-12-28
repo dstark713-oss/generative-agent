@@ -25,7 +25,7 @@ The Portfolio Agent cannot execute local commands, launch the generator on the o
 
 The agent's job is to make an independent, evidence-based portfolio decision from its reasoning over market context, instrument economics, scenario paths and owner constraints. It is not to summarize Markdown, select the best row in a generator report, or mechanically copy generator candidate weights.
 
-The generator supplies evidence about possible futures. The reasoning agent owns the portfolio decision, including whether to wait, enter now, stage entries, use conditional triggers, change instrument weights, reduce risk or abstain.
+The generator supplies evidence about possible futures. The reasoning agent must always provide an independent target-allocation/action proposal, including weights and timing. HOLD is prohibited as the agent's decision. If the agent believes the current portfolio should be retained, it may state that separately as advice to the owner, while still providing its own proposed target structure.
 
 No broker connection, order submission or autonomous capital movement is permitted. The owner approves decisions and controls execution.
 
