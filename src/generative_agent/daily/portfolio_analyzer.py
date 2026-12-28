@@ -28,8 +28,9 @@ def _read_portfolio_nav(path:Path)->pd.Series:
     if (frame.nav<=0).any(): raise ValueError("Portfolio NAV must be positive")
     flow=pd.to_numeric(frame.get("external_cash_flow",0.0),errors="coerce")
     if not isinstance(flow,pd.Series): flow=pd.Series(float(flow),index=frame.index)
-    denominator=frame.nav.shift(1)+flow
-    returns=frame.nav/denominator-1
+    # External flows are booked at the valuation close. Remove them from the
+    # ending NAV before measuring the investment return for that interval.
+    returns=(frame.nav-flow)/frame.nav.shift(1)-1
     return returns.iloc[1:].set_axis(frame.date.iloc[1:]).rename("Portfolio")
 
 def _metrics(returns:pd.Series)->dict[str,Any]:
@@ -40,9 +41,11 @@ def _metrics(returns:pd.Series)->dict[str,Any]:
 
 def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->dict[str,Any]:
     portfolio=_read_portfolio_nav(portfolio_nav_path); benchmarks={}
-    for label,filename in BENCHMARK_FILES.items():
-        path=data_dir/filename
-        if path.exists(): benchmarks[label]=_read_price_returns(path)
+    aliases={"gold_rub":"GLDRUB_TOM","cny_rub":"CNYRUB_TOM","rgb_itr":"RGBITR"}
+    for path in sorted(data_dir.glob("*_candles.parquet")):
+        series_id=path.name.removesuffix("_candles.parquet")
+        label=aliases.get(series_id.lower(),series_id.upper())
+        benchmarks[label]=_read_price_returns(path)
     if not benchmarks: raise FileNotFoundError("No benchmark parquet series found")
     independent={"Portfolio":_metrics(portfolio)}; comparison={}
     for label,series in benchmarks.items():
