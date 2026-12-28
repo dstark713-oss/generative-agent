@@ -1,6 +1,6 @@
 """Immutable allocation-event ledger and portfolio NAV reconstruction."""
 from __future__ import annotations
-import hashlib, json, sqlite3
+import hashlib, json, sqlite3, math
 from pathlib import Path
 from typing import Any
 import pandas as pd
@@ -35,7 +35,7 @@ def record_allocation(store: Path,effective_date: str,weights: dict[str,float],i
     initialize_ledger(store,initial_capital,base_currency)
     date=pd.Timestamp(effective_date).date().isoformat()
     normalized={str(k).upper():float(v) for k,v in weights.items()}
-    if not normalized or any(not pd.notna(v) or v<0 for v in normalized.values()): raise ValueError("Weights must be a non-empty mapping of finite non-negative numbers")
+    if not normalized or any(not math.isfinite(v) or v<0 for v in normalized.values()): raise ValueError("Weights must be a non-empty mapping of finite non-negative numbers")
     total=sum(normalized.values())
     if abs(total-1.0)>1e-6: raise ValueError(f"Target weights must sum to 1.0; got {total:.10f}")
     normalized={k:v/total for k,v in sorted(normalized.items()) if v>0}
@@ -43,16 +43,19 @@ def record_allocation(store: Path,effective_date: str,weights: dict[str,float],i
     with _connect(store) as con:
         con.execute("INSERT OR IGNORE INTO allocation_events(effective_date,weights_json,payload_sha256) VALUES(?,?,?)",(date,_canonical(normalized),digest))
         row=con.execute("SELECT event_id FROM allocation_events WHERE payload_sha256=?",(digest,)).fetchone()
-    return {"event_id":int(row[0]),"effective_date":date,"weights":normalized,"duplicate":True}
+        inserted=con.execute("SELECT changes()").fetchone()[0]
+    return {"event_id":int(row[0]),"effective_date":date,"weights":normalized,"duplicate":not bool(inserted)}
 
 def record_cash_flow(store: Path,effective_date: str,amount: float,note: str="")->int:
-    if not pd.notna(amount) or float(amount)==0: raise ValueError("Cash flow must be finite and non-zero")
+    if not math.isfinite(float(amount)) or float(amount)==0: raise ValueError("Cash flow must be finite and non-zero")
     with _connect(store) as con:
         cur=con.execute("INSERT INTO cash_flows(effective_date,amount,note) VALUES(?,?,?)",(pd.Timestamp(effective_date).date().isoformat(),float(amount),note))
         return int(cur.lastrowid)
 
 def _load_price_series(data_dir: Path,series_id: str)->pd.Series:
-    path=data_dir/f"{series_id.lower()}_candles.parquet"
+    aliases={"GLDRUB_TOM":"gold_rub","CNYRUB_TOM":"cny_rub","RGBITR":"rgb_itr"}
+    file_id=aliases.get(series_id.upper(),series_id.lower())
+    path=data_dir/f"{file_id}_candles.parquet"
     if not path.exists(): raise FileNotFoundError(f"Missing price series for held asset {series_id}: {path}")
     frame=pd.read_parquet(path); date_col="begin" if "begin" in frame else "date"
     if date_col not in frame or "close" not in frame: raise ValueError(f"{path}: expected begin/date and close")
@@ -71,7 +74,7 @@ def build_portfolio_ledger(store: Path,data_dir: Path,output_dir: Path)->dict[st
     asset_ids=sorted({a for _,_,raw in events for a in json.loads(raw) if a!=CASH})
     prices={sid:_load_price_series(data_dir,sid) for sid in asset_ids}
     start=pd.Timestamp(events[0][1])
-    dates=sorted(set(d for s in prices.values() for d in s.index if d>=start)|{pd.Timestamp(e[1]) for e in events}|{pd.Timestamp(f[0]) for f in flows})
+    dates=sorted(d for d in (set(d for s in prices.values() for d in s.index if d>=start)|{pd.Timestamp(e[1]) for e in events}|{pd.Timestamp(f[0]) for f in flows}) if d>=start)
     if not dates: raise ValueError("No valuation dates available after first allocation")
     event_map={}
     for eid,d,raw in events: event_map.setdefault(pd.Timestamp(d),[]).append((eid,json.loads(raw)))
