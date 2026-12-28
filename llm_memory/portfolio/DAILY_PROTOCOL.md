@@ -9,7 +9,7 @@
 The exact activation phrase is **GO**. On GO, do not jump directly to JSON.
 
 1. Restore current repository state from GitHub main: shared charter/state, active research checkpoint, current portfolio ledger, latest accepted evidence and this protocol.
-2. Supply copy-paste PowerShell commands from `C:\Users\Danil\Desktop\generative-agent`: sync main, incrementally refresh MOEX through the current date, run EDA State and run the active Research Agent tool. Check every exit code and stop on failure. ChatGPT does not execute local Windows processes.
+2. Check `llm_memory/system/STATE.md` for an owner-approved active research checkpoint. If none exists, do not supply or run a research-tool command. Data refresh is not automatic: request task-specific owner authorization before any refresh. Supply only commands required by the approved task. ChatGPT does not execute local Windows processes.
 3. Read the resulting reports and current market evidence. Produce an independent market view and proposed scenario probability matrix with rationale, uncertainty and counterarguments.
 4. Qwen audits the probability matrix. Record objections and resolution. Do not prepare final JSON until the owner approves the matrix.
 5. Create one immutable Probability Input JSON under `workbench/probability_inputs/`, validate against `schemas/probability_input/v1.schema.json`, then provide: `python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json`.
