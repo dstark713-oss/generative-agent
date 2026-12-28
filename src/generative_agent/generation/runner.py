@@ -269,6 +269,34 @@ def _asset_distribution_summary(
     return rows
 
 
+def _scenario_asset_distribution_summary(
+    paths: np.ndarray, labels: np.ndarray, series_ids: list[str], forecasted_series: set[str],
+    horizons: list[int], scenarios: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Per-instrument distributions conditional on each explicitly forecasted scenario."""
+    rows: list[dict[str, Any]] = []
+    series_index = {sid: index for index, sid in enumerate(series_ids)}
+    for scenario in scenarios:
+        scenario_id = str(scenario["scenario_id"])
+        mask = np.asarray(labels) == scenario_id
+        if not np.any(mask):
+            continue
+        for horizon in horizons:
+            cumulative = np.expm1(np.sum(
+                np.asarray(paths[mask, :horizon, :], dtype=np.float64), axis=1
+            ))
+            for sid in sorted(forecasted_series):
+                values = cumulative[:, series_index[sid]]
+                q05, q25, q50, q75, q95 = np.quantile(values, [0.05, 0.25, 0.50, 0.75, 0.95])
+                rows.append({
+                    "scenario_id": scenario_id, "scenario_probability": float(scenario["probability"]),
+                    "horizon_sessions": int(horizon), "series_id": sid, "paths": int(len(values)),
+                    "ev": float(np.mean(values)), "q05": float(q05), "q25": float(q25),
+                    "q50": float(q50), "q75": float(q75), "q95": float(q95),
+                })
+    return rows
+
+
 def _historical_asset_summary(
     panel: np.ndarray, series_ids: list[str], horizons: list[int]
 ) -> list[dict[str, Any]]:
@@ -367,6 +395,15 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
         model_label = "scenario-bridged" if item.get("distribution_type") == "scenario_quantile_bridged" else "historical bootstrap only"
         lines.append(f"| {item['horizon_sessions']} | {item['series_id']} ({model_label}) | {item['ev']:.2%} | "
                      f"{item['q05']:.2%} | {item['q50']:.2%} | {item['q95']:.2%} |")
+    lines += ["", "## Scenario-conditioned instrument distributions",
+              "Per-instrument generated cumulative-return distributions conditional on each scenario. "
+              "Only series with explicit scenario quantile targets appear here; IMOEX and RGBI are historical diagnostics only.",
+              "", "| Horizon | Scenario | Prob. | Instrument | Paths | EV | q05 | q25 | q50 | q75 | q95 |",
+              "|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for item in metadata.get("scenario_asset_distributions", []):
+        lines.append(f"| {item['horizon_sessions']} | {item['scenario_id']} | {item['scenario_probability']:.1%} | "
+                     f"{item['series_id']} | {item['paths']:,} | {item['ev']:.2%} | {item['q05']:.2%} | "
+                     f"{item['q25']:.2%} | {item['q50']:.2%} | {item['q75']:.2%} | {item['q95']:.2%} |")
     lines += ["", "## Historical instrument diagnostics",
               "Rolling historical cumulative-return distributions on the genuine six-series aligned panel. "
               "These are empirical backward-looking windows, not forecasts. Annualized volatility is full-sample daily volatility.",
@@ -439,6 +476,9 @@ def run_generator(
     )
     forecasted_series = {item["series_id"] for scenario in payload["scenarios"] for item in scenario["paths"]}
     asset_distributions = _asset_distribution_summary(paths, ordered_ids, horizons, forecasted_series)
+    scenario_asset_distributions = _scenario_asset_distribution_summary(
+        paths, scenario_labels, ordered_ids, forecasted_series, horizons, payload["scenarios"]
+    )
     historical_asset_distributions = _historical_asset_summary(panel, ordered_ids, horizons)
     dependence_summary = _dependence_summary(paths, ordered_ids, horizons)
     scenario_summary = [{"scenario_id": str(s["scenario_id"]), "probability": float(s["probability"]),
@@ -471,6 +511,7 @@ def run_generator(
         "portfolio_risk_distributions": portfolio_risk_distributions,
         "scenario_portfolio_distributions": scenario_portfolio_distributions,
         "asset_distributions": asset_distributions,
+        "scenario_asset_distributions": scenario_asset_distributions,
         "historical_asset_distributions": historical_asset_distributions,
         "forecasted_series": sorted(forecasted_series),
         "dependence_summary": dependence_summary,
@@ -484,7 +525,7 @@ def run_generator(
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
     log_only_fields = {"portfolio_metrics", "portfolio_risk_distributions", "scenario_portfolio_distributions",
-                       "asset_distributions",
+                       "asset_distributions", "scenario_asset_distributions",
                        "dependence_summary", "scenario_summary", "input_limitations"}
     run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
@@ -535,6 +576,10 @@ def rebuild_decision_report(forecast_path: Path, run_log_path: Path, root: Path)
         "scenario_portfolio_distributions": conditional_risk,
         "asset_distributions": _asset_distribution_summary(
             paths, list(run_log["series_ids"]), horizons, set(run_log.get("forecasted_series", run_log["series_ids"]))
+        ),
+        "scenario_asset_distributions": _scenario_asset_distribution_summary(
+            paths, scenario_labels, list(run_log["series_ids"]),
+            set(run_log.get("forecasted_series", run_log["series_ids"])), horizons, payload["scenarios"]
         ),
         "historical_asset_distributions": run_log.get("historical_asset_distributions", []),
         "dependence_summary": _dependence_summary(paths, list(run_log["series_ids"]), horizons),
