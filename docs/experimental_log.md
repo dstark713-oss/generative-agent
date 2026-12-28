@@ -470,3 +470,29 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - The runner evaluates supplied candidate portfolios plus the fixed 25% MCFTR/RGBITR/CNYRUB/GLDRUB baseline. It does not search for weights or select a portfolio.
 - Synthetic tests were added/updated, but GitHub Actions has not been run for this checkpoint. The workflow is manual-dispatch only; no test-pass claim is made here.
 - No local market dataset, walk-forward experiment or real forecast was run. The v1 example remains illustrative placeholder input.
+
+
+## 2026-12-28 — Portfolio tail-risk and scenario-conditioned Decision Report correction
+
+**Issue discovered in daily allocation dry run**
+- The initial Generator Decision Report showed median portfolio Profit/DD/Vol and EV, but omitted portfolio terminal-return tails and scenario-conditioned portfolio distributions.
+- This was decision-critical: the reasoning agent could not inspect candidate q05 outcomes, adverse pathwise drawdown quantiles or determine how each portfolio behaved inside each approved scenario.
+- Scenario labels were already persisted one-for-one with generated paths in scenario_labels.npy. The missing evidence was caused by the portfolio analytics/report layer not using those labels, not by the absence of scenario identity in the saved run.
+
+**Implementation**
+- The runner now calculates, for every supplied portfolio and the fixed baseline at every horizon, aggregate terminal-return q05/q25/q50/q75/q95, signed pathwise maximum-drawdown q05/q50/q95, and annualized volatility q50/q95.
+- It also calculates scenario-conditioned portfolio EV, terminal-return q05/q50/q95 and signed pathwise-MDD q05/q50/q95, with scenario probability and generated path count.
+- Existing Profit/DD/Vol/EV definitions are preserved. Aggregate and conditional metrics use the same generated path IDs and the interim daily-rebalanced accounting convention.
+- Added scripts/generation/rebuild_decision_report.py and rebuild_decision_report() to reconstruct a report from the exact forecast JSON, saved run_log.json, joint_paths.npy and scenario_labels.npy. The report-only path verifies the forecast SHA-256 and does not read Parquet, refresh data or regenerate paths.
+- Updated the generator design and report index to document the new statistics and the report-only rebuild.
+- Added llm_memory/DAILY_ALLOCATION_DECISION.md. The activation phrase "делаем дэйли по аллокации" now restores the decision protocol: independent reasoning, instrument roles and entry timing, scenario triggers, immediate/staged/conditional alternatives, portfolio-level risk targeting, policy comparison and owner approval.
+- Updated ROLE_AND_RULES.md and CURRENT_STATE.md to point to the protocol and explicitly prohibit mechanical selection of the best static generator candidate.
+
+**Important boundary**
+- Current generator evaluation still covers static candidate weights under interim daily rebalancing. It does not backtest dynamic entry schedules, scenario-triggered position changes or risk-targeted dynamic policies. The reasoning agent must disclose this boundary and must not present a proposed dynamic policy as quantitatively tested.
+- Scenario-conditioned quantiles are conditional descriptions of generated path groups, not proof that scenario probabilities or conditional distributions are calibrated.
+- Signed MDD q05 is the adverse 5th-percentile drawdown. It is not interchangeable with terminal-return q05 or median MDD.
+
+**Validation status**
+- Synthetic regression coverage was extended for aggregate risk rows, scenario-conditioned path counts and report-only rebuilding after removing access to the synthetic market-data directory.
+- Tests and GitHub Actions have not yet been executed for this checkpoint. No local owner dataset was read, refreshed or modified. The existing 2026-12-28 report has not yet been rebuilt from the owner's local saved path artifacts.
