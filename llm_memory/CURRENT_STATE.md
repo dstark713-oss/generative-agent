@@ -14,6 +14,7 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Operational resources (local instrument histories/calendars, portfolio state, objectives, constraints and compute settings) are resolved internally from versioned configuration and local runtime stores.
 - EDA State Tool v0.1 is implemented as a read-only Markdown report generator. It reads the frozen local series and writes only the reasoning report under `docs/reports/`.
 - Joint Future Generator has a first executable path-generation runner: it validates one Probability Input JSON, applies an `as_of` cutoff, builds actual-date aligned joint returns, generates scenario-conditioned moving-block bootstrap paths with a quantile bridge, and writes immutable local run artifacts with preflight memory checks.
+- Generator Decision Report now includes aggregate portfolio terminal-return and pathwise-MDD quantiles, plus scenario-conditioned portfolio distributions calculated from the saved scenario labels. A report-only rebuild path uses the exact forecast JSON and saved path artifacts without reading market data.
 - Portfolio search and the internal objective/constraint resolver are not yet wired. Generator runs therefore return `ABSTAIN` and do not issue allocation recommendations. Do not describe the current implementation as a complete portfolio-decision system.
 
 ## Implemented foundation
@@ -36,7 +37,9 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 
 ## Daily portfolio workflow
 
-First allocation event requires initial capital and currency. Later events require only date and target weights summing to one. The ledger database, NAV and reports are local-only under data/daily/. Cash flows are recorded separately. Stale price marks are explicitly exposed with age; missing initial prices fail closed.
+The phrase "делаем дэйли по аллокации" activates llm_memory/DAILY_ALLOCATION_DECISION.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
+
+The allocation ledger remains separate recordkeeping. First allocation event requires initial capital and currency. Later events require only date and target weights summing to one. The ledger database, NAV and reports are local-only under data/daily/. Cash flows are recorded separately. Stale price marks are explicitly exposed with age; missing initial prices fail closed.
 
 ## Data boundary
 
