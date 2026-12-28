@@ -526,7 +526,7 @@ def build_report(
         f"- Tasks: {task_count}; workers: {workers}; shape bootstrap: {config['bootstrap_replicates']} replicates at blocks {config['bootstrap_block_lengths']}, seed {config['random_seed']}.",
         "", "## Full-sample state distributions", "", _md_table(stats), "",
         "## Shape contrasts and multiplicity", "",
-        "Difference is first state minus normal. Difference tests use moving-block bootstrap intervals and p-values with Holm correction within each scale specification. TOST/equivalence is a separate family with its own Holm correction. Margins are operational tolerances: skewness ±0.20, excess kurtosis ±0.50, q05/q95 ±0.10.",
+        "Primary differences are low-normal and high-normal; low-high is secondary. Difference tests use moving-block bootstrap intervals and p-values with Holm correction separately by scale specification and block length. TOST/equivalence is a separate Holm family. Margins: skewness ±0.20, excess kurtosis ±0.50, q05/q95 ±0.10.",
         "", _md_table(tests), "", "## Distribution distances", "", _md_table(distances), "",
         "Wasserstein-1 is descriptive effect-size context, not a hypothesis test.", "",
         "## Mandatory prequential evaluation (primary HL20)", "",
