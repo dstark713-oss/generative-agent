@@ -27,7 +27,8 @@ def _payload() -> dict:
                         "uncertainty": {"aleatory": "test", "epistemic": "test"}},
         "scenarios": [
             {"scenario_id": "base", "description": "base", "probability": 0.7, "paths": paths},
-            {"scenario_id": "stress", "description": "stress", "probability": 0.3, "paths": paths}],
+            {"scenario_id": "stress", "description": "stress", "probability": 0.3, "paths": paths},
+            {"scenario_id": "zero_weight", "description": "zero probability", "probability": 0.0, "paths": paths}],
         "portfolio_variants": [
             {"portfolio_id": "equal", "weights": {sid: 0.25 for sid in BASELINE_IDS}},
             {"portfolio_id": "gold_tilt", "weights": {"mcftr": 0.2, "rgb_itr": 0.2, "cny_rub": 0.2, "gold_rub": 0.4}}],
@@ -88,6 +89,7 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     }
     assert scenario_counts[("base", "equal", 20)] == 84
     assert scenario_counts[("stress", "equal", 20)] == 36
+    assert not any(item["scenario_id"] == "zero_weight" for item in result["scenario_portfolio_distributions"])
     assert "Memory estimate" not in report
 
     # Report-only rebuild must work after market data is unavailable.
