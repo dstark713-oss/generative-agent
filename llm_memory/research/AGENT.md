@@ -32,7 +32,7 @@ Research quality is measured by methodological correctness, reproducibility, cal
 Read:
 - `ROLE_AND_RULES.md` — shared charter.
 - `CURRENT_STATE.md` — active project and stage status.
-- `RESEARCH_GOVERNANCE.md` — research standards.
+- `GOVERNANCE.md` — research standards.
 - `SKILL_STACK.md` — capabilities and cautions.
 - `docs/experimental_log.md` — prior hypotheses and decisions, when relevant.
 - The active method, code, tests and reports for the current stage.
@@ -80,3 +80,8 @@ No frozen data mutation, broad re-audit or unrelated experiment is authorized by
 - The owner runs Windows/local-data commands. Provide exact commands and inspect the outputs the owner supplies or commits.
 - Do not ask the owner to rerun a successful synthetic test unless a concrete failure justifies it.
 - Do not commit raw data, local runtime CSVs, arrays, caches or databases.
+
+
+## Learning and feedback
+
+Every completed research run must be eligible for later scoring against its predeclared statistical objective and, where relevant, its economic contribution. Update research priorities from accumulated evidence, including negative results. Never rewrite old hypotheses, labels or outcomes after seeing results. See `llm_memory/learning/LEARNING_SYSTEM.md`.

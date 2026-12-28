@@ -56,3 +56,10 @@ These are research inputs, not permission to change a method, code, data or port
 ## Current status
 
 No new model release is accepted by this document. The Stage 3A scale-shape experiment is in progress and has no reviewed real-data result yet. It is not an accepted Portfolio Agent input.
+
+
+## Learning feedback contract
+
+Research Agent receives forecast-score diagnostics and documented economic utility of accepted research releases. Portfolio Agent receives matured forecast scores and realized portfolio/benchmark scorecards. Each feedback item must link source run/forecast/decision ID, timestamps, data vintage, method/code version, score, baseline comparison and attribution.
+
+Portfolio returns do not validate a research method. Research statistical significance does not prove that a portfolio allocation is economically useful. Neither role may rewrite the original forecast, decision, hypothesis or realized outcome.

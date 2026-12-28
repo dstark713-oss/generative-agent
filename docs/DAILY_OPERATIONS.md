@@ -55,3 +55,47 @@ Refresh is explicit and is not coupled to daily portfolio operations, forward sc
 ## Output handoff
 
 The owner sends weights, not a NAV history. The agent records the event, rebuilds NAV and prepares the report. Forecast JSON is supplied separately for A. Runtime databases, generated NAV, reports, charts and raw market data remain local-only and must not be committed to Git.
+
+
+## Owner GO protocol (PowerShell)
+
+Local repository root: `C:\Users\Danil\Desktop\generative-agent`.
+
+The Portfolio Agent supplies these commands after GO. The owner runs them locally. ChatGPT does not execute Windows processes. Stop on any non-zero exit code.
+
+```powershell
+$Repo = "C:\Users\Danil\Desktop\generative-agent"
+Set-Location $Repo
+
+git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw "Git sync failed" }
+
+python scripts/data/moex_download_candles.py --mode update --till (Get-Date -Format "yyyy-MM-dd")
+if ($LASTEXITCODE -ne 0) { throw "Incremental MOEX refresh failed" }
+
+python scripts/research/run_eda_state.py
+if ($LASTEXITCODE -ne 0) { throw "EDA State failed" }
+
+# Current active Research Agent checkpoint: Stage 3A scale-versus-shape.
+python scripts/research/run_scale_shape.py
+if ($LASTEXITCODE -ne 0) { throw "Active research tool failed" }
+```
+
+GO authorizes incremental refresh only. It does not authorize historical rebuilds, destructive data edits or methodology/source changes. If the active research checkpoint changes, replace the last command using the current `llm_memory/system/STATE.md`, rather than blindly rerunning an old tool.
+
+## Generator launch
+
+After the owner approves the probability matrix, the Portfolio Agent writes and validates an immutable JSON under `workbench/probability_inputs/`. The owner launches:
+
+```powershell
+python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json
+```
+
+## Learning checkpoints
+
+- Forecast/market-view review: every 5 trading sessions; score each horizon only after its target matures.
+- Record each owner-accepted allocation with `python scripts/daily/record_allocation.py`.
+- Rebuild portfolio metrics with `python scripts/daily/analyze_portfolio.py`.
+- Forward scorer commands exist: `python scripts/daily/forward_test.py --forecast <path>` and `python scripts/daily/forward_test.py`.
+
+**Compatibility warning:** the current forward tester accepts Probability Input v0 only, while the active generator contract is v1. Do not treat v1 forecasts as scored until v1 support and tests are committed. The current analyzer's reference basket also needs RGBI substituted for RGBITR before it matches the owner's requested benchmark.
