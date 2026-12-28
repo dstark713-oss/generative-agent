@@ -103,7 +103,7 @@ def prepare_series(frame: pd.DataFrame, spec: str, min_prior: int) -> dict[str, 
     mu = trailing_mean(returns, 240) if spec == "ewma_hl20_location" else np.zeros_like(returns)
     # z[i] is the next observation r[i+1], scaled only by information through origin i.
     z = np.full(returns.size, np.nan, dtype=np.float64)
-    valid = np.isfinite(sigma[:-1]) & (sigma[:-1] > 0) & (states[:-1] >= 0)
+    valid = np.isfinite(sigma[:-1]) & (sigma[:-1] > 0)
     if spec == "ewma_hl20_location":
         valid &= np.isfinite(mu[:-1])
     origins = np.flatnonzero(valid)
@@ -337,9 +337,10 @@ def prequential_backtest(
                     paired[key].append(delta)
                     paired_state.setdefault((state, key), []).append(delta)
         # r[origin+1] becomes observable only after both forecasts were scored.
-        if np.isfinite(target) and state >= 0:
+        if np.isfinite(target):
             pool = _insert_sorted(pool, float(target))
-            by_state[state] = _insert_sorted(by_state[state], float(target))
+            if state >= 0:
+                by_state[state] = _insert_sorted(by_state[state], float(target))
     summary: list[dict[str, Any]] = []
     for metric, values in paired.items():
         x = np.asarray(values, dtype=np.float64)
@@ -389,7 +390,9 @@ def _analyze_task(
     series: str, frame: pd.DataFrame, spec: str, config: dict[str, Any],
 ) -> dict[str, Any]:
     prepared = prepare_series(frame, spec, int(config["minimum_prior_scale_observations"]))
-    origins = prepared["origins"]
+    all_origins = prepared["origins"]
+    inference_mask = prepared["states"][all_origins] >= 0
+    origins = all_origins[inference_mask]
     z = prepared["z"][origins]
     states = prepared["states"][origins]
     lower = prepared["lower"][origins]
@@ -498,7 +501,7 @@ def build_report(
         "## Mandatory prequential evaluation (primary HL20)", "",
         "At each origin, forecasts use only prior standardized innovations. The scale-only baseline uses the pooled archive; conditional-shape uses the current state's archive and is unavailable below 250 observations. Both are scored on common origins. Positive improvement means lower loss for conditional-shape.",
         "", _md_table(scores), "",
-        "Daily score diagnostics and paired per-origin improvements:", "", _md_table(backtest), "",
+        "The table above includes paired loss improvements and empirical q05/q50/q95 coverage for both forecasts. Paired uncertainty is reported for moving-block lengths 10, 20 and 40.", "",
         "The full-sample result describes conditional shape. A claim of predictive value additionally requires a chronological prequential improvement with uncertainty and no material calibration deterioration. Descriptive shape differences alone do not establish forecasting utility.", "",
         "## Interpretation boundary", "",
         "- Holm-adjusted difference evidence and TOST equivalence are separate decisions. Failure to reject a difference is not evidence of equivalence.",
