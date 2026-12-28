@@ -127,3 +127,35 @@ def test_quantile_bridge_preserves_unforecasted_diagnostic_series():
     bridged = quantile_bridge(panel, ["a", "b", "imoex"], forecast_paths())
     assert np.array_equal(bridged[:, :, 2], panel[:, :, 2])
     assert np.isfinite(bridged).all()
+
+
+def test_scenario_bridge_uses_full_scenario_quantiles_not_chunk_local_quantiles():
+    scenarios = [
+        {"scenario_id": "base", "probability": 1.0, "paths": forecast_paths()},
+    ]
+    panel = sample_panel()
+    paths, labels, diagnostics = generate_scenario_ensemble(
+        panel, ["a", "b"], scenarios, 4096, 20, 5, 20261228,
+        chunk_size=128, memory_budget_mb=64,
+    )
+    assert np.all(labels == "base")
+    assert diagnostics["quantile_bridge_tail_policy"] == "winsorized_at_target_q05_q95_no_linear_extrapolation"
+    for asset_index in range(2):
+        for horizon, factor in ((5, 0.25), (10, 0.5), (20, 1.0)):
+            actual = np.quantile(paths[:, :horizon, asset_index].sum(axis=1), [0.05, 0.25, 0.5, 0.75, 0.95])
+            expected = np.array([-0.08, -0.025, 0.002, 0.03, 0.10]) * factor
+            assert np.allclose(actual, expected, atol=3e-5)
+    assert len(diagnostics["quantile_bridge_diagnostics"]) == 6
+    assert all(item["tail_policy"].endswith("no_linear_extrapolation") for item in diagnostics["quantile_bridge_diagnostics"])
+
+
+def test_quantile_map_clips_extremes_instead_of_extrapolating():
+    from generative_agent.generation.joint_paths import _linear_quantile_map
+
+    values = np.array([-100.0, -1.0, 0.0, 1.0, 100.0])
+    source = np.array([-1.0, -0.5, 0.0, 0.5, 1.0])
+    target = np.array([-0.1, -0.05, 0.0, 0.05, 0.1])
+    mapped = _linear_quantile_map(values, source, target)
+    assert mapped[0] == -0.1
+    assert mapped[-1] == 0.1
+    assert mapped.min() >= -0.1 and mapped.max() <= 0.1
