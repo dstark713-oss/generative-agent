@@ -160,7 +160,10 @@ def build_pit_panel(
             row[f"target_{horizon}_coverage"] = (
                 float(count / len(predictors)) if len(predictors) else 0.0
             )
-        all_feature_valid = predictors[feature_columns].notna().all(axis=1)
+        candidate_columns = [
+            column for column in feature_columns if not column.startswith("nonoverlap_")
+        ]
+        all_feature_valid = predictors[candidate_columns].notna().all(axis=1)
         row["all_candidate_features_valid_n"] = int(all_feature_valid.sum())
         row["all_candidate_features_first_eligible_timestamp"] = (
             str(predictors.loc[all_feature_valid, "timestamp"].iloc[0])
