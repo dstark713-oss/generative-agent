@@ -258,7 +258,11 @@ def _paired_block_ci_matrix(
 ) -> list[tuple[float, float, float]]:
     """Jointly resample all paired score columns using the same source blocks."""
     x = np.asarray(values, dtype=np.float64)
-    point = np.nanmean(x, axis=0)
+    point_counts = np.isfinite(x).sum(axis=0)
+    point = np.divide(
+        np.nansum(x, axis=0), point_counts,
+        out=np.full(x.shape[1], np.nan), where=point_counts > 0,
+    )
     rng = np.random.default_rng(seed)
     draws = np.full((reps, x.shape[1]), np.nan)
     for b in range(reps):
@@ -295,17 +299,25 @@ def prequential_scores(
         if np.isfinite(target) and np.isfinite(scale) and scale > 0 and pool.size >= min_pool:
             conditional = by_state[state] if state >= 0 else np.empty(0)
             available = state >= 0 and conditional.size >= min_state
+            crps_cache: dict[str, float] = {}
+            quantile_cache: dict[str, list[float]] = {}
             if available:
-                pool_crps = _crps_sorted(pool, float(target))
-                cond_crps = _crps_sorted(conditional, float(target))
-                paired[i, 0] = (pool_crps - cond_crps) * scale
-                paired[i, 1] = pool_crps - cond_crps
+                crps_cache["scale_only"] = _crps_sorted(pool, float(target))
+                crps_cache["conditional_shape"] = _crps_sorted(conditional, float(target))
+                quantile_cache["scale_only"] = [_quantile(pool, p) for p in (.05, .50, .95)]
+                quantile_cache["conditional_shape"] = [
+                    _quantile(conditional, p) for p in (.05, .50, .95)
+                ]
+                paired[i, 0] = (
+                    crps_cache["scale_only"] - crps_cache["conditional_shape"]
+                ) * scale
+                paired[i, 1] = (
+                    crps_cache["scale_only"] - crps_cache["conditional_shape"]
+                )
                 for metric_idx, (prob, q_index) in enumerate(((.05, 0), (.50, 1), (.95, 2))):
-                    pool_q = _quantile(pool, prob)
-                    cond_q = _quantile(conditional, prob)
                     difference = (
-                        quantile_loss(float(target), pool_q, prob)
-                        - quantile_loss(float(target), cond_q, prob)
+                        quantile_loss(float(target), quantile_cache["scale_only"][q_index], prob)
+                        - quantile_loss(float(target), quantile_cache["conditional_shape"][q_index], prob)
                     )
                     paired[i, 2 + metric_idx * 2] = difference * scale
                     paired[i, 3 + metric_idx * 2] = difference
@@ -317,9 +329,12 @@ def prequential_scores(
             for label, archive in (("scale_only", pool), ("conditional_shape", conditional)):
                 if label == "conditional_shape" and not available:
                     continue
-                q = [_quantile(archive, p) for p in (.05, .50, .95)]
-                row[f"{label}_crps_raw"] = _crps_sorted(archive, float(target)) * scale
-                row[f"{label}_crps_standardized"] = _crps_sorted(archive, float(target))
+                if label not in crps_cache:
+                    crps_cache[label] = _crps_sorted(archive, float(target))
+                    quantile_cache[label] = [_quantile(archive, p) for p in (.05, .50, .95)]
+                q = quantile_cache[label]
+                row[f"{label}_crps_raw"] = crps_cache[label] * scale
+                row[f"{label}_crps_standardized"] = crps_cache[label]
                 for name, qv, prob in zip(("q05", "q50", "q95"), q, (.05, .50, .95)):
                     loss = quantile_loss(float(target), qv, prob)
                     row[f"{label}_{name}_loss_raw"] = loss * scale
@@ -352,7 +367,11 @@ def prequential_scores(
 
 
 def _quantile(values: np.ndarray, q: float) -> float:
-    return float(np.quantile(values, q))
+    """Linear quantile for an already sorted empirical archive."""
+    position = (len(values) - 1) * q
+    lower = int(np.floor(position))
+    upper = int(np.ceil(position))
+    return float(values[lower] + (values[upper] - values[lower]) * (position - lower))
 
 
 def _insert(values: np.ndarray, value: float) -> np.ndarray:
