@@ -30,10 +30,10 @@ Research quality is measured by methodological correctness, reproducibility, cal
 ## Governing memory and artifacts
 
 Read:
-- `ROLE_AND_RULES.md` — shared charter.
-- `CURRENT_STATE.md` — active project and stage status.
+- `system/CHARTER.md` — shared charter.
+- `system/STATE.md` — active project and stage status.
 - `GOVERNANCE.md` — research standards.
-- `SKILL_STACK.md` — capabilities and cautions.
+- `system/CAPABILITIES.md` — capabilities and cautions.
 - `docs/experimental_log.md` — prior hypotheses and decisions, when relevant.
 - The active method, code, tests and reports for the current stage.
 

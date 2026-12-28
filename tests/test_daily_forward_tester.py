@@ -21,6 +21,21 @@ class ForwardTesterTests(unittest.TestCase):
    source,store=Path(tmp)/"f.json",Path(tmp)/"scores.sqlite"; source.write_text(json.dumps(payload),encoding="utf-8")
    self.assertEqual(ingest_forecast(source,store),"f_v1")
 
+ def test_v1_forecast_scores_against_realized_return(self):
+  payload=valid_payload("f_v1_score"); payload["contract_version"]="v1"
+  payload["portfolio_variants"]=[{"portfolio_id":"balanced","weights":{"imoex":0.7,"CASH":0.3}}]
+  payload["horizons_sessions"]=[1]
+  payload["scenarios"][0]["paths"][0]["horizon_sessions"]=1
+  payload["as_of"]="2026-01-02T12:00:00Z"
+  payload["empirical_context"]["data_cutoff"]="2026-01-02T12:00:00Z"
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp); source=root/"f.json"; store=root/"scores.sqlite"; data=root/"data"; data.mkdir()
+   source.write_text(json.dumps(payload),encoding="utf-8")
+   pd.DataFrame({"begin":["2026-01-01","2026-01-02","2026-01-05"],"close":[100.0,110.0,120.0]}).to_parquet(data/"imoex_candles.parquet",index=False)
+   ingest_forecast(source,store); scored=score_due_forecasts(store,data)
+   self.assertEqual(len(scored),1); self.assertEqual(scored[0]["horizon_sessions"],1)
+   self.assertAlmostEqual(scored[0]["actual_log_return"],__import__("math").log(1.1),places=8)
+
  def test_rejects_bad_probability_sum(self):
   payload=valid_payload("f2"); payload["scenarios"][0]["probability"]=0.8; payload["probability_checks"]["scenario_probability_sum"]=0.8
   with tempfile.TemporaryDirectory() as tmp:
