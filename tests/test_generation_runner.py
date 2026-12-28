@@ -12,6 +12,7 @@ from generative_agent.generation.runner import rebuild_decision_report, run_gene
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_IDS = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
+DIAGNOSTIC_IDS = ("imoex", "rgbi")
 
 
 def _payload() -> dict:
@@ -22,7 +23,8 @@ def _payload() -> dict:
         "contract_version": "v1", "forecast_id": "synthetic-runner-test",
         "created_at": "2026-12-28T00:00:00Z", "as_of": "2026-12-27T23:59:00Z",
         "base_currency": "RUB", "horizons_sessions": [5, 20],
-        "universe": [{"series_id": sid, "role": "synthetic"} for sid in BASELINE_IDS],
+        "universe": ([{"series_id": sid, "role": "synthetic forecasted"} for sid in BASELINE_IDS]
+                     + [{"series_id": sid, "role": "historical diagnostic only"} for sid in DIAGNOSTIC_IDS]),
         "methodology": {"forecast_method": "synthetic test", "evidence_sources": ["synthetic"],
                         "uncertainty": {"aleatory": "test", "epistemic": "test"}},
         "scenarios": [
@@ -58,7 +60,7 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     data_dir.mkdir(parents=True)
     dates = pd.bdate_range("2024-01-01", periods=180)
     rng = np.random.default_rng(42)
-    for index, sid in enumerate(BASELINE_IDS):
+    for index, sid in enumerate(BASELINE_IDS + DIAGNOSTIC_IDS):
         daily = rng.normal(0.0002 * (index + 1), 0.008 + index * 0.001, len(dates))
         closes = (100 + 10 * index) * np.exp(np.cumsum(daily))
         pd.DataFrame({"begin": dates, "close": closes}).to_parquet(data_dir / f"{sid}_candles.parquet", index=False)
@@ -76,7 +78,15 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert result["data_coverage"]["mcftr"]["end"] == dates[-10].date().isoformat()
     paths = np.load(tmp_path / result["path_file"], mmap_mode="r")
     labels = np.load(tmp_path / result["scenario_labels_file"], allow_pickle=False)
-    assert paths.shape == (120, 20, 4) and paths.dtype == np.float32 and np.isfinite(paths).all()
+    assert paths.shape == (120, 20, 6) and paths.dtype == np.float32 and np.isfinite(paths).all()
+    assert result["forecasted_series"] == list(BASELINE_IDS)
+    assert len(result["historical_asset_distributions"]) == 6 * 2
+    diagnostic_rows = [row for row in result["asset_distributions"] if row["series_id"] in DIAGNOSTIC_IDS]
+    assert len(diagnostic_rows) == 4
+    assert all(row["distribution_type"] == "historical_bootstrap_diagnostic_only" for row in diagnostic_rows)
+    assert "IMOEX" not in report or "imoex" in report
+    assert "## Historical instrument diagnostics" in report
+    assert "imoex" in report and "rgbi" in report
     assert np.count_nonzero(labels == "base") == 84
     assert np.count_nonzero(labels == "stress") == 36
     report_path, log_path = tmp_path / result["report_file"], tmp_path / result["run_log_file"]
@@ -113,3 +123,4 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert rebuilt["scenario_portfolio_distributions"] == result["scenario_portfolio_distributions"]
     rebuilt_report = report_path.read_text(encoding="utf-8")
     assert "## Scenario-conditioned portfolio distributions" in rebuilt_report
+    assert "## Historical instrument diagnostics" in rebuilt_report
