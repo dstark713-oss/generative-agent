@@ -108,9 +108,9 @@ Existing components found:
 - Portfolio analyzer: `scripts/daily/analyze_portfolio.py`, `src/generative_agent/daily/portfolio_analyzer.py`; reports `data/daily/portfolio_report/`.
 
 Open blockers:
-1. Forward scorer accepts Probability Input v0 only, while current generator input is v1. Implement and test v1 scoring before claiming current v1 forecasts are scored.
-2. Current analyzer's four-leg basket uses RGBITR; owner-defined basket is MCFTR / RGBI / CNY-RUB / RUB gold, 25% each. Correct and test it before using the benchmark scorecard.
-3. No verified scheduled five-session orchestration or complete immutable agent-decision log was found. Existing scripts are a foundation, not a finished learning loop.
-4. The local SQLite stores, NAV and current Parquet dataset have not been inspected in this documentation change. Their presence and state must be checked locally.
+1. v1 forward-scoring support was committed in `af246300`; a v1 ingestion test was added. Tests have not yet been executed in the owner's local environment.
+2. The four-leg benchmark was changed to MCFTR / RGBI / CNY-RUB / RUB gold in `af246300`; a dedicated test was added. Tests have not yet been executed locally.
+3. No verified scheduled five-session orchestration or complete immutable agent-decision log exists yet. The scoring and ledger components still need operational integration.
+4. The local SQLite stores, NAV and current Parquet dataset have not been inspected. Their presence and state must be checked locally.
 
 Research pseudo-RL prioritizes future research using statistical predictive quality and economic usefulness. Portfolio learning separately measures forecast accuracy and allocation results versus the four-leg reference. The active research checkpoint remains Stage 3A scale-shape unless a newer committed report or owner result supersedes it.

@@ -98,4 +98,4 @@ python scripts/generation/run_generator.py --forecast workbench/probability_inpu
 - Rebuild portfolio metrics with `python scripts/daily/analyze_portfolio.py`.
 - Forward scorer commands exist: `python scripts/daily/forward_test.py --forecast <path>` and `python scripts/daily/forward_test.py`.
 
-**Compatibility warning:** the current forward tester accepts Probability Input v0 only, while the active generator contract is v1. Do not treat v1 forecasts as scored until v1 support and tests are committed. The current analyzer's reference basket also needs RGBI substituted for RGBITR before it matches the owner's requested benchmark.
+**Implementation status:** v1 forward-scoring support and the RGBI four-leg benchmark correction were committed in `af246300`, with focused tests added. These tests have not yet been run in the owner's local environment. The five-session review orchestration and immutable decision log are still open tasks.

@@ -2,7 +2,7 @@
 
 **Agent ownership:** Portfolio Agent. This is its operational decision protocol, not the complete agent identity or system architecture. Read `system/ARCHITECTURE.md` and `portfolio/AGENT.md` first when establishing the role; this file governs the daily allocation loop.
 
-**Activation phrase:** when the owner says "делаем дэйли по аллокации", activate this protocol and restore the current project context from this file and the linked repository artifacts. Do not ask the owner to restate the workflow or project purpose.
+**Activation phrase:** when the owner says **GO**, activate the full workflow below. The phrase "делаем дэйли по аллокации" may also be treated as GO when clearly used to start the same workflow.
 
 ## GO activation and execution contract
 
