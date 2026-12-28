@@ -204,6 +204,7 @@ def write_outputs(rows, output_dir: Path, input_sha: str):
         "- Horizon: 240 sessions; saved joint paths reused, no path regeneration.",
         "- BEAR probability: 15%–50% in 5pp steps. Remaining probability is split BASE:BULL = 3:1.",
         "- BASE CNY/RUB 240-session cumulative log-return median: −5% to +10%; BEAR: +10% to +35%, in 5pp steps.",
+        "- Original input medians are BASE +7% log (about +7.25% simple) and BEAR +30% log (about +34.99% simple).",
         "- BULL CNY/RUB distribution unchanged.",
         "- CNY shifts are constant daily log-return offsets within BASE/BEAR, moving the 240-session cumulative log-return median while preserving path ranks, dispersion and dependence structure.",
         "- Portfolio accounting follows the generator's interim daily-rebalanced convention.",
