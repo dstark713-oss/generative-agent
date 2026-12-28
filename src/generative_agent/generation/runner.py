@@ -43,6 +43,9 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
         messages.append("horizons_sessions must be strictly increasing and unique")
     if not required_horizons or required_horizons[-1] > 240:
         messages.append("horizons_sessions must be non-empty and end at or before 240")
+    scenario_ids = [str(scenario["scenario_id"]) for scenario in payload["scenarios"]]
+    if len(scenario_ids) != len(set(scenario_ids)):
+        messages.append("scenarios must have unique scenario_id values")
     for scenario in payload["scenarios"]:
         if not scenario["scenario_id"] or len(scenario["scenario_id"]) > 128:
             messages.append("scenario_id must contain 1 to 128 characters")
