@@ -119,10 +119,10 @@ def build_portfolio_ledger(store: Path,data_dir: Path,output_dir: Path)->dict[st
         values={sid:q*last_prices[sid] for sid,q in units.items()}
         weights={sid:v/nav for sid,v in values.items()} if nav else {}
         weights[CASH]=cash/nav if nav else 0.0
-        rows.append({"date":date.date().isoformat(),"nav":nav,"external_cash_flow":flow,"stale_price_age_days":stale,"stale_assets":[s for s,a in stale.items() if a>0],"weights":weights,"rebalance_event_ids":applied})
+        rows.append({"date":date.date().isoformat(),"nav":nav,"external_cash_flow":flow,"stale_price_age_days":json.dumps(stale,sort_keys=True),"stale_assets":json.dumps([s for s,a in stale.items() if a>0]),"weights":json.dumps(weights,sort_keys=True),"rebalance_event_ids":applied})
     output_dir.mkdir(parents=True,exist_ok=True)
     pd.DataFrame(rows).to_csv(output_dir/"portfolio_nav.csv",index=False)
     (output_dir/"allocation_events.json").write_text(json.dumps(rebalances,ensure_ascii=False,indent=2),encoding="utf-8")
-    summary={"base_currency":account[0],"initial_capital":capital,"first_allocation_date":events[0][1],"last_valuation_date":rows[-1]["date"],"allocation_event_count":len(events),"cash_flow_event_count":len(flows),"valuation_observations":len(rows),"held_instruments":asset_ids,"valuation_calendar":"union of native price dates for assets held plus allocation/cash-flow event dates","missing_price_policy":"latest close is explicitly marked stale with age; no interpolation; missing initial price blocks valuation","nav_file":str(output_dir/"portfolio_nav.csv")}
+    summary={"base_currency":account[0],"initial_capital":capital,"first_allocation_date":events[0][1],"last_valuation_date":rows[-1]["date"],"allocation_event_count":len(events),"cash_flow_event_count":len(flows),"valuation_observations":len(rows),"held_instruments":asset_ids,"valuation_calendar":"union of native price dates for assets held plus allocation/cash-flow event dates","missing_price_policy":"latest close is explicitly marked stale with age; no interpolation; missing initial price blocks valuation","stale_mark_observations":sum(bool(row["stale_assets"] and json.loads(row["stale_assets"])) for row in rows),"max_stale_age_days":{sid:max((age.get(sid,0) for row in rows for age in [json.loads(row["stale_price_age_days"])]),default=0) for sid in asset_ids},"nav_file":str(output_dir/"portfolio_nav.csv")}
     (output_dir/"ledger_summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
     return summary
