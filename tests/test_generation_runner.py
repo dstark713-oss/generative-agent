@@ -80,6 +80,10 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     labels = np.load(tmp_path / result["scenario_labels_file"], allow_pickle=False)
     assert paths.shape == (120, 20, 6) and paths.dtype == np.float32 and np.isfinite(paths).all()
     assert result["forecasted_series"] == sorted(BASELINE_IDS)
+    assert result["data_coverage"]["joint_aligned_end"] == dates[-10].date().isoformat()
+    assert result["data_coverage"]["calendar_days_stale_vs_as_of"] == 0
+    assert len(result["dependence_summary"]) == 15 * 2
+    assert all("pearson" in row and "spearman" in row for row in result["dependence_summary"])
     assert len(result["historical_asset_distributions"]) == 6 * 2
     assert len(result["scenario_asset_distributions"]) == 2 * 2 * 4
     assert {row["series_id"] for row in result["scenario_asset_distributions"]} == set(BASELINE_IDS)
@@ -101,6 +105,8 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert "## Scenario-conditioned portfolio distributions" in report
     assert "## Scenario-conditioned instrument distributions" in report
     assert "## Historical instrument diagnostics" in report
+    assert "| Horizon | Pair | Pearson | Spearman |" in report
+    assert "last common date" in report
     assert "imoex" in report and "rgbi" in report
     assert "Return q05 / q50 / q95" in report
     assert "MDD q05 / q50 / q95" in report
