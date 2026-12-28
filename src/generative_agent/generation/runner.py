@@ -484,7 +484,7 @@ def run_generator(
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
     log_only_fields = {"portfolio_metrics", "portfolio_risk_distributions", "scenario_portfolio_distributions",
-                       "asset_distributions", "historical_asset_distributions", "forecasted_series",
+                       "asset_distributions", "forecasted_series",
                        "dependence_summary", "scenario_summary", "input_limitations"}
     run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
@@ -536,11 +536,7 @@ def rebuild_decision_report(forecast_path: Path, run_log_path: Path, root: Path)
         "asset_distributions": _asset_distribution_summary(
             paths, list(run_log["series_ids"]), horizons, set(run_log.get("forecasted_series", run_log["series_ids"]))
         ),
-        "historical_asset_distributions": _historical_asset_summary(
-            np.diff(np.log(pd.read_parquet(root / "data/interim" / f"{sid}_candles.parquet")["close"].to_numpy(dtype=float)))[:, None]
-            if len(run_log["series_ids"]) == 1 else np.empty((0, len(run_log["series_ids"]))),
-            list(run_log["series_ids"]), horizons
-        ) if False else [],
+        "historical_asset_distributions": run_log.get("historical_asset_distributions", []),
         "dependence_summary": _dependence_summary(paths, list(run_log["series_ids"]), horizons),
         "scenario_summary": scenario_summary,
         "input_limitations": payload.get("empirical_context", {}).get("limitations", []),
