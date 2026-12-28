@@ -443,33 +443,36 @@ def _analyze_task(
             "wasserstein_1": wasserstein_1(group_values[left], group_values[right]),
         })
     rng_seed = _seed_for(int(config["random_seed"]), series, spec)
-    point, boot = _bootstrap_shape(
-        z, states, int(config["bootstrap_replicates"]), 20, rng_seed,
-    )
     tests = []
-    for contrast_idx, contrast in enumerate(("low-normal", "high-normal", "low-high")):
-        for metric_idx, metric in enumerate(METRICS):
-            samples = boot[:, contrast_idx, metric_idx]
-            observed = float(point[contrast_idx, metric_idx])
-            valid = samples[np.isfinite(samples)]
-            ci_low, ci_high = (
-                np.quantile(valid, [.025, .975]) if valid.size else (np.nan, np.nan)
-            )
-            p = _bootstrap_pvalue(samples, observed)
-            margin = MARGINS[metric]
-            errors = valid - observed
-            p_lower = (1 + np.sum(errors >= observed + margin)) / (valid.size + 1) if valid.size else np.nan
-            p_upper = (1 + np.sum(errors <= observed - margin)) / (valid.size + 1) if valid.size else np.nan
-            tost_p = max(float(p_lower), float(p_upper)) if valid.size and contrast_idx < 2 else np.nan
-            ci90 = np.quantile(valid, [.05, .95]) if valid.size else (np.nan, np.nan)
-            tests.append({
-                "series": series, "scale_spec": spec, "family": "primary" if contrast_idx < 2 else "secondary_low_high",
-                "contrast": contrast, "metric": metric,
-                "difference": observed, "ci95_low": float(ci_low), "ci95_high": float(ci_high),
-                "p_raw": p, "margin": margin, "tost_p_raw": tost_p,
-                "ci90_low": float(ci90[0]), "ci90_high": float(ci90[1]),
-                "bootstrap_valid_n": int(valid.size),
-            })
+    for block_length in config["bootstrap_block_lengths"]:
+        point, boot = _bootstrap_shape(
+            z, states, int(config["bootstrap_replicates"]), int(block_length),
+            rng_seed + int(block_length) * 13,
+        )
+        for contrast_idx, contrast in enumerate(("low-normal", "high-normal", "low-high")):
+            for metric_idx, metric in enumerate(METRICS):
+                samples = boot[:, contrast_idx, metric_idx]
+                observed = float(point[contrast_idx, metric_idx])
+                valid = samples[np.isfinite(samples)]
+                ci_low, ci_high = (
+                    np.quantile(valid, [.025, .975]) if valid.size else (np.nan, np.nan)
+                )
+                p = _bootstrap_pvalue(samples, observed)
+                margin = MARGINS[metric]
+                errors = valid - observed
+                p_lower = (1 + np.sum(errors >= observed + margin)) / (valid.size + 1) if valid.size else np.nan
+                p_upper = (1 + np.sum(errors <= observed - margin)) / (valid.size + 1) if valid.size else np.nan
+                tost_p = max(float(p_lower), float(p_upper)) if valid.size and contrast_idx < 2 else np.nan
+                ci90 = np.quantile(valid, [.05, .95]) if valid.size else (np.nan, np.nan)
+                tests.append({
+                    "series": series, "scale_spec": spec, "bootstrap_block_length": int(block_length),
+                    "family": "primary" if contrast_idx < 2 else "secondary_low_high",
+                    "contrast": contrast, "metric": metric,
+                    "difference": observed, "ci95_low": float(ci_low), "ci95_high": float(ci_high),
+                    "p_raw": p, "margin": margin, "tost_p_raw": tost_p,
+                    "ci90_low": float(ci90[0]), "ci90_high": float(ci90[1]),
+                    "bootstrap_valid_n": int(valid.size),
+                })
     backtest_rows, score_rows = ([], [])
     if spec == "ewma_hl20":
         backtest_rows, score_rows = prequential_backtest(
@@ -565,9 +568,14 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
         tests["p_holm"] = np.nan
         tests["tost_p_holm"] = np.nan
         for spec in specs:
-            mask = (tests.scale_spec == spec) & (tests.family == "primary")
-            tests.loc[mask, "p_holm"] = holm_adjust(tests.loc[mask, "p_raw"].to_numpy())
-            tests.loc[mask, "tost_p_holm"] = holm_adjust(tests.loc[mask, "tost_p_raw"].to_numpy())
+            for block_length in config["bootstrap_block_lengths"]:
+                mask = (
+                    (tests.scale_spec == spec)
+                    & (tests.bootstrap_block_length == int(block_length))
+                    & (tests.family == "primary")
+                )
+                tests.loc[mask, "p_holm"] = holm_adjust(tests.loc[mask, "p_raw"].to_numpy())
+                tests.loc[mask, "tost_p_holm"] = holm_adjust(tests.loc[mask, "tost_p_raw"].to_numpy())
         tests["difference_reject_holm_05"] = tests.p_holm < .05
         tests["equivalence_tost_holm_05"] = tests.tost_p_holm < .05
     # Keep raw runtime artifacts local; only the Markdown report is a deliverable.
