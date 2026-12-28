@@ -124,10 +124,12 @@ def quantile_bridge(
         raise ValueError("paths shape must be (n_paths, horizon, len(series_ids))")
     raw_cumulative = np.cumsum(result, axis=1)
     for asset_index, series_id in enumerate(series_ids):
-        spec = next((item for item in forecast_paths if item["series_id"] == series_id), None)
-        if spec is None:
+        checkpoints = sorted(
+            [item for item in forecast_paths if item["series_id"] == series_id],
+            key=lambda item: int(item["horizon_sessions"]),
+        )
+        if not checkpoints:
             raise ValueError(f"forecast is missing series {series_id}")
-        checkpoints = sorted(spec["horizons"], key=lambda item: int(item["horizon_sessions"]))
         previous_horizon = 0
         for checkpoint in checkpoints:
             horizon = int(checkpoint["horizon_sessions"])
@@ -186,14 +188,20 @@ def generate_scenario_ensemble(
     scenario_ids = np.empty(n_paths, dtype="U128")
     cursor = 0
     for scenario, count in zip(scenarios, counts, strict=True):
-        raw = moving_block_bootstrap(
-            panel, int(count), horizon, block_length, rng,
-            chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
-        )
-        bridged = quantile_bridge(raw, series_ids, scenario["paths"])
-        all_paths[cursor:cursor + count] = bridged
-        scenario_ids[cursor:cursor + count] = str(scenario["scenario_id"])
-        cursor += int(count)
+        scenario_count = int(count)
+        for local_start in range(0, scenario_count, chunk_size):
+            local_stop = min(local_start + chunk_size, scenario_count)
+            batch_count = local_stop - local_start
+            raw = moving_block_bootstrap(
+                panel, batch_count, horizon, block_length, rng,
+                chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
+            )
+            bridged = quantile_bridge(raw, series_ids, scenario["paths"])
+            target_start = cursor + local_start
+            target_stop = cursor + local_stop
+            all_paths[target_start:target_stop] = bridged
+            scenario_ids[target_start:target_stop] = str(scenario["scenario_id"])
+        cursor += scenario_count
     if isinstance(all_paths, np.memmap):
         all_paths.flush()
     diagnostics = {
