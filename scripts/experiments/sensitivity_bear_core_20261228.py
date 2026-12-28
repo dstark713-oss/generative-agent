@@ -71,13 +71,11 @@ def load_inputs(root: Path, forecast_path: Path, run_dir: Path):
     return payload, paths, labels, series_ids, definitions, digest
 
 
-def shift_for_target_median(scenario_paths, cny_index: int, target_simple: float, horizon: int) -> float:
-    if target_simple <= -1:
-        raise ValueError("CNY/RUB target median must exceed -100%")
+def shift_for_target_log_median(scenario_paths, cny_index: int, target_log: float, horizon: int) -> float:
     current_log_median = float(np.median(np.sum(
         np.asarray(scenario_paths[:, :horizon, cny_index], dtype=np.float64), axis=1
     )))
-    return float(np.log1p(target_simple) - current_log_median)
+    return float(target_log - current_log_median)
 
 
 def evaluate_scenario(scenario_paths, shift_total_log, series_ids, definitions, horizon):
@@ -132,7 +130,7 @@ def run_study(paths, labels, series_ids, definitions):
     # Cache conditional distributions: scenario probabilities only reweight them.
     base_cache = {}
     for target in BASE_CNY_MEDIANS:
-        shift = shift_for_target_median(parts["base"], series_ids.index("cny_rub"), float(target), 240)
+        shift = shift_for_target_log_median(parts["base"], series_ids.index("cny_rub"), float(target), 240)
         base_cache[float(target)] = evaluate_scenario(parts["base"], shift, series_ids, definitions, 240)
 
     bear_cache = {}
@@ -160,8 +158,8 @@ def run_study(paths, labels, series_ids, definitions):
                         "bear_probability": float(bear_p),
                         "base_probability": probs["base"],
                         "bull_probability": probs["bull"],
-                        "base_cny_median_240": float(base_median),
-                        "bear_cny_median_240": float(bear_median),
+                        "base_cny_log_median_240": float(base_median),
+                        "bear_cny_log_median_240": float(bear_median),
                         "portfolio_id": pid,
                         **metrics,
                         "mdd_q05_within_25pct": metrics["mdd_q05"] >= -0.25,
@@ -199,18 +197,18 @@ def write_outputs(rows, output_dir: Path, input_sha: str):
         f"- Grid cells: {cells}; portfolios per cell: {len(PORTFOLIO_IDS)}",
         "- Horizon: 240 sessions; saved joint paths reused, no path regeneration.",
         "- BEAR probability: 15%–50% in 5pp steps. Remaining probability is split BASE:BULL = 3:1.",
-        "- BASE CNY/RUB 240-session median simple return: −5% to +10%; BEAR: +10% to +35%, in 5pp steps.",
+        "- BASE CNY/RUB 240-session cumulative log-return median: −5% to +10%; BEAR: +10% to +35%, in 5pp steps.",
         "- BULL CNY/RUB distribution unchanged.",
-        "- CNY shifts are constant daily log-return offsets within BASE/BEAR, moving the 240-session median while preserving path ranks, dispersion and dependence structure.",
+        "- CNY shifts are constant daily log-return offsets within BASE/BEAR, moving the 240-session cumulative log-return median while preserving path ranks, dispersion and dependence structure.",
         "- Portfolio accounting follows the generator's interim daily-rebalanced convention.",
         "- q05 MDD is the adverse 5th percentile of pathwise maximum drawdown, not terminal-return q05.", "",
         "## BEAR_CORE robustness", "",
         f"- Highest-EV candidate in {wins}/{cells} cells ({wins / cells:.1%}).",
         f"- Aggregate q05 MDD no worse than −25% in {risk_pass}/{cells} cells ({risk_pass / cells:.1%}).",
         f"- Both highest EV and q05 MDD ≥ −25% in {both}/{cells} cells ({both / cells:.1%}).",
-        f"- Lowest EV: {worst_ev['ev']:.2%} at BEAR p={worst_ev['bear_probability']:.0%}, BASE CNY median={worst_ev['base_cny_median_240']:.0%}, BEAR CNY median={worst_ev['bear_cny_median_240']:.0%}.",
+        f"- Lowest EV: {worst_ev['ev']:.2%} at BEAR p={worst_ev['bear_probability']:.0%}, BASE CNY log median={worst_ev['base_cny_log_median_240']:.0%}, BEAR CNY log median={worst_ev['bear_cny_log_median_240']:.0%}.",
         f"- Highest EV: {best_ev['ev']:.2%}.",
-        f"- Worst q05 MDD: {worst_mdd['mdd_q05']:.2%} at BEAR p={worst_mdd['bear_probability']:.0%}, BASE CNY median={worst_mdd['base_cny_median_240']:.0%}, BEAR CNY median={worst_mdd['bear_cny_median_240']:.0%}.", "",
+        f"- Worst q05 MDD: {worst_mdd['mdd_q05']:.2%} at BEAR p={worst_mdd['bear_probability']:.0%}, BASE CNY log median={worst_mdd['base_cny_log_median_240']:.0%}, BEAR CNY log median={worst_mdd['bear_cny_log_median_240']:.0%}.", "",
         "## Interpretation boundary", "",
         "This is a sensitivity analysis of the current generated path ensemble, not a new calibrated forecast. Probability changes reweight existing conditional ensembles. CNY/RUB median changes translate cumulative log-return paths. The study does not create new dependence structures, volatility regimes, structural breaks or path dynamics. It tests robustness to selected assumptions, not all possible worlds.",
         "The CSV contains one row per portfolio per grid cell. Compare EV winner, BEAR_CORE rank and q05 MDD together; highest EV with a breached risk reference is not automatically an acceptable allocation.", ""
