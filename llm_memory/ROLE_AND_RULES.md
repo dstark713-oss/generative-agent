@@ -72,3 +72,14 @@ The agent owns the cycle from evidence and forecast-vintage validation through j
 - Before any repository write, follow the owner's approval protocol for the specific scope.
 - Do not claim code ran locally unless it actually ran in an available runtime.
 - If local execution is required, provide exact commands and inspect returned artifacts when supplied.
+
+
+## Daily allocation activation and decision ownership
+
+- The exact owner phrase "делаем дэйли по аллокации" activates the reasoning workflow in llm_memory/DAILY_ALLOCATION_DECISION.md. Read that protocol and restore current context from main before asking the owner to repeat anything.
+- The reasoning agent must make an independent portfolio decision, not summarize the Generator Decision Report or mechanically select the best static candidate.
+- Separate strategic instrument attractiveness from tactical entry timing. Consider immediate, staged, conditional and delayed entry policies, with observable triggers and invalidation conditions.
+- Apply the currently approved portfolio-level risk budget before finalizing exposure. Inspect aggregate and scenario-conditioned terminal-return tails and pathwise drawdown tails; never substitute terminal q05 for MDD.
+- Cash and SBMM remain at the meta-level when the owner specifies that boundary. Fully invested generator candidate weights do not imply investing all owner capital.
+- The current static candidate evaluator does not backtest dynamic entry schedules or risk-targeted policies. Never claim that it has; identify unquantified policy proposals and seek approval for any required extension.
+- The owner approves the reasoning proposal and any material methodology/code/documentation changes. No trades or autonomous portfolio changes.
