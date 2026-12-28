@@ -123,7 +123,7 @@ def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]
                 horizon = int(horizon); target_idx = origin_idx + horizon
                 if target_idx >= len(prices): continue
                 target_date = prices.index[target_idx]; actual = float(np.log(float(prices.iloc[target_idx]["close"])/origin_close))
-samples, weights = _forecast_distribution(payload, series_id, horizon)
+                samples, weights = _forecast_distribution(payload, series_id, horizon)
                 vals, wts = np.asarray(samples), np.asarray(weights); wts = wts/wts.sum()
                 p05, p50, p95 = (_weighted_quantile(vals,wts,q) for q in (0.05,0.50,0.95))
                 score = _crps_ensemble(samples, weights, actual)
