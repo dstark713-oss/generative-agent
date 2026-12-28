@@ -42,9 +42,11 @@ Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equi
 3. **World representation** — macro-financial state variables and explicit epistemic uncertainty.
 4. **Transmission research** — testable causal hypotheses across macro factors, sectors and instruments.
 5. **Probabilistic forecasting** — distributions and event probabilities anchored in evidence and empirical base rates.
-6. **Joint path generation** — coherent multivariate OHLC paths over 240 sessions, evaluated at 5/20/60/120/240 sessions.
+6. **Joint path generation** — transform one Probability Input JSON into coherent multivariate future paths over 240 sessions, evaluated at 5/20/60/120/240 sessions.
 7. **Portfolio-space analysis** — evaluate broad feasible allocations against owner objectives; no execution.
 8. **Calibration** — compare each forecast vintage with realized outcomes every five trading sessions.
+
+Optional research tools produce reports for the reasoning layer. Their outputs are not additional generator inputs. The EDA State Tool is a read-only descriptive report, not a forecast or signal.
 
 ## Principles
 
@@ -63,10 +65,15 @@ Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equi
 - `config/` — instrument and source registries.
 - `data/raw/`, `data/interim/`, `data/processed/` — local-only datasets.
 - `docs/data_audit/` — audit reports and data decisions.
-- `docs/research/` — research notes and experiment reports.
+- `docs/research/` — research methods, syntheses and historical research reports.
+- `docs/reports/` — committed human-readable reports required by the reasoning layer.
+- `workbench/probability_inputs/` — working, immutable Probability Input JSON vintages supplied to the generator.
+- `outputs/` — ignored local runtime artifacts, including large generated path arrays.
 - [System design](docs/architecture/system_design.md) — purpose, architecture, lifecycle, uncertainty and calibration.
 - [Joint Future Generator design](docs/architecture/generator_design.md) — path generation, portfolio search, Decision Report and calibration acceptance gates.\n- [Architecture diagrams](docs/architecture/diagrams.md) — editable Mermaid system and process diagrams.\n- [Experimental journal](docs/experimental_log.md) — chronological record of experiments, data decisions and unresolved issues.
-- `src/generative_agent/` — reusable ingestion, audit and modelling code.
+- `src/generative_agent/` — reusable ingestion, audit, research and generation code.
+- [EDA State Tool method](docs/research/EDA_STATE_METHOD.md) — point-in-time descriptive market-state report.
+- [Probability Input Contract](docs/research/PROBABILITY_INPUT_CONTRACT.md) — the generator's only external run interface.
 - `scripts/` — command-line entry points.
 - [Daily operations](docs/DAILY_OPERATIONS.md) — forecast forward testing, portfolio benchmarking and explicit data refresh commands.
 - `llm_memory/` — agent role, governance, skills and current state.
