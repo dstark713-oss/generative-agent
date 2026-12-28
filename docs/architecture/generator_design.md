@@ -78,6 +78,8 @@ For this interim implementation, portfolio weights are maintained through daily 
 - DD: median pathwise maximum drawdown.
 - Vol: median annualized realized daily volatility (daily standard deviation multiplied by sqrt(252)).
 - EV: mean terminal cumulative return across paths.
+- Aggregate portfolio terminal-return quantiles q05/q25/q50/q75/q95 and signed pathwise-MDD quantiles q05/q50/q95.
+- Scenario-conditioned portfolio EV, terminal-return q05/q50/q95 and signed pathwise-MDD q05/q50/q95, with scenario probability and path count. Conditional statistics must be computed from paths carrying that scenario label; they must not be inferred from marginal instrument quantiles.
 
 These accounting conventions are explicit interim mechanics, not an endorsed portfolio policy or an optimizer specification. Future quantitative search is a separate research problem and is not implemented here.
 
@@ -87,12 +89,18 @@ The Markdown report is the compact decision artifact read by the reasoning agent
 
 It contains:
 - Portfolio outcomes for every JSON candidate and the fixed baseline at every supplied horizon: Profit, DD, Vol and EV.
+- Aggregate portfolio path-risk distributions: terminal-return q05/q25/q50/q75/q95; signed pathwise maximum-drawdown q05/q50/q95; annualized volatility q50/q95.
+- Scenario-conditioned portfolio distributions: EV, terminal-return q05/q50/q95 and signed pathwise maximum-drawdown q05/q50/q95, together with scenario probability and generated path count.
 - Generated cumulative-return distributions by instrument and horizon: EV and q05/q50/q95.
 - The strongest pairwise correlations of generated cumulative returns at each horizon.
 - Scenario probabilities and generated path counts.
 - One concise support/limitations section covering aligned historical support and known bootstrap/quantile-bridge limitations.
 
-Execution details such as seed, memory estimate, output paths, array shape and hashes stay in local run_log.json. Large path arrays remain local. The report is compact evidence for the agent's decision; it does not itself recommend or select a portfolio.
+Portfolio return and drawdown quantiles are calculated pathwise from the same joint generated paths using the interim daily-rebalanced accounting convention. Aggregate quantiles describe the scenario mixture; conditional quantiles describe only paths assigned to the named scenario. MDD quantiles are signed, so q05 is the adverse drawdown tail. These are generated-distribution diagnostics, not calibrated risk guarantees.
+
+The report-only rebuild command can reconstruct the decision report from the exact forecast JSON, saved run_log.json, joint_paths.npy and scenario_labels.npy. It verifies the forecast hash and does not read market data or regenerate paths. Execution details such as seed, memory estimate, output paths, array shape and hashes stay in local run_log.json. Large path arrays remain local. The report is evidence for the reasoning agent; it does not itself recommend or select a portfolio.
+
+The current candidate evaluator still compares static weight maps under daily rebalancing. It does not simulate time-varying entry schedules, scenario-triggered additions/reductions or risk-targeted dynamic policies. Those require a separately specified and tested pathwise policy evaluator; the reasoning agent must not imply that such strategies were quantitatively backtested by this report.
 
 ## 6. Calibration and error attribution
 
