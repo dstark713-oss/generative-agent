@@ -120,6 +120,22 @@ Pass A complete, verdict **UNRESOLVED**. Method: `docs/research/STAGE4_METHOD.md
 - Known limitations: same historical joint-return panel is used across scenarios; scenario differences are imposed through marginal quantile bridges; this does not establish scenario-specific daily dynamics or state transitions. A common-date intersection can shorten available history. Bootstrap cannot create unseen structural breaks.
 - The generator must expose support, bridge distortion, tail extrapolation, dependence and path limitations. It must not infer unsupported daily dynamics from marginal quantiles.
 
+### Instrument-level reporting requirement — added 2026-12-28
+
+The 2026-12-28 Generator Decision Report and BEAR_CORE sensitivity report are portfolio-only. This is a material reporting gap for allocation decisions: portfolio aggregates do not replace standalone instrument evidence.
+
+Keep two universes distinct:
+- Six-series EDA/research universe: IMOEX, MCFTR, GLD/RUB, CNY/RUB, RGBI and RGBITR.
+- Four-series universe in Probability Input `ru-macro-2026-12-28-v1.json`: MCFTR, RGBITR, CNY/RUB and GLD/RUB. IMOEX and RGBI were not generated as forecast paths and therefore cannot be reported as scenario-conditioned generator outputs for this run.
+
+Before an allocation recommendation is treated as decision-ready, the reasoning layer must have an instrument-level view alongside portfolio comparisons. At minimum, report each eligible generated series separately by scenario and horizon (5/20/60/120/240): forecast return quantiles q05/q25/q50/q75/q95, mean/EV where meaningful, volatility, downside/upside tail behavior and pathwise MDD quantiles. Include historical descriptive context and dependence/correlation diagnostics for all six EDA series, clearly separated from forecast outputs. Explicitly identify IMOEX/MCFTR and RGBI/RGBITR as related representations, not independent confirmations.
+
+Also show portfolio contribution/attribution where mathematically supported, while warning that portfolio return quantiles and MDD are nonlinear and cannot be reconstructed by summing standalone quantiles or standalone drawdowns.
+
+The current sensitivity script evaluates five portfolio definitions only. It does not evaluate six standalone instruments, and its 240-cell grid cannot answer per-instrument questions. The missing CSV in GitHub does not change this scope limitation.
+
+No new generator input universe or production behavior is authorized by this context note. A follow-up report may use existing local saved joint paths for the four generated series and the committed EDA report for historical six-series context. Scenario-conditioned forecast distributions for IMOEX/RGBI require those series to be included in a separately approved generator input/run.
+
 ### Portfolio decision boundary
 
 - Portfolio Search/optimizer is not implemented. v1 evaluates only the explicit static candidates supplied in the JSON plus the fixed 25% MCFTR / 25% RGBITR / 25% CNY-RUB / 25% GLD-RUB baseline, on common generated paths.
