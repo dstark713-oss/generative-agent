@@ -55,7 +55,9 @@ These are research inputs, not permission to change a method, code, data or port
 
 ## Current status
 
-No new model release is accepted by this document. The Stage 3A scale-shape experiment is in progress and has no reviewed real-data result yet. It is not an accepted Portfolio Agent input.
+No new model release is accepted by this document. Stage 3A scale-shape is complete and its owner-data report has been reviewed. Full-sample conditional-shape inference is unresolved (no Holm-adjusted primary difference rejection and no TOST equivalence finding). A positive prequential CRPS observation on RGBI/RGBITR is exploratory, with mixed quantile-loss evidence and no multiplicity correction across instruments/scores. RGBI/RGBITR are related bond-index variants, not independent replications.
+
+The bond-domain observation remains a research candidate, not an accepted Portfolio Agent input. The approved research sequence continues through robustness/effective-support assessment, a coherent daily-process baseline and aggregation closure/path validation. Direct generator relevance is not established until the candidate process improves empirical multi-horizon distributions/path behaviour against the simpler scale-only baseline. No release may advance to Accepted without explicit owner approval.
 
 
 ## Learning feedback contract
