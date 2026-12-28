@@ -75,7 +75,7 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
         elif forecasted != forecasted_series:
             messages.append("all scenarios must forecast the same universe subset")
     if payload.get("contract_version") == "v1":
-        baseline_ids = {"mcftr", "rgb_itr", "cny_rub", "gold_rub"}
+        baseline_ids = {"imoex", "mcftr", "rgbi", "rgb_itr", "cny_rub", "gold_rub"}
         if not baseline_ids.issubset(set(ids)):
             messages.append("v1 universe must include baseline series: " + ", ".join(sorted(baseline_ids)))
         variants = payload.get("portfolio_variants", [])
