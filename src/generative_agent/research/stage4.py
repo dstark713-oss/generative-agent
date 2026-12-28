@@ -580,7 +580,7 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
 
 
 def main() -> int:
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=root / "config/research/stage4.yaml")
     parser.add_argument("--report", type=Path, default=root / "docs/research/STAGE4_PASS_A_REPORT.md")
