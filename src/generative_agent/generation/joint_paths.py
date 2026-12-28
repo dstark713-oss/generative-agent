@@ -99,17 +99,23 @@ def moving_block_bootstrap(
 
 
 def _linear_quantile_map(values: np.ndarray, source_q: np.ndarray, target_q: np.ndarray) -> np.ndarray:
-    mapped = np.interp(values, source_q, target_q)
-    left = source_q[1] - source_q[0]
-    right = source_q[-1] - source_q[-2]
-    left_slope = (target_q[1] - target_q[0]) / left if abs(left) > 1e-14 else 0.0
-    right_slope = (target_q[-1] - target_q[-2]) / right if abs(right) > 1e-14 else 0.0
-    below = values < source_q[0]
-    above = values > source_q[-1]
-    if left_slope:
-        mapped[below] = target_q[0] + (values[below] - source_q[0]) * left_slope
-    if right_slope:
-        mapped[above] = target_q[-1] + (values[above] - source_q[-1]) * right_slope
+    # np.interp requires strictly increasing x values. Heavy ties can collapse
+    # empirical quantile knots, so combine duplicate source knots explicitly.
+    unique_source, inverse = np.unique(source_q, return_inverse=True)
+    if unique_source.size < 2:
+        raise ValueError("raw path distribution is degenerate; quantile bridge is unsupported")
+    counts = np.bincount(inverse)
+    target_sums = np.bincount(inverse, weights=target_q)
+    unique_target = target_sums / counts
+    mapped = np.interp(values, unique_source, unique_target)
+    left = unique_source[1] - unique_source[0]
+    right = unique_source[-1] - unique_source[-2]
+    left_slope = (unique_target[1] - unique_target[0]) / left
+    right_slope = (unique_target[-1] - unique_target[-2]) / right
+    below = values < unique_source[0]
+    above = values > unique_source[-1]
+    mapped[below] = unique_target[0] + (values[below] - unique_source[0]) * left_slope
+    mapped[above] = unique_target[-1] + (values[above] - unique_source[-1]) * right_slope
     return mapped
 
 
