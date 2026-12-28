@@ -111,7 +111,7 @@ No objective metric such as CAGR or MDD is used as a forecasting label. A materi
 5. Generated paths pass marginal, temporal, cross-asset and tail diagnostics.
 6. Interim portfolio metrics are reproducible from saved path artifacts and v1 candidate definitions.
 7. Runtime and peak-memory benchmarks pass configured budgets at representative path counts.
-8. Decision Report is complete and machine/human readable.
+8. The human-readable Decision Report is complete and contains the evidence required by the reasoning agent.
 9. Calibration can trace each realized outcome to its exact forecast and generation vintage.
 
 ## 8. Implementation status
