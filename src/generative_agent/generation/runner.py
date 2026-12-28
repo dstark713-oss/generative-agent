@@ -146,7 +146,7 @@ def _portfolio_decision_analysis(
     if labels.shape != (paths.shape[0],):
         raise ValueError("scenario_labels must contain exactly one label per generated path")
     scenario_probabilities = {str(item["scenario_id"]): float(item["probability"]) for item in scenarios}
-    expected_scenarios = set(scenario_probabilities)
+    expected_scenarios = {scenario_id for scenario_id, probability in scenario_probabilities.items() if probability > 0}
     observed_scenarios = set(str(value) for value in np.unique(labels))
     if observed_scenarios != expected_scenarios:
         raise ValueError(
@@ -213,7 +213,9 @@ def _portfolio_decision_analysis(
                 "vol_q95": float(vol_q[1]),
             })
 
-            for scenario_id in scenario_probabilities:
+            for scenario_id, scenario_probability in scenario_probabilities.items():
+                if scenario_probability <= 0:
+                    continue
                 mask = labels == scenario_id
                 count = int(np.count_nonzero(mask))
                 if count == 0:
@@ -225,7 +227,7 @@ def _portfolio_decision_analysis(
                 conditional_risk.append({
                     "horizon_sessions": int(horizon),
                     "scenario_id": scenario_id,
-                    "scenario_probability": scenario_probabilities[scenario_id],
+                    "scenario_probability": scenario_probability,
                     "portfolio_id": portfolio_id,
                     "paths": count,
                     "ev": float(np.mean(scenario_terminal)),
