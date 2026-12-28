@@ -118,7 +118,7 @@ Consider materially different management policies where relevant:
 - immediate entry;
 - staged entry by predeclared tranches;
 - conditional entry after scenario or market-state triggers;
-- delayed entry / defensive hold;
+- delayed entry / defensive positioning;
 - partial rotation or reduction;
 - asymmetric rules for adding versus cutting risk.
 
