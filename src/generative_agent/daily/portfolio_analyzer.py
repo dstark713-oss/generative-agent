@@ -26,7 +26,11 @@ def _read_portfolio_nav(path:Path)->pd.Series:
     frame["date"]=pd.to_datetime(frame.date,errors="coerce").dt.normalize(); frame["nav"]=pd.to_numeric(frame.nav,errors="coerce")
     frame=frame.dropna(subset=["date","nav"]).sort_values("date").drop_duplicates("date",keep="last")
     if (frame.nav<=0).any(): raise ValueError("Portfolio NAV must be positive")
-    return frame.set_index("date").nav.pct_change().dropna().rename("Portfolio")
+    flow=pd.to_numeric(frame.get("external_cash_flow",0.0),errors="coerce")
+    if not isinstance(flow,pd.Series): flow=pd.Series(float(flow),index=frame.index)
+    denominator=frame.nav.shift(1)+flow
+    returns=frame.nav/denominator-1
+    return returns.iloc[1:].set_axis(frame.date.iloc[1:]).rename("Portfolio")
 
 def _metrics(returns:pd.Series)->dict[str,Any]:
     r=returns.dropna().astype(float)
