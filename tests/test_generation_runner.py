@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from generative_agent.generation.runner import run_generator, validate_probability_input
+from generative_agent.generation.runner import rebuild_decision_report, run_generator, validate_probability_input
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,4 +76,23 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     report = report_path.read_text(encoding="utf-8")
     assert "# Generator Decision Report" in report
     assert "baseline_25" in report and "gold_tilt" in report
+    assert "## Portfolio path-risk distributions" in report
+    assert "## Scenario-conditioned portfolio distributions" in report
+    assert "Return q05 / q50 / q95" in report
+    assert "MDD q05 / q50 / q95" in report
+    assert len(result["portfolio_risk_distributions"]) == 3 * 2
+    assert len(result["scenario_portfolio_distributions"]) == 3 * 2 * 2
+    scenario_counts = {
+        (item["scenario_id"], item["portfolio_id"], item["horizon_sessions"]): item["paths"]
+        for item in result["scenario_portfolio_distributions"]
+    }
+    assert scenario_counts[("base", "equal", 20)] == 84
+    assert scenario_counts[("stress", "equal", 20)] == 36
     assert "Memory estimate" not in report
+
+    # Report-only rebuild must work after market data is unavailable.
+    shutil.rmtree(data_dir)
+    rebuilt = rebuild_decision_report(forecast, log_path, tmp_path)
+    assert rebuilt["report_file"] == result["report_file"]
+    rebuilt_report = report_path.read_text(encoding="utf-8")
+    assert "## Scenario-conditioned portfolio distributions" in rebuilt_report
