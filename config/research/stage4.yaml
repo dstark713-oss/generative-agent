@@ -1,0 +1,11 @@
+version: 1
+universe_path: config/instruments/universe.yaml
+data_dir: data/interim
+minimum_prior_scale_observations: 252
+minimum_prequential_archive: 756
+minimum_state_archive: 250
+nonoverlap_block_size: 20
+episode_cooldown: 20
+shape_bootstrap_replicates: 1000
+prequential_bootstrap_replicates: 1000
+random_seed: 20261228
