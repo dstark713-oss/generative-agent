@@ -71,6 +71,10 @@ def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->di
     if not benchmarks: raise FileNotFoundError("No benchmark parquet series found")
     independent={"Portfolio":_metrics(portfolio)}; comparison={}
     for label,series in benchmarks.items():
+        if len(series)<2:
+            independent[label]={"status":"insufficient_native_history","observations":len(series)}
+            comparison[label]={"status":"insufficient_overlap","overlap_observations":0}
+            continue
         independent[label]=_metrics(series)
         paired_levels=pd.concat([portfolio_index,benchmark_levels[label]],axis=1,join="inner").dropna()
         paired=paired_levels.pct_change().dropna()
