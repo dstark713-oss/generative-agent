@@ -27,6 +27,14 @@
     {
       "series_id": "gold_rub",
       "role": "RUB gold reference"
+    },
+    {
+      "series_id": "imoex",
+      "role": "IMOEX price index; historical diagnostic only, no scenario quantile targets"
+    },
+    {
+      "series_id": "rgbi",
+      "role": "RGBI government bond price index; historical diagnostic only, no scenario quantile targets"
     }
   ],
   "methodology": {
