@@ -560,3 +560,48 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - Run `python -m pytest tests/test_pit_panel.py -q` locally. Resolve any synthetic-test failure before touching the local data.
 - After tests pass, run `python scripts/research/run_pit_panel.py` against the existing frozen Parquet dataset, inspect the generated report and audit, and commit only `docs/research/PIT_PANEL_REPORT.md`. Keep CSVs local.
 - Stage 3 H0/H1 identification remains not started and must use the validated panel and target alignment.
+
+
+## 2026-12-28 — Stage 3A Scale-versus-shape: owner-data result reviewed
+
+**Execution and artifacts**
+- The owner ran `python scripts/research/run_scale_shape.py` against the frozen local dataset and committed the generated report at `docs/research/SCALE_SHAPE_REPORT.md`.
+- The v0.2 method is recorded at `docs/research/SCALE_SHAPE_METHOD.md`; implementation is `src/generative_agent/research/scale_shape.py`.
+- This entry supersedes the earlier Stage 3A checkpoint that said the owner-data run/report had not yet been received. The dataset was not refreshed or modified.
+
+**Question and intended use**
+- H0: after causal scale normalization, standardized daily innovation shape is sufficiently stable across the tested volatility states.
+- H1: standardized innovation shape varies with the point-in-time volatility state.
+- The intended downstream use is to determine whether conditional innovation shape deserves a place in a coherent daily return process and ultimately improves generated multi-horizon distributions and paths. The Stage 3A prequential comparison is the first forecast-utility check; it is not the final generator/path-closure test.
+
+**Full-sample inference**
+- Primary HL20 analysis found 0/144 Holm-adjusted primary difference tests rejected at block length 20.
+- No primary TOST equivalence result passed. Therefore neither H1 nor practical equivalence/H0 is established by the full-sample tests. The result is unresolved, not evidence that all conditional shapes are identical.
+- Descriptive state differences exist, but they are not promoted to confirmed conditional-shape effects. HL60, RV240 and location variants remain robustness views, not independent opportunities to select a positive result.
+
+**Mandatory prequential forecast-utility check**
+- The method explicitly required a chronological comparison of pooled scale-only empirical distributions against state-conditional empirical distributions, scored on common origins using CRPS, q05/q50/q95 quantile loss, calibration coverage and paired moving-block confidence intervals.
+- RGBI: CRPS improvement = 1.261e-5; 95% block-bootstrap CIs were [4.3201e-6, 2.1854e-5] at block 10, [2.4650e-6, 2.4250e-5] at block 20 and [5.1392e-9, 2.7674e-5] at block 40.
+- RGBITR: CRPS improvement = 1.5567e-5; corresponding CIs were [4.2659e-6, 2.8202e-5], [2.1546e-6, 3.0545e-5] and [5.8391e-7, 3.4904e-5]. Positive values mean lower CRPS for conditional-shape.
+- The quantile-loss evidence is mixed, not a consistent improvement across q05/q50/q95. Overall conditional-shape coverage was RGBI 0.05241 / 0.50100 / 0.94426 and RGBITR 0.05647 / 0.50067 / 0.94509 against nominal 0.05 / 0.50 / 0.95.
+- The prequential confidence intervals were not multiplicity-adjusted across the six series and multiple scores. The positive bond CRPS result is therefore exploratory. RGBI and RGBITR are related government-bond index variants, not independent replications. Their dependence does not invalidate a bond-domain observation, but it prevents counting them as two independent confirmations.
+- Other instruments did not show a comparably consistent CRPS improvement. This is not a requirement that a useful effect generalize across asset classes.
+
+**Decision**
+- The broad claim that conditional shape improves forecasts across the full six-series universe is **not supported** by Stage 3A.
+- The Russian government-bond observation is **not dead**. Retain it as a bond-domain candidate with preliminary chronological CRPS evidence, not as a confirmed model capability or production input.
+- No Probability Input field, generator interface, generator code or Portfolio Agent policy is changed by this result. The generator still receives one Probability Input JSON; any eventual benefit must be expressed through its existing forecast-distribution fields unless a separate demonstrated interface need is approved.
+- No research release is accepted for Portfolio Agent use.
+
+**What the approved research plan requires next**
+- Stage 3A is not the terminal research stage. The approved 2026-12-28 research sequence continues with Stage 4 robustness/effective-support assessment, Stage 5 a simple coherent daily-process baseline, and Stage 6 aggregation closure/path validation.
+- Stage 4 must test the identified per-instrument/domain effects under the already approved alternative point-in-time thresholds and scale measurements, continuous ranks, and dependence-/episode-aware effective support. It must not impose cross-asset universality or treat RGBI/RGBITR as independent replications.
+- Stage 5 must define a coherent daily process only after the conditional empirical structure is understood, keeping location, scale and innovation shape distinct and respecting point-in-time fitting.
+- Stage 6 is the direct generator-relevance gate: generate coherent daily paths, aggregate the same paths to 5/20/60/240 observations, and compare simulated versus empirical horizon distributions and path statistics under uncertainty. This is where conditional shape must demonstrate incremental path/distribution value against the simpler scale-only baseline. It is not replaced by Stage 3A's one-step CRPS result.
+- Portfolio/agent economic usefulness is a downstream attribution question after a candidate release is explicitly accepted and used in dated forecasts/decisions. Portfolio outcomes must not be used as circular proof of the research hypothesis.
+
+**Checkpoint**
+- Stage 3A owner-data run and report review: complete.
+- H0/H1 identification outcome: unresolved; no confirmed full-sample shape effect and no equivalence finding.
+- Bond-domain prequential observation: retained as preliminary, requiring the approved robustness/effective-support and process/aggregation checks.
+- Stage 3B / subsequent implementation remains gated by explicit review and owner approval. No new method, data mutation, JSON change or production integration is authorized by this journal entry.
