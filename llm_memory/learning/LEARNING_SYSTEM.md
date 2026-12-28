@@ -33,6 +33,7 @@ Qwen audits two gates: probability matrix before JSON creation, and final alloca
 - Research records: `learning/research/`
 - Forecast and allocation reviews: `learning/portfolio/`
 - Cross-layer attribution: `learning/shared/`
+- Assistant-specific collaboration calibration: `llm_memory/assistant/WORKING_MODEL.md` (role-local; not shared agent governance)
 - Immutable forecast inputs: `workbench/probability_inputs/`
 - Forward-score DB/CSV: `data/daily/forward_test.sqlite`, `data/daily/score_summary.csv`
 - Portfolio ledger/NAV: `data/daily/portfolio.sqlite`, `data/daily/portfolio/portfolio_nav.csv`
