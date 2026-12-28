@@ -1,0 +1,80 @@
+version: 2
+base_currency: RUB
+research_series:
+  - id: imoex
+    name: MOEX Russia Index
+    venue: MOEX
+    secid: IMOEX
+    engine: stock
+    market: index
+    board: null
+    data_class: index
+    role: equity_market_aggregate_price
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: mcftr
+    name: MOEX Russia Index Total Return
+    venue: MOEX
+    secid: MCFTR
+    engine: stock
+    market: index
+    board: null
+    data_class: total_return_index
+    role: equity_market_aggregate_total_return
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: gold_rub
+    name: Gold / RUB
+    venue: MOEX
+    secid: GLDRUB_TOM
+    engine: currency
+    market: selt
+    board: null
+    data_class: commodity_fx
+    role: gold_rub_price
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: cny_rub
+    name: CNY / RUB
+    venue: MOEX
+    secid: CNYRUB_TOM
+    engine: currency
+    market: selt
+    board: null
+    data_class: fx
+    role: fx
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: rgbi
+    name: RGBI Government Bond Index
+    venue: MOEX
+    secid: RGBI
+    engine: stock
+    market: index
+    board: null
+    data_class: index
+    role: government_bond_market_aggregate_price
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+  - id: rgb_itr
+    name: RGBI Total Return Index
+    venue: MOEX
+    secid: RGBITR
+    engine: stock
+    market: index
+    board: null
+    data_class: total_return_index
+    role: government_bond_market_aggregate_total_return
+    expected_frequency: daily
+    candle_interval: 24
+    enabled: true
+
+# Board is deliberately unset until the live probe confirms the canonical
+# market-level or board-specific candle route for each series.
+# ETF and futures contracts are registered separately after their own
+# identity, board, roll, fee and adjustment conventions are audited.

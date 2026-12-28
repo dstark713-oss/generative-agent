@@ -1,0 +1,161 @@
+{
+  "contract_version": "v0",
+  "forecast_id": "example-forecast-v0",
+  "created_at": "2026-12-27T00:00:00Z",
+  "as_of": "2026-12-26T23:59:00Z",
+  "base_currency": "RUB",
+  "horizons_sessions": [
+    5,
+    20,
+    60,
+    240
+  ],
+  "universe": [
+    {
+      "series_id": "imoex",
+      "role": "equity_market_aggregate_price"
+    },
+    {
+      "series_id": "gold_rub",
+      "role": "gold_rub_price"
+    }
+  ],
+  "methodology": {
+    "forecast_method": "LLM scenario synthesis informed by empirical research and current evidence",
+    "evidence_sources": [
+      "market_history",
+      "macro_research",
+      "news",
+      "knowledge_pool"
+    ],
+    "uncertainty": {
+      "aleatory": "Variation of paths within a scenario.",
+      "epistemic": "Uncertainty about scenario structure, parameters and evidence quality."
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "base",
+      "description": "Illustrative base scenario; placeholder values, not a forecast.",
+      "probability": 0.6,
+      "paths": [
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.05,
+            "q25": -0.015,
+            "q50": 0.004,
+            "q75": 0.02,
+            "q95": 0.055
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.04,
+            "q50": 0.02,
+            "q75": 0.07,
+            "q95": 0.15
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.22,
+            "q25": -0.08,
+            "q50": 0.05,
+            "q75": 0.16,
+            "q95": 0.34
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.38,
+            "q25": -0.12,
+            "q50": 0.1,
+            "q75": 0.28,
+            "q95": 0.62
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "stress",
+      "description": "Illustrative stress scenario; placeholder values, not a forecast.",
+      "probability": 0.4,
+      "paths": [
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.05,
+            "q50": -0.01,
+            "q75": 0.025,
+            "q95": 0.08
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.3,
+            "q25": -0.16,
+            "q50": -0.05,
+            "q75": 0.02,
+            "q95": 0.1
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.48,
+            "q25": -0.25,
+            "q50": -0.1,
+            "q75": 0.02,
+            "q95": 0.2
+          }
+        },
+        {
+          "series_id": "imoex",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.65,
+            "q25": -0.38,
+            "q50": -0.18,
+            "q75": 0.03,
+            "q95": 0.35
+          }
+        }
+      ]
+    }
+  ],
+  "empirical_context": {
+    "source_run_id": "regimes_tails-v1-local",
+    "data_cutoff": "2026-12-26T23:59:00Z",
+    "regime_state_by_series": [
+      {
+        "series_id": "imoex",
+        "state": "high",
+        "method": "20-session RV; full-sample P50/P80/P95 retrospective bins"
+      }
+    ],
+    "limitations": [
+      "Illustrative values only.",
+      "Historical conditional statistics are not forecast probabilities."
+    ]
+  },
+  "probability_checks": {
+    "scenario_probability_sum": 1,
+    "notes": [
+      "Scenario probabilities sum to one."
+    ]
+  }
+}

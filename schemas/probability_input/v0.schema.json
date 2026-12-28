@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dstark713-oss/generative-agent/blob/main/schemas/probability_input/v0.schema.json",
+  "title": "Generative Agent Probability Input Contract v0",
+  "description": "One coherent forecast vintage. Historical empirical context is not itself a forecast.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "forecast_id", "created_at", "as_of", "base_currency", "horizons_sessions", "universe", "methodology", "scenarios", "probability_checks"],
+  "properties": {
+    "contract_version": {"const": "v0"},
+    "forecast_id": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "as_of": {"type": "string", "format": "date-time"},
+    "base_currency": {"type": "string", "minLength": 3, "maxLength": 3},
+    "horizons_sessions": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "uniqueItems": true},
+    "universe": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "additionalProperties": false, "required": ["series_id", "role"],
+        "properties": {"series_id": {"type": "string"}, "role": {"type": "string"}}}
+    },
+    "methodology": {
+      "type": "object", "additionalProperties": false,
+      "required": ["forecast_method", "evidence_sources", "uncertainty"],
+      "properties": {
+        "forecast_method": {"type": "string"},
+        "evidence_sources": {"type": "array", "items": {"type": "string"}},
+        "uncertainty": {
+          "type": "object", "additionalProperties": false, "required": ["aleatory", "epistemic"],
+          "properties": {"aleatory": {"type": "string"}, "epistemic": {"type": "string"}}
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "additionalProperties": false, "required": ["scenario_id", "description", "probability", "paths"],
+        "properties": {
+          "scenario_id": {"type": "string"},
+          "description": {"type": "string"},
+          "probability": {"type": "number", "minimum": 0, "maximum": 1},
+          "paths": {"type": "array", "minItems": 1,
+            "items": {"type": "object", "additionalProperties": false, "required": ["series_id", "horizon_sessions", "return_quantiles"],
+              "properties": {
+                "series_id": {"type": "string"},
+                "horizon_sessions": {"type": "integer", "minimum": 1},
+                "return_quantiles": {"type": "object", "additionalProperties": false, "required": ["q05", "q25", "q50", "q75", "q95"],
+                  "properties": {"q05": {"type": "number"}, "q25": {"type": "number"}, "q50": {"type": "number"}, "q75": {"type": "number"}, "q95": {"type": "number"}}},
+                "tail_risk": {"type": "object", "additionalProperties": false,
+                  "properties": {"left_tail_probability": {"type": "number", "minimum": 0, "maximum": 1}, "right_tail_probability": {"type": "number", "minimum": 0, "maximum": 1}, "left_tail_severity": {"type": "number"}, "right_tail_severity": {"type": "number"}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "empirical_context": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "source_run_id": {"type": "string"},
+        "data_cutoff": {"type": "string", "format": "date-time"},
+        "regime_state_by_series": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["series_id", "state", "method"],
+          "properties": {"series_id": {"type": "string"}, "state": {"enum": ["low", "normal", "high", "extreme"]}, "method": {"type": "string"}}}},
+        "transition_evidence_ref": {"type": "string"},
+        "conditional_tail_evidence_ref": {"type": "string"},
+        "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "probability_checks": {
+      "type": "object", "additionalProperties": false, "required": ["scenario_probability_sum"],
+      "properties": {"scenario_probability_sum": {"type": "number", "minimum": 0.999999, "maximum": 1.000001}, "notes": {"type": "array", "items": {"type": "string"}}}
+    }
+  }
+}
