@@ -15,7 +15,7 @@ from generative_agent.research.scale_shape import (
     _crps_sorted, ewma_sigma, moving_block_indices, quantile_loss, rolling_rv,
 )
 
-SERIES = ("RGBI", "RGBITR")
+SERIES = ("rgbi", "rgb_itr")
 SCALE_SPECS = ("ewma_hl20", "ewma_hl60", "rv240")
 SCHEMES = {
     "primary_50_80_95": (0.50, 0.80, 0.95),
@@ -393,7 +393,7 @@ def analyze_combination(
     eq_rows = bootstrap_shape_equivalence(
         z, states, int(config["shape_bootstrap_replicates"]), 20,
         int(config["random_seed"]) + seed_offset,
-    ) if series == "RGBI" else []
+    ) if series == "rgbi" else []
     for row in eq_rows:
         row.update({"series": series, "scale_spec": spec, "scheme": scheme, "block_length": 20})
     # Prequential archive follows the same origin clock and only sees prior z values.
@@ -437,18 +437,18 @@ def decide_verdict(
     score_ci: pd.DataFrame, score_summary: pd.DataFrame,
 ) -> tuple[str, str]:
     primary_support = support[
-        (support.series == "RGBI") & (support.scale_spec == "ewma_hl20")
+        (support.series == "rgbi") & (support.scale_spec == "ewma_hl20")
         & (support.scheme == "primary_50_80_95")
     ]
     adequate = bool(len(primary_support) == 4 and (primary_support.support_grade.isin(["A", "B"])).all())
-    primary_eq = equivalence[equivalence.series == "RGBI"]
-    primary_crps = score_ci[(score_ci.series == "RGBI")
+    primary_eq = equivalence[equivalence.series == "rgbi"]
+    primary_crps = score_ci[(score_ci.series == "rgbi")
                             & (score_ci.scheme == "primary_50_80_95")
                             & (score_ci.metric == "crps_raw")]
     utility_available = bool(len(primary_crps) and primary_crps.ci95_low.notna().any())
 
     def tail_comparison_ok(require_no_advantage: bool) -> bool:
-        subset = score_summary[(score_summary.series == "RGBI")
+        subset = score_summary[(score_summary.series == "rgbi")
                                & (score_summary.scheme == "primary_50_80_95")]
         if subset.empty:
             return False
@@ -481,7 +481,7 @@ def decide_verdict(
     if dead:
         return "DEAD", "All screened RGBI shape contrasts are practically equivalent, support is A/B, and neither paired CRPS nor tail quantile-loss/coverage diagnostics show an advantage for conditional shape."
     # GO is deliberately hard: coherent sign across all scale/threshold cells plus primary score utility and no tail deterioration.
-    primary = contrasts[contrasts.series == "RGBI"]
+    primary = contrasts[contrasts.series == "rgbi"]
     coherent = True
     for contrast_name in ("high-normal", "extreme-normal"):
         subset = primary[primary.contrast == contrast_name]
