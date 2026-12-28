@@ -1,211 +1,88 @@
 # System Design
 
-**Status:** architecture draft v0.1  
-**Date:** 2026-12-26  
-**Scope:** system-level design only. No forecasting or simulation implementation is specified here.
+**Status:** architecture draft v0.2  
+**Date:** 2026-12-28
 
-## 1. Purpose
+## 1. Purpose and primary objective
 
-Generative Agent is a research and decision-support system for constructing, evaluating and calibrating probabilistic representations of possible future financial-market paths.
+Generative Agent is a probabilistic future-generation and portfolio decision-support system. Its primary objective is to learn to calibrate coherent joint generations of possible futures and use those generations to make defensible portfolio-allocation decisions.
 
-It is not:
-- a point-price prediction service;
-- an LLM wrapper around a Monte Carlo script;
-- a Quant-rank executor;
-- a broker, trading bot or execution system;
-- a claim that fluent reasoning produces calibrated probabilities.
+It is not a point-price predictor, LLM wrapper around Monte Carlo, Quant-rank executor, broker or trading bot. Research, statistics and model experiments are supporting instruments. The product loop is:
 
-The system must turn time-stamped evidence about the economy and markets into explicit distributions over future states and instrument paths, generate coherent joint trajectories, explore portfolio allocations against owner-defined objectives, and measure forecast quality against subsequent observations.
+Evidence → Forecast vintage → Joint future paths → Portfolio decision → Realized future → Calibration and error attribution → Improved generation.
 
-The primary research object is the **forecast vintage**: an immutable, time-stamped record of what the system believed could happen, why, under which assumptions, with what uncertainty, and using only information available at that time.
+Forecast calibration and portfolio-decision quality are evaluated separately.
 
-## 2. Design objectives
+## 2. Immutable vintages
 
-1. **Evidence before probability.** Probabilities must be supported by empirical base rates, historical analogues, fitted statistical models, causal mechanisms, current evidence and explicit assumptions. The LLM may synthesize and challenge these sources; it must not invent numerical confidence.
-2. **World before ticker.** Represent the macro-financial environment and its transmission mechanisms before translating them into instrument-level distributions.
-3. **Joint coherence.** Forecasts for assets must be generated as a dependent system. Independent per-ticker simulations are not an acceptable portfolio model.
-4. **Uncertainty decomposition.** Keep aleatory uncertainty separate from epistemic uncertainty.
-5. **Point-in-time integrity.** Every input, source, transformation and forecast must preserve availability time and vintage. No look-ahead leakage.
-6. **Market-agnostic architecture.** The first implementation covers Russian market aggregates, but instrument identity, data adapters, forecasting and portfolio logic must not be hard-wired to Russia or to a fixed ticker list.
-7. **Forecast learning, not objective gaming.** Calibration evaluates predictive distributions against realized outcomes. CAGR, MDD and Sharpe are owner objectives for comparing allocations, not labels used to train the forecasting layer.
-8. **Auditable autonomy.** The agent may research and propose; material methodological changes require evidence and owner approval. No live execution.
-9. **Graceful uncertainty.** Missing evidence, stale inputs, incompatible calendars or weak calibration must reduce the scope and confidence of outputs, not be hidden by imputation or confident prose.
+The system preserves three linked immutable records:
+- Forecast vintage: what future distributions/states were asserted, using which evidence, cutoff, assumptions and contract.
+- Generation vintage: which generator/configuration/seed/path ensemble transformed that forecast into future trajectories.
+- Decision vintage: which candidate allocations, objectives, constraints and report produced the recommendation.
 
-## 3. System boundary and actors
+No vintage is overwritten after outcomes become known. Every result is traceable to its input vintage and code/configuration version.
 
-### Owner
-Defines investment objectives, constraints, risk tolerance and approval boundaries; reviews material methodology changes and allocation recommendations; controls any external capital and execution.
+## 3. Architecture
 
-### Generative Agent
-Owns the research-to-forecast-to-allocation-analysis cycle. It may retrieve public information, construct evidence records, form probabilistic forecasts, invoke the path generator, evaluate portfolios and initiate forecast diagnostics.
+1. Data Foundation: instrument identity, native histories, calendars, point-in-time timestamps and source provenance.
+2. Evidence & World Representation: dated macro-financial state, evidence quality and unknowns.
+3. Probabilistic Forecasting: scenario/event/return distributions with explicit aleatory and epistemic uncertainty.
+4. Joint Path Generation: dependent multivariate trajectories consistent with the forecast vintage.
+5. Portfolio Search: candidate allocation evaluation on common generated path IDs.
+6. Decision Reporting: mandatory human- and machine-readable report, recommendation and abstention.
+7. Calibration & Learning: compare forecast and generation distributions to realized outcomes; attribute errors by layer.
+8. Governance & Orchestration: versioning, provenance, approvals and run reproducibility.
 
-### External sources
-Market-data providers, official statistics, central banks, government sources, issuer disclosures and other documented sources. Source reliability, publication time, revision policy and licensing are recorded.
+The LLM may synthesize and challenge evidence, but numerical probabilities and path properties must be supported by empirical or validated model outputs. Python/statistical components provide reproducible constraints.
 
-### Quant research inputs
-Quant signals and rankings are optional evidence and candidate-discovery inputs. A rank is not a probability, expected return or binding universe constraint. The agent must retain the ability to identify relevant states and instruments outside the current Quant selection.
+## 4. End-to-end lifecycle
 
-### Explicit exclusions
-No broker connection, order submission, account mutation or automatic portfolio execution. The frozen `pipeline` repository is a knowledge archive, not a runtime dependency.
+1. Check readiness of existing point-in-time inputs. Frozen data is not re-audited or refreshed for every new hypothesis.
+2. Build the dated world/evidence snapshot.
+3. Construct and validate an immutable forecast contract.
+4. Generate one coherent joint path ensemble to 240 trading sessions, with 5/20/60/120/240 checkpoints on the same paths.
+5. Audit marginal distributions, volatility, temporal dependence, cross-asset dependence, joint tails, path continuity and Monte Carlo error.
+6. Evaluate candidate allocations on the same path IDs; apply hard risk constraints before return objectives.
+7. Emit the mandatory Decision Report, including alternatives, binding constraints, uncertainty and abstention conditions.
+8. Record the owner's dated target-weight events and reconstruct portfolio NAV from local price histories.
+9. At the five-session calibration cadence, score matured forecasts and generated paths against realized outcomes.
+10. Attribute errors to evidence/state, scenario probabilities, marginal distributions, path dynamics, dependence/tails, bridge/assembly or portfolio optimization. Propose targeted changes; do not silently self-modify methodology.
 
-## 4. Conceptual architecture
+## 5. Portfolio ledger and history semantics
 
-The system is divided into the following logical layers. These are responsibility boundaries, not a requirement to create one Python package per box.
+The owner supplies dated target weights. The agent records immutable allocation events and reconstructs holdings/NAV from native instrument close series. Initial capital and base currency are set once. Deposits/withdrawals are separate cash-flow events. The owner is not asked to supply an already-computed daily NAV or returns history.
 
-| Layer | Responsibility | Primary output |
-|---|---|---|
-| 1. Data Foundation | Ingest, identify, timestamp, version and validate observations | Point-in-time data store and source registry |
-| 2. Evidence & World Representation | Build a dated view of the macro-financial environment; track evidence quality and unknowns | World-state snapshot |
-| 3. Causal & Dependency Research | Represent transmission channels, lags, conditional relationships and structural breaks | Dependency map and supported mechanisms |
-| 4. Probabilistic Forecasting | Estimate scenario, event, severity, persistence, recovery and return distributions | Forecast contract / forecast vintage |
-| 5. Joint Path Generation | Generate dependent multivariate paths consistent with forecast constraints | Path ensemble and diagnostics |
-| 6. Portfolio Search | Evaluate broad allocation candidates across generated paths | Allocation frontier and candidate comparison |
-| 7. Calibration & Learning | Compare forecast vintages with realized outcomes; diagnose failure modes | Calibration report and improvement proposals |
-| 8. Governance & Orchestration | Enforce lifecycle, provenance, approvals, reproducibility and audit trail | Run manifest and decision record |
+Each instrument retains its own available history. Portfolio/benchmark comparisons intersect only the portfolio window with the single benchmark under comparison. A late-starting instrument cannot truncate unrelated series. Synthetic multi-leg benchmarks use only their own constituent intersection and are reported separately.
 
-The LLM is principally a reasoning and synthesis component in layers 2–4 and 7–8. Statistical estimators and the path generator provide quantitative constraints and reproducible calculations. Neither the LLM nor Python is the system's sole source of truth.
+Missing prices are never silently interpolated. Any explicitly permitted stale mark carries an age and appears in the report; inability to establish an initial price blocks valuation.
 
-## 5. End-to-end lifecycle
+## 6. Forecast and generation uncertainty
 
-1. **Refresh inputs.** Update market series and macro/issuer data; preserve source timestamps, publication times, revisions and availability.
-2. **Validate readiness.** Check instrument identity, freshness against instrument-specific calendars, schema, gaps, revisions and point-in-time availability. Mark each input as usable, degraded or unavailable.
-3. **Build the world snapshot.** Summarize current conditions, relevant changes, evidence strength, conflicting observations and unresolved unknowns.
-4. **Map transmission.** Identify plausible mechanisms and dependencies that could affect instruments. Separate observed relationships from causal claims and untested assumptions.
-5. **Construct forecast distributions.** Form base, favorable, adverse and tail states where supported. Estimate probabilities and conditional severity from evidence and empirical/model-based references. Include timing, persistence, scope and recovery where relevant.
-6. **Validate the forecast contract.** Enforce schema, units, horizon, probability coherence, source references, assumptions, uncertainty decomposition and consistency constraints. Reject incomplete or contradictory contracts.
-7. **Generate joint paths.** Produce one coherent 240-trading-session multivariate path ensemble. Preserve the requested checkpoints at 5, 20, 60, 120 and 240 sessions.
-8. **Audit generated paths.** Test marginal and joint distributions, event frequencies, dependence, tails, path continuity, OHLC validity and simulation error. Report epistemic uncertainty separately.
-9. **Explore portfolio space.** Evaluate cash/reserve, individual exposures and combinations without anchoring to the current allocation. Apply owner objectives and risk constraints to generated outcomes.
-10. **Publish a decision-support report.** Show the recommended candidate, alternatives, trade-offs, binding constraints, uncertainty and reasons to abstain. No orders are sent.
-11. **Store the forecast vintage.** Persist inputs, source snapshots, contract, model/config versions, random seeds, generated-run metadata and outputs.
-12. **Calibrate after five trading sessions.** Score the relevant forecast checkpoints against realized observations. If errors breach pre-defined diagnostic criteria, investigate and propose targeted changes; do not silently self-modify the methodology.
+Aleatory uncertainty is path dispersion conditional on a model/state. Epistemic uncertainty covers model form, parameters, state, evidence and structural change. More paths reduce Monte Carlo error only. Model-variant dispersion and unsupported tail extrapolation must remain visible.
 
-## 6. Forecast representation
+The current Probability Input Contract v0 is a transport skeleton. It does not specify daily transition kernels, duration survival, copula/tail dependence matrices or path-level volatility innovations. These require explicit design and acceptance tests before implementation.
 
-The forecasting layer must not collapse the future into a single expected-return number or a small set of deterministic narratives.
+## 7. Portfolio objectives
 
-At minimum, a forecast vintage should represent:
+Owner objectives and constraints belong to portfolio selection, not forecast training. Risk constraints take priority. If no candidate satisfies hard constraints, the system reports infeasibility or abstains rather than silently relaxing constraints. CAGR, MDD and Sharpe are never used as forecasting labels.
 
-- **World states:** coherent macro-financial states and transition conditions.
-- **Scenario families:** base/continuity, favorable, adverse and tail states, only where evidence supports them.
-- **Event distributions:** probability, time window, scope, conditional severity and persistence for material events.
-- **Instrument distributions:** horizon-specific return and price-level distributions, with OHLC treatment appropriate to the data class.
-- **Dependence:** conditional relationships, common drivers, correlations/dependence uncertainty and joint-tail behaviour.
-- **Recovery dynamics:** where a shock can persist, mean-revert or structurally alter the path.
-- **Uncertainty:** aleatory dispersion conditional on a model and epistemic uncertainty across models, parameters, evidence and possible structural change.
-- **Evidence trace:** source IDs, publication/availability timestamps, empirical references, model outputs, assumptions and unresolved conflicts.
+## 8. Calibration
 
-A probability is not accepted merely because the LLM emits a number. The contract must identify the empirical or model-based basis for that number and expose when the basis is weak.
+At the five-trading-session review cadence, score matured forecast checkpoints with proper distributional/event scores. Where full path ensembles are retained, evaluate multivariate distribution and path properties: energy/variogram scores, marginal coverage, volatility clustering, serial dependence, joint-tail frequency/severity, drawdown and recovery dynamics.
 
-## 7. Horizon and path conventions
+Error attribution separates world-state/evidence, scenario probability, marginal distribution, daily path dynamics and volatility, cross-asset dependence and joint tails, path bridge/assembly, and portfolio search/objective implementation.
 
-- One forecast run covers a maximum path length of **240 trading sessions**.
-- Required evaluation checkpoints: **5 / 20 / 60 / 120 / 240 trading sessions**.
-- These are checkpoints on the same path ensemble, not five unrelated forecasts.
-- The system must not silently equate calendar days with trading sessions.
-- Instrument-specific calendars and publication conventions govern alignment.
-- The initial research history target is at least 10 years, with 15 years preferred where source quality permits. Actual history length is instrument-specific; do not fabricate depth by splicing proxies.
+A good allocation outcome does not prove a calibrated forecast; a calibrated forecast does not guarantee a good optimizer.
 
-## 8. Uncertainty model
+## 9. Data and governance
 
-Two uncertainty classes must remain separately observable:
+- Native histories remain independent; no global common-start truncation.
+- Raw market data and local runtime artifacts stay out of Git.
+- The dataset is frozen. A new hypothesis does not trigger refresh or audit.
+- New sources/instruments or confirmed material defects require a narrowly scoped impact assessment and explicit owner authorization before mutation.
+- No broker connection, orders or live trading.
+- All repository work defaults to main; no branches/worktrees/PRs without owner approval.
 
-### Aleatory uncertainty
-Variability of future outcomes conditional on a specified model/state. Increasing the number of simulated paths can reduce Monte Carlo estimation error for this component.
+## 10. Generator design reference
 
-### Epistemic uncertainty
-Uncertainty about the model form, parameters, causal structure, current state, source quality, structural stability and missing information. More Monte Carlo paths do not remove it.
-
-The system should use multiple plausible model/parameter/state representations where feasible and report the dispersion between them. Where it cannot, it must explicitly state the limitation rather than presenting a narrow interval as total uncertainty.
-
-## 9. Portfolio objectives and separation of concerns
-
-The owner-defined objectives currently include:
-- CAGR at least 30%;
-- ordinary working-regime MDD below 25%;
-- classified left-tail MDD below 35%;
-- Sharpe ratio above 1, using daily returns, zero risk-free rate and annualization by sqrt(252);
-- dynamic MDD tolerance that may range from approximately -15% in an extremely adverse regime to -30% in an extremely favorable regime.
-
-Risk constraints take priority over return objectives. If the objectives are mutually infeasible under the generated evidence, the system must report infeasibility rather than manufacture a compliant allocation.
-
-These objectives belong to portfolio evaluation and selection. They must not be used as shortcuts to train or tune forecast distributions. Forecast calibration asks whether predicted distributions match realized outcomes.
-
-The current owner-approved portfolio is historical context only. It is not a prior, anchor or restriction on the search space.
-
-## 10. Calibration and improvement loop
-
-Every five trading sessions:
-1. retrieve the forecast vintage due for evaluation;
-2. align realized observations using the correct instrument calendar and point-in-time rules;
-3. score distributions and events with appropriate proper scoring rules and calibration diagnostics;
-4. compare errors by instrument, horizon, event class, regime and model version;
-5. distinguish data errors, state-estimation errors, model misspecification, parameter drift, structural breaks and simulation defects;
-6. create a documented diagnostic proposal when a material failure is found;
-7. require evidence and owner approval before material changes to methodology, model architecture or objective interpretation.
-
-The system must preserve old forecasts and old model versions. A new model must not rewrite the historical record to make its own performance appear better.
-
-## 11. Research universe and initial coverage
-
-Initial Data Foundation coverage:
-- IMOEX and MCFTR;
-- GLDRUB_TOM;
-- CNYRUB_TOM;
-- RGBI and RGBITR.
-
-These are six research series, not the complete model universe and not all necessarily investable. MCFTR and RGBITR are close-only in the current data and must not be treated as intraday OHLC range sources. Futures proxies are deferred until a concrete basis, roll, liquidity or volume hypothesis justifies them.
-
-The architecture must later accommodate US equity aggregates (including Nasdaq and S&P 500), selected sectors, issuers, ETFs, futures and other instruments through typed adapters and metadata. No hard-coded six-instrument ceiling.
-
-## 12. Storage and reproducibility
-
-Every material run should be reproducible from immutable references to:
-- raw/source data vintages and retrieval metadata;
-- instrument and calendar metadata versions;
-- world-state and evidence snapshots;
-- forecast contract and prompt/template version;
-- statistical model and parameter versions;
-- generator configuration and random seeds;
-- portfolio candidate definitions and objective version;
-- output reports, diagnostics and approval records.
-
-Raw market/vendor data remains local unless redistribution rights are established. Git stores code, schemas, metadata, documentation and permitted research artifacts, not restricted raw datasets.
-
-## 13. Failure and abstention behaviour
-
-The system must be able to return:
-- **READY** — required inputs and validations pass;
-- **DEGRADED** — limited analysis is possible, with explicit restrictions;
-- **BLOCKED** — critical data, provenance, schema or consistency requirements fail;
-- **ABSTAIN** — evidence or calibration is insufficient for a defensible forecast or allocation comparison.
-
-Missing data is not zero. Unknown is not neutral. A blocked or abstaining system is preferable to a fabricated forecast.
-
-## 14. Decisions still open
-
-The following are deliberately not frozen by this draft:
-
-1. Exact formal schema and versioning strategy for the world-state snapshot and forecast contract.
-2. Required evidence hierarchy and source-quality scoring.
-3. Method for deriving empirical base rates and historical analogues without look-ahead or selection bias.
-4. Representation of scenario probabilities when scenarios overlap or are conditional.
-5. Model ensemble and epistemic uncertainty aggregation method.
-6. Joint dependence architecture and tail-dependence representation.
-7. OHLC generation rules for range-bearing series versus close-only indices.
-8. Exact calibration metrics, diagnostic thresholds and escalation policy.
-9. Portfolio search algorithm, constraints and treatment of path-dependent costs, liquidity and derivatives.
-10. Calendar service and point-in-time data availability model.
-11. Runtime orchestration, scheduling and compute budget.
-
-These questions should be resolved in design documents and ADRs before they become implicit assumptions in code.
-
-## 15. Non-goals for the current phase
-
-- Do not implement the simulation engine yet.
-- Do not begin with a single asset-specific trading hypothesis.
-- Do not select an ML architecture because it is fashionable.
-- Do not treat Quant rank as probability or as the full state space.
-- Do not force all instruments into identical OHLC semantics.
-- Do not certify portfolio MDD compliance without the required joint stress, exposure, liquidity and path evidence.
-- Do not connect broker execution.
+See generator_design.md. It specifies scenario-conditioned joint resampling, a forecast-conditioned distribution bridge, common-path portfolio search, mandatory Decision Report and acceptance gates. Generator implementation is not part of this design update.

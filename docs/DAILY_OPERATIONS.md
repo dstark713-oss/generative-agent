@@ -1,45 +1,42 @@
 # Daily Operations
 
-## Forward tester (A)
+## A. Forecast vintage and forward calibration
 
-A forecast is ingested as an immutable probability-input v0 vintage. The local SQLite ledger is the source of truth; Markdown is not used as a live score database. The tester reads existing local Parquet series in read-only mode and scores a horizon only after the required number of subsequent observations exists.
+Ingest an immutable Probability Input Contract v0 forecast and score matured horizons:
 
-\`\`\`powershell
-python scripts/daily/forward_test.py --forecast path/to/probability_input.json
-python scripts/daily/forward_test.py
-\`\`\`
+    python scripts/daily/forward_test.py --forecast path/to/probability_input.json
+    python scripts/daily/forward_test.py
 
-The first command stores the vintage and scores every matured forecast currently in the ledger. Re-running is safe: an existing forecast ID with changed content is rejected, and score rows are inserted once. CRPS is approximated from the scenario-probability-weighted five-point quantile ensemble; the report also records median error and 90% interval coverage. This is an operational v0 scorer, not a multivariate energy/variogram score implementation. Forecast returns are interpreted as cumulative log returns, matching the probability-input contract.
+The SQLite store is the source of truth. Forecast IDs are immutable; changed content under an existing ID is rejected. The operational v0 scorer uses a scenario-probability-weighted five-quantile ensemble to approximate univariate CRPS, and reports median error and 90% interval coverage. This is a coarse operational score, not a full multivariate energy/variogram score and not path-level calibration. The last close available by the forecast cutoff defines the origin; subsequent observed rows define trading-session horizons. Local Parquet is read-only.
 
-The tester uses the last available close on or before \`as_of\` as origin and counts subsequent observed rows as trading sessions. It never uses future rows to choose the origin.
+## C. Owner-supplied weights → agent-maintained portfolio ledger
 
-## Portfolio analyzer (C)
+The owner sends dated target weights. The agent records each allocation event and reconstructs portfolio holdings and NAV from local instrument closes. No historical portfolio NAV or returns file is requested from the owner.
 
-The portfolio input must contain daily history, not just a one-time target allocation. Accepted CSV shapes:
+The first event requires initial capital and base currency. Subsequent events need only date and weights. Weights must sum to 1 and may include CASH. Events are immutable; exact duplicates are idempotent. A changed allocation on the same date is a new event.
 
-- \`date,nav\` (or \`date,portfolio_nav\`): daily portfolio NAV; or
-- \`date,return\` (or \`date,daily_return\`): daily simple returns as decimals.
+    python scripts/daily/record_allocation.py --date 2026-12-28 --initial-capital 100000 --currency RUB --weights '{"MCFTR":0.50,"GLDRUB_TOM":0.20,"CASH":0.30}'
+    python scripts/daily/record_allocation.py --date 2026-12-29 --weights '{"MCFTR":0.45,"GLDRUB_TOM":0.25,"CASH":0.30}'
+    python scripts/daily/analyze_portfolio.py
 
-\`\`\`powershell
-python scripts/daily/analyze_portfolio.py path/to/portfolio_history.csv
-\`\`\`
+The ledger database, NAV, event log and reports are local-only under data/daily/. Cash flows are separate SQLite events and are not investment returns. Return calculations adjust NAV for external flows.
 
-The analyzer compares the supplied portfolio with MCFTR, RGBITR and a 25%/25%/25%/25% daily-rebalanced benchmark built from MCFTR, RGBITR, GLDRUB_TOM and CNYRUB_TOM. It reports CAGR, Sharpe (rf=0, sqrt(252)), MDD, annualized volatility, total return and sample size. It writes daily returns, equity curves, JSON metrics, an equity-curve PNG and a drawdown PNG under \`data/daily/portfolio_report/\`.
+Valuation dates are the union of native observation dates for assets held over time plus allocation and cash-flow event dates. Each asset retains its own source history. If a held asset has no new close on a valuation date, the last available close is used only as a marked stale price; stale age and stale asset IDs are written to every NAV row. No interpolation or silent missing-data repair occurs. If an asset has no price at or before first acquisition, valuation fails closed.
 
-All series are aligned by strict common-date intersection. No forward-fill, interpolation or silent missing-data repair is performed. Equal weighting is rebalanced daily on the common observed dates. MCFTR/RGBITR are total-return indices; gold and CNY/RUB are price/FX series, so the equal-weight result is a synthetic reference portfolio, not a claim of directly investable performance. Fees, taxes, slippage and access restrictions are excluded.
+### Benchmark windows
 
-A single current allocation JSON is insufficient to calculate historical Sharpe/CAGR/MDD. Supply the portfolio agent's daily NAV or return history. The analyzer does not fabricate a backtest from today's weights.
+Each benchmark's metrics use its complete native return history. Portfolio-relative comparison uses only the overlap between the portfolio and that one benchmark. Adding BTC or another late-starting instrument therefore cannot truncate MCFTR, RGBITR, gold or FX histories.
+
+The four-leg synthetic reference (MCFTR, RGBITR, GLDRUB_TOM, CNYRUB_TOM) is calculated only on dates common to those four constituents; it has its own start date and does not affect independent histories. Its convention is 25% per leg, daily rebalanced on its four-way common dates. It is a synthetic reference, not a claim of directly investable performance. Fees, taxes, slippage, liquidity and access restrictions are excluded.
+
+The report separates independent native-history metrics from portfolio-window comparisons. CAGR, MDD, Sharpe (rf=0, sqrt(252)), annualized volatility, total return and observation counts are reported where sample size permits.
 
 ## Data refresh
 
-The repository already has an incremental refresh path in \`scripts/data/moex_download_candles.py\`; no second refresher is required. Run it explicitly:
+An incremental refresh already exists in scripts/data/moex_download_candles.py with --mode update. It probes candleborders, uses a rolling overlap (14 calendar days by default), merges valid rows by candle timestamp, stores raw ISS responses and updates manifests. A fail-closed guard prevents unresolved invalid OHLC rows from replacing the last known-good Parquet file.
 
-\`\`\`powershell
-python scripts/data/moex_download_candles.py --mode update
-\`\`\`
-
-It probes candleborders, refreshes a rolling overlap (14 calendar days by default), merges valid new rows by candle timestamp, attempts repairs for invalid historical rows outside the overlap, preserves raw ISS responses and updates per-series manifests. A new fail-closed guard prevents unresolved invalid OHLC rows from replacing the last known-good Parquet file. This command modifies local data and should only be run when the owner intentionally authorizes a refresh. It is not run by the daily scoring or portfolio commands. The frozen dataset remains untouched by this implementation.
+Refresh is explicit and is not coupled to daily portfolio operations, forward scoring or report generation. Do not run it unless a new source/instrument or a confirmed material defect justifies changing the frozen dataset and the owner explicitly authorizes that change. No refresh is run by these commands.
 
 ## Output handoff
 
-The owner supplies a forecast JSON or portfolio-history CSV. The assistant can inspect the supplied artifact, check its contract and provide the exact command. Runtime databases, reports, charts and market data are local-only and must not be committed to Git.
+The owner sends weights, not a NAV history. The agent records the event, rebuilds NAV and prepares the report. Forecast JSON is supplied separately for A. Runtime databases, generated NAV, reports, charts and raw market data remain local-only and must not be committed to Git.
