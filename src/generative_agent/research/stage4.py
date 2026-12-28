@@ -220,6 +220,13 @@ def bootstrap_shape_equivalence(
     z: np.ndarray, states: np.ndarray, replicates: int, block: int, seed: int,
 ) -> list[dict[str, Any]]:
     """90% block-bootstrap intervals; all contrasts must fit inside margins for equivalence."""
+    if len(z) < block or len(z) == 0:
+        return [
+            {"contrast": contrast, "metric": metric, "difference": float("nan"),
+             "ci90_low": float("nan"), "ci90_high": float("nan"),
+             "margin": MARGINS[metric], "equivalent": False, "bootstrap_valid_n": 0}
+            for contrast in ("high-normal", "extreme-normal") for metric in MARGINS
+        ]
     observed = shape_contrasts(z, states)
     rng = np.random.default_rng(seed)
     samples = {name: np.full((replicates, 4), np.nan) for name in ("high-normal", "extreme-normal")}
@@ -398,10 +405,26 @@ def analyze_combination(
         row.update({"series": series, "scale_spec": spec, "scheme": scheme})
     for row in score_ci:
         row.update({"series": series, "scale_spec": spec, "scheme": scheme})
+    score_summary = []
+    for model in ("scale_only", "conditional_shape"):
+        model_rows = [row for row in score_rows if f"{model}_crps_raw" in row]
+        if not model_rows:
+            continue
+        summary = {"series": series, "scale_spec": spec, "scheme": scheme,
+                   "model": model, "forecast_origins": len(model_rows)}
+        for metric in ("crps_raw", "crps_standardized",
+                       "q05_loss_raw", "q50_loss_raw", "q95_loss_raw",
+                       "q05_loss_standardized", "q50_loss_standardized", "q95_loss_standardized",
+                       "q05_coverage", "q50_coverage", "q95_coverage"):
+            key = f"{model}_{metric}"
+            values = [row[key] for row in model_rows if key in row and np.isfinite(row[key])]
+            summary[f"mean_{metric}"] = float(np.mean(values)) if values else float("nan")
+        score_summary.append(summary)
     return {
         "states": state_rows, "support": support, "episodes": [episodes],
         "rank_bins": rank_rows, "contrasts": contrast_rows, "rank_assoc": [rank_assoc],
-        "equivalence": eq_rows, "scores": score_rows, "score_ci": score_ci,
+        "equivalence": eq_rows, "scores": score_rows, "score_summary": score_summary,
+        "score_ci": score_ci,
     }
 
 
@@ -415,11 +438,14 @@ def decide_verdict(
     ]
     adequate = bool(len(primary_support) == 4 and (primary_support.support_grade.isin(["A", "B"])).all())
     primary_eq = equivalence[equivalence.series == "RGBI"]
+    primary_crps = score_ci[(score_ci.series == "RGBI")
+                            & (score_ci.scheme == "primary_50_80_95")
+                            & (score_ci.metric == "crps_raw")]
+    utility_available = bool(len(primary_crps) and primary_crps.ci95_low.notna().any())
     dead = (
         len(primary_eq) > 0 and bool(primary_eq.equivalent.all())
-        and adequate
-        and not (score_ci[(score_ci.series == "RGBI") & (score_ci.scheme == "primary_50_80_95")
-                          & (score_ci.metric == "crps_raw")].ci95_low > 0).any()
+        and adequate and utility_available
+        and not (primary_crps.ci95_low > 0).any()
     )
     if dead:
         return "DEAD", "All predeclared primary contrasts fit inside the practical-equivalence margins under the screened specifications; effective support is A/B and no positive raw-return CRPS interval is established."
@@ -457,7 +483,7 @@ def _markdown_table(frame: pd.DataFrame, columns: list[str] | None = None) -> st
 def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
     frames = {
         key: pd.DataFrame([row for result in results for row in result[key]])
-        for key in ("states", "support", "rank_bins", "contrasts", "rank_assoc", "equivalence", "score_ci")
+        for key in ("states", "support", "rank_bins", "contrasts", "rank_assoc", "equivalence", "score_ci", "score_summary")
     }
     verdict, rationale = decide_verdict(
         frames["equivalence"], frames["contrasts"], frames["support"], frames["score_ci"],
@@ -475,9 +501,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         "", "## State distributions", "", _markdown_table(frames["states"]), "",
         "## Effective support, episodes and tails", "", _markdown_table(frames["support"]), "",
         "## High-rank stress episode summary", "",
-        _markdown_table(pd.DataFrame([{"series":r["support"][0]["series"],
-            "scale_spec":r["support"][0]["scale_spec"],"scheme":r["support"][0]["scheme"],
-            **r["episodes"][0][0] if r["episodes"] and r["episodes"][0] else {}} for r in results])),
+        _markdown_table(pd.DataFrame([r["episodes"][0] for r in results])),
         "", "## Shape contrasts (point estimates)", "", _markdown_table(frames["contrasts"]), "",
         "## Continuous volatility-rank bins", "",
         _markdown_table(frames["rank_bins"]), "",
@@ -487,7 +511,9 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         "Equivalence is established only when every required 90% block-bootstrap interval lies strictly inside its predeclared margin. A non-significant difference is not equivalence.", "",
         "## Prequential pooled versus conditional empirical forecasts", "",
         "Paired score uncertainty:", "", _markdown_table(frames["score_ci"]), "",
-        "Per-origin score and coverage rows are retained in the report artifact only as compact aggregate summaries below; raw per-origin arrays are not written.",
+        "Prequential score and coverage aggregates:", "",
+        _markdown_table(pd.DataFrame([row for result in results for row in result["score_summary"]])), "",
+        "Raw per-origin score rows and arrays are not written.",
         "", "## Interpretation", "",
         "- DEAD requires affirmative practical equivalence, adequate support and no meaningful forecast-utility advantage.",
         "- GO TO PASS B requires coherent q05/q95 contrast direction across all screened scales and threshold schemes, grade A/B primary support and a positive primary raw-return CRPS interval.",
