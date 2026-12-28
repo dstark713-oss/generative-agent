@@ -106,6 +106,11 @@ def _state_tables(
             row[f"rv_{window}_ann"] = current
             row[f"rv_{window}_past_pct"] = pct if n_ref >= min_reference else None
             row[f"rv_{window}_reference_n"] = n_ref
+        if 20 in rv_windows and 60 in rv_windows:
+            rv20, rv60 = row.get("rv_20_ann"), row.get("rv_60_ann")
+            row["rv20_to_rv60_ratio"] = (
+                float(rv20 / rv60) if rv20 is not None and rv60 not in (None, 0.0) else None
+            )
         row["state_support"] = (
             "usable" if all(row.get(f"rv_{w}_ann") is not None for w in rv_windows)
             and all(row.get(f"rv_{w}_reference_n", 0) >= min_reference for w in rv_windows)
@@ -214,6 +219,13 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     dependence = _dependence_table(
         returns, int(config["dependence_window"]),
         int(config["minimum_pair_observations"]),
+    )
+    now = pd.Timestamp.now(tz="UTC").normalize()
+    latest_dates = pd.to_datetime(audit["date_end"], errors="coerce", utc=True)
+    audit["freshness_age_calendar_days"] = (now - latest_dates.dt.normalize()).dt.days
+    stale_after = int(config.get("stale_after_calendar_days", 7))
+    audit["freshness_status"] = np.where(
+        audit["freshness_age_calendar_days"] <= stale_after, "current", "stale"
     )
     timestamp = pd.Timestamp.now(tz="UTC").isoformat()
     report_path.parent.mkdir(parents=True, exist_ok=True)
