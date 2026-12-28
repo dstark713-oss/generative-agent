@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from generative_agent.research.pit_panel import (
     _nonoverlap_rv, build_pit_panel, build_series_predictors, build_series_targets,
@@ -13,6 +14,7 @@ def sample_frame(n: int = 700, seed: int = 42) -> pd.DataFrame:
     dates = pd.bdate_range("2020-01-01", periods=n)
     returns = rng.normal(0.0002, 0.01, n)
     gaps = pd.Series(dates).diff().dt.total_seconds().to_numpy() / 86400.0
+    gaps[0] = 1.0
     return pd.DataFrame(
         {"log_return": returns, "elapsed_calendar_days": gaps},
         index=dates,
@@ -54,7 +56,11 @@ def test_nonoverlap_rv_is_only_populated_at_complete_block_ends():
 
 def test_panel_keeps_native_series_clocks_and_reports_coverage():
     a = sample_frame(100, 1)
-    b = sample_frame(80, 2).iloc[::2]
+    b = sample_frame(80, 2).iloc[::2].copy()
+    b["elapsed_calendar_days"] = (
+        b.index.to_series().diff().dt.total_seconds() / 86400.0
+    )
+    b.iloc[0, b.columns.get_loc("elapsed_calendar_days")] = 1.0
     predictors, targets, audit = build_pit_panel(
         {"a": a, "b": b}, [5, 20], [5], [5], 2, [1, 5, 20],
     )
@@ -64,20 +70,16 @@ def test_panel_keeps_native_series_clocks_and_reports_coverage():
     assert {"target_1_valid_n", "target_20_coverage",
             "all_candidate_features_valid_n"}.issubset(audit.columns)
     assert set(targets.horizon_observations) == {1, 5, 20}
-    assert not predictors.timestamp.duplicated().all()
+    assert audit.loc[audit.series == "b", "max_elapsed_calendar_days"].iloc[0] > 3.0
 
 
 def test_target_horizons_must_be_unique_and_positive():
     frame = sample_frame(30)
-    try:
+    with pytest.raises(ValueError, match="unique"):
         build_pit_panel({"x": frame}, [5], [5], [5], 2, [5, 5])
-    except ValueError as exc:
-        assert "unique" in str(exc)
-    else:
-        raise AssertionError("duplicate horizons should fail")
+    with pytest.raises(ValueError, match="positive"):
+        build_pit_panel({"x": frame}, [5], [5], [5], 2, [0, 5])
 
 
 def pytest_approx(value: float):
-    # Keep tests independent of pytest's helper import in the test module namespace.
-    import pytest
     return pytest.approx(value)
