@@ -31,6 +31,7 @@ def _read_portfolio_nav(path:Path)->pd.Series:
     if (frame.nav<=0).any(): raise ValueError("Portfolio NAV must be positive")
     flow=pd.to_numeric(frame.get("external_cash_flow",0.0),errors="coerce")
     if not isinstance(flow,pd.Series): flow=pd.Series(float(flow),index=frame.index)
+    flow=flow.fillna(0.0)
     # External flows are booked at the valuation close. Remove them from the
     # ending NAV before measuring the investment return for that interval.
     returns=(frame.nav-flow)/frame.nav.shift(1)-1
@@ -85,7 +86,19 @@ def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->di
             paired_levels=pd.concat([portfolio_index,ew_index],axis=1,join="inner").dropna()
             paired=paired_levels.pct_change().dropna()
             comparison["EqualWeight_4Series"]=({"status":"comparable","overlap_observations":len(paired),"portfolio":_metrics(paired.iloc[:,0]),"benchmark":_metrics(paired.iloc[:,1])} if len(paired)>=2 else {"status":"insufficient_overlap","overlap_observations":len(paired)})
-    summary={"annualization_sessions":252,"risk_free_rate":0,"independent_native_history_metrics":independent,"portfolio_window_comparisons":comparison,"equal_weight_convention":"25% each, daily rebalanced on dates common to its four constituents only","missing_data_policy":"native histories remain independent; pairwise comparisons intersect only portfolio and one benchmark; no fill or interpolation","portfolio_nav_source":str(portfolio_nav_path)}
+    nav_frame=pd.read_csv(portfolio_nav_path)
+    stale_counts={}
+    max_stale={}
+    if "stale_price_age_days" in nav_frame:
+        for raw in nav_frame["stale_price_age_days"].dropna():
+            try:
+                ages=json.loads(raw) if isinstance(raw,str) else {}
+            except json.JSONDecodeError:
+                ages={}
+            for sid,age in ages.items():
+                max_stale[sid]=max(max_stale.get(sid,0),int(age))
+                if int(age)>0: stale_counts[sid]=stale_counts.get(sid,0)+1
+    summary={"annualization_sessions":252,"risk_free_rate":0,"stale_price_diagnostics":{"stale_observations_by_asset":stale_counts,"max_stale_age_days_by_asset":max_stale},"independent_native_history_metrics":independent,"portfolio_window_comparisons":comparison,"equal_weight_convention":"25% each, daily rebalanced on dates common to its four constituents only","missing_data_policy":"native histories remain independent; pairwise comparisons intersect only portfolio and one benchmark; no fill or interpolation","portfolio_nav_source":str(portfolio_nav_path)}
     output_dir.mkdir(parents=True,exist_ok=True)
     (output_dir/"portfolio_report.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
     fig,ax=plt.subplots(figsize=(12,6)); portfolio_index.plot(ax=ax,label="Portfolio")
