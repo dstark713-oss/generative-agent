@@ -643,7 +643,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         "Raw per-origin score rows and arrays are not written.",
         "", "## Interpretation", "",
         "- DEAD requires affirmative practical equivalence, adequate support and no meaningful forecast-utility advantage.",
-        "- GO TO PASS B requires coherent q05/q95 contrast direction across all screened scales and threshold schemes, grade A/B primary support and a positive primary raw-return CRPS interval.",
+        "- GO TO PASS B requires coherent q05/q95 contrast direction across all screened scales and threshold schemes, directionally consistent continuous-rank diagnostics, grade A/B primary support, a positive primary raw-return CRPS interval and no tail-score/calibration deterioration.",
         "- Otherwise the result is UNRESOLVED. Pass A does not authorize Stage 5/6 implementation automatically.",
         "- RGBI/RGBITR are not independent replications. Never add their support counts or treat their agreement as two independent confirmations.",
         "- No raw data, runtime CSV, arrays or local Parquet files are committed. The frozen dataset is read-only.",
