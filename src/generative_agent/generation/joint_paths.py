@@ -134,8 +134,10 @@ def quantile_bridge(
             [item for item in forecast_paths if item["series_id"] == series_id],
             key=lambda item: int(item["horizon_sessions"]),
         )
+        # Series without scenario quantile checkpoints remain as historical
+        # diagnostic paths. They are never presented as scenario-conditioned forecasts.
         if not checkpoints:
-            raise ValueError(f"forecast is missing series {series_id}")
+            continue
         previous_horizon = 0
         for checkpoint in checkpoints:
             horizon = int(checkpoint["horizon_sessions"])
