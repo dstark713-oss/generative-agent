@@ -1,7 +1,7 @@
-"""Validated Probability Input -> bounded joint path generation.
+"""Validate Probability Input, generate joint paths and evaluate supplied v1 portfolios.
 
-Portfolio selection remains fail-closed until its local objective/constraint
-resolver is configured. A generated ensemble alone is never a recommendation.
+The generator evaluates only candidates carried by the input JSON. It does not
+search for weights or select a portfolio; that decision belongs to the reasoning agent.
 """
 from __future__ import annotations
 
@@ -259,7 +259,7 @@ def run_generator(
     forecast_id = str(payload["forecast_id"])
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", forecast_id):
         raise ValueError("forecast_id may contain only letters, digits, dot, underscore and hyphen")
-    run_id = f"{forecast_id}-generator-v0-{seed}"
+    run_id = f"{forecast_id}-generator-{contract_version}-{seed}"
     output_dir = root / "outputs/generator" / run_id
     output_dir.mkdir(parents=True, exist_ok=False)
     path_file = output_dir / "joint_paths.npy"
