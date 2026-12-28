@@ -38,6 +38,6 @@ class ForwardTesterTests(unittest.TestCase):
   _,weights=_forecast_distribution(payload,"x",5)
   self.assertAlmostEqual(sum(weights),1.0)
   self.assertAlmostEqual(sum(weights[:5]),0.6)
-  self.assertAlmostEqual(sum(weights[5:]),0.2)
+  self.assertAlmostEqual(sum(weights[5:10]),0.2)
   self.assertAlmostEqual(sum(weights[10:]),0.2)
 if __name__=="__main__": unittest.main()
