@@ -46,6 +46,13 @@ def test_probability_input_v1_rejects_unknown_portfolio_series():
     assert any("unknown series" in message for message in errors)
 
 
+def test_probability_input_v1_rejects_duplicate_scenario_ids():
+    data = _payload()
+    data["scenarios"][1]["scenario_id"] = "base"
+    errors = validate_probability_input(data, ROOT / "schemas/probability_input/v1.schema.json")
+    assert any("unique scenario_id" in message for message in errors)
+
+
 def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     data_dir = tmp_path / "data/interim"
     data_dir.mkdir(parents=True)
