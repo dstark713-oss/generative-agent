@@ -757,7 +757,7 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - Moved daily technical operations guidance to `docs/operations/DAILY_OPERATIONS.md`.
 - Established `llm_memory/portfolio/CURRENT_STATE.md` as the canonical quick-read record for the owner-approved portfolio and model/test portfolio.
 - Moved the dated portfolio decision to `llm_memory/portfolio/decisions/2026-12-29.md`.
-- Moved the dated collaboration/decision learning episode to `llm_memory/learning/episodes/2026-12-29.md`.
+- Kept the dated collaboration/decision learning episode in the existing `/learning/shared/` evidence taxonomy; assistant-specific operating lessons are captured in `llm_memory/assistant/WORKING_MODEL.md`.
 - Categorized the generator audit under `docs/reports/audits/`.
 
 **Governance**

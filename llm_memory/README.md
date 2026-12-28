@@ -8,7 +8,7 @@ Repository source of truth for agent roles, current state, operating constraints
 2. The relevant role file: `research/AGENT.md` + `research/GOVERNANCE.md`, or `portfolio/AGENT.md` + `portfolio/DAILY_PROTOCOL.md`.
 3. For portfolio work, read `portfolio/CURRENT_STATE.md` before historical decisions. Load a dated decision only when its rationale is relevant.
 4. Read `interfaces/RESEARCH_TO_PORTFOLIO.md` for research handoffs.
-5. Read `learning/LEARNING_SYSTEM.md`; load only the relevant episode files under `learning/episodes/`.
+5. Read `learning/LEARNING_SYSTEM.md`; load only relevant records from `/learning/research/`, `/learning/portfolio/` or `/learning/shared/`.
 
 ## Canonical ownership
 
@@ -17,7 +17,8 @@ Repository source of truth for agent roles, current state, operating constraints
 - `portfolio/decisions/`: immutable dated allocation decisions and rationale.
 - `research/`: Research Agent role, governance and research-specific state.
 - `interfaces/`: cross-agent contracts.
-- `learning/`: learning protocol and dated learning episodes.
+- `learning/LEARNING_SYSTEM.md`: learning protocol and attribution rules.
+- `/learning/research/`, `/learning/portfolio/`, `/learning/shared/`: immutable evidence and dated learning records. These remain outside `llm_memory/` by design.
 - `docs/JOURNAL.md`: append-only project chronology with links, not a second memory store.
 - `docs/` subdirectories: categorized technical documentation, methods and reports.
 

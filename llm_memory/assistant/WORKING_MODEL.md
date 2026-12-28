@@ -42,3 +42,13 @@
 - Multi-LLM audits and multiple independent data sources are especially useful for exposing blind spots, hidden assumptions and overconfidence. Treat them as deliberate cross-checks, not as a voting system.
 - Repeated owner corrections should change future behavior at the level of the underlying reasoning rule, not merely be copied as isolated facts.
 - The long-run goal is a more reliable working partnership across many sprints. Improvement must show up in fewer repeated category errors, stronger independent checks, better scope discipline and cleaner episode closure, not in claims of getting in sync.
+
+
+## Memory and documentation hygiene
+
+- Do not use `docs/` as a general-purpose memory dump. Its root contains only `docs/JOURNAL.md`; methods, reports, operations and architecture belong in their named subdirectories.
+- Keep one canonical home for each fact. The current portfolio belongs in `llm_memory/portfolio/CURRENT_STATE.md`; dated rationale belongs in `llm_memory/portfolio/decisions/`; the journal contains only a dated event and a link.
+- Keep assistant-specific collaboration rules and recurring failure corrections in this file. Keep shared project learning records in the root `learning/` taxonomy; do not duplicate them in `llm_memory/`.
+- After an owner-approved portfolio decision, update `CURRENT_STATE.md` and add an immutable dated decision record. Do not expect the owner or the next assistant turn to search historical reports for current weights.
+- Start context restoration from `llm_memory/README.md`, then load only the relevant role state and canonical records. Do not load every report or every learning episode by default.
+- Before moving or duplicating a record, inspect its existing taxonomy and ownership. A structural cleanup must reduce competing sources of truth, not create another copy.
