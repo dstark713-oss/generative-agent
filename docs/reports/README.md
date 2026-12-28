@@ -8,3 +8,11 @@ Current reports:
 - A report can be rebuilt from saved local artifacts without rereading market data: `python scripts/generation/rebuild_decision_report.py --forecast workbench/probability_inputs/<forecast>.json --run-log outputs/generator/<run_id>/run_log.json`.
 - The rebuild verifies the exact forecast hash and uses only the saved run log, joint paths and scenario labels. It does not regenerate paths or access Parquet.
 - Technical execution details are stored separately in local outputs/generator/<run_id>/run_log.json; large path arrays and machine artifacts remain local.
+
+
+## Catalog rules
+
+- Generator run decision reports: `generator/`.
+- Sensitivity analyses: `sensitivity/`.
+- Independent audits and audit dispositions: `audits/`.
+- Dated owner portfolio decisions are stored canonically in `llm_memory/portfolio/decisions/`, not duplicated here.

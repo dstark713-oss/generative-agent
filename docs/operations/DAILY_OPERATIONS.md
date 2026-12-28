@@ -57,31 +57,9 @@ Refresh is explicit and is not coupled to daily portfolio operations, forward sc
 The owner sends weights, not a NAV history. The agent records the event, rebuilds NAV and prepares the report. Forecast JSON is supplied separately for A. Runtime databases, generated NAV, reports, charts and raw market data remain local-only and must not be committed to Git.
 
 
-## Owner GO protocol (PowerShell)
+## Owner GO protocol
 
-Local repository root: `C:\Users\Danil\Desktop\generative-agent`.
-
-The Portfolio Agent supplies these commands after GO. The owner runs them locally. ChatGPT does not execute Windows processes. Stop on any non-zero exit code.
-
-```powershell
-$Repo = "C:\Users\Danil\Desktop\generative-agent"
-Set-Location $Repo
-
-git pull --ff-only origin main
-if ($LASTEXITCODE -ne 0) { throw "Git sync failed" }
-
-python scripts/data/moex_download_candles.py --mode update --till (Get-Date -Format "yyyy-MM-dd")
-if ($LASTEXITCODE -ne 0) { throw "Incremental MOEX refresh failed" }
-
-python scripts/research/run_eda_state.py
-if ($LASTEXITCODE -ne 0) { throw "EDA State failed" }
-
-# Current active Research Agent checkpoint: Stage 3A scale-versus-shape.
-python scripts/research/run_scale_shape.py
-if ($LASTEXITCODE -ne 0) { throw "Active research tool failed" }
-```
-
-GO authorizes incremental refresh only. It does not authorize historical rebuilds, destructive data edits or methodology/source changes. If the active research checkpoint changes, replace the last command using the current `llm_memory/system/STATE.md`, rather than blindly rerunning an old tool.
+The activation and execution contract is maintained in `llm_memory/portfolio/DAILY_PROTOCOL.md`. Always restore the current checkpoint from `llm_memory/system/STATE.md` before issuing commands. This document is a technical reference only; it does not authorize data refreshes, research runs, methodology changes or capital actions. Never reuse commands from an old checkpoint without checking the current state.
 
 ## Generator launch
 
