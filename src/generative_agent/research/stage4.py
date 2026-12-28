@@ -463,7 +463,8 @@ def decide_verdict(
             values = subset[metric].dropna().to_numpy()
             if len(values) != len(SCALE_SPECS) * len(SCHEMES) or not (np.all(values > 0) or np.all(values < 0)):
                 coherent = False
-    ci = score_ci[(score_ci.series == "RGBI") & (score_ci.scheme == "primary_50_80_95")
+    ci = score_ci[(score_ci.series == "RGBI") & (score_ci.scale_spec == "ewma_hl20")
+                  & (score_ci.scheme == "primary_50_80_95")
                   & (score_ci.metric == "crps_raw") & (score_ci.block_length == 20)]
     score_positive = bool(len(ci) == 1 and ci.iloc[0].ci95_low > 0)
     if adequate and coherent and score_positive:
