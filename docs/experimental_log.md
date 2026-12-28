@@ -698,3 +698,23 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - Preserve the frozen dataset. No refresh, repair or broad re-audit.
 - No Probability Input contract, generator, Portfolio Agent policy or production behavior is changed.
 - Full numerical tables, robustness cells and diagnostics are in `docs/research/STAGE4_PASS_A_REPORT.md`.
+
+
+## Generator and sensitivity reporting gap — 2026-12-28
+
+The owner identified that the 2026-12-28 Generator Decision Report and BEAR_CORE sensitivity report show portfolio-level outcomes without a standalone instrument-level report. This is insufficient for allocation decisions.
+
+Scope clarification:
+- The six-series EDA universe is IMOEX, MCFTR, GLD/RUB, CNY/RUB, RGBI and RGBITR.
+- The 2026-12-28 Probability Input and generated joint paths contain only MCFTR, RGBITR, CNY/RUB and GLD/RUB. IMOEX and RGBI are absent from this forecast run; they cannot be given scenario-conditioned generator metrics retroactively.
+- The sensitivity experiment changes scenario weights and CNY/RUB assumptions, then evaluates five portfolio definitions. It is not a six-instrument sensitivity study.
+
+Required reporting correction:
+- Add standalone per-series results for every instrument present in generated paths, by scenario and horizon 5/20/60/120/240, including forecast quantiles, expected return where meaningful, volatility, tail behavior and pathwise MDD quantiles.
+- Add a separate historical descriptive profile and dependence view for all six EDA series. Clearly label historical statistics versus scenario-conditioned forecast outputs.
+- Preserve the distinction between related index representations (IMOEX/MCFTR and RGBI/RGBITR); do not count them as independent confirmations.
+- Include contribution/attribution only where mathematically supported. Standalone quantiles and MDDs cannot be summed to reconstruct portfolio quantiles or portfolio MDD.
+
+This is a reporting requirement, not authorization to change the generator universe or production behavior. Scenario-conditioned forecasts for IMOEX and RGBI require a separately approved Probability Input and generator run. The current local saved path arrays can support standalone outputs only for the four series already generated.
+
+The prior recommendation of 25/25/25/25 was premature because it relied on portfolio aggregates without first reviewing the instrument-level evidence. Reassess allocation only after the missing instrument-level report is available.
