@@ -269,19 +269,83 @@ def _insert_sorted(values: np.ndarray, value: float) -> np.ndarray:
     return np.insert(values, pos, value)
 
 
-def _mean_block_ci(values: np.ndarray, block: int, reps: int, seed: int) -> tuple[float, float]:
-    x = np.asarray(values, dtype=np.float64)
-    x = x[np.isfinite(x)]
-    if x.size < 2:
-        return float("nan"), float("nan")
-    rng = np.random.default_rng(seed)
-    means = np.empty(reps, dtype=np.float64)
-    batch = 64
-    for start in range(0, reps, batch):
-        count = min(batch, reps - start)
-        idx = np.stack([moving_block_indices(x.size, block, rng) for _ in range(count)])
-        means[start:start + count] = np.mean(x[idx], axis=1)
-    return float(np.quantile(means, .025)), float(np.quantile(means, .975))
+def _prequential_summary(
+    rows: list[dict[str, Any]], replicates: int, seed: int,
+) -> list[dict[str, Any]]:
+    """Joint block bootstrap of paired losses and their chronological state labels."""
+    metrics = ("crps", "ql05", "ql50", "ql95")
+    if not rows:
+        return []
+    state_code = np.array([STATE_NAMES.index(row["state"]) for row in rows], dtype=np.int8)
+    differences = np.full((len(rows), len(metrics)), np.nan, dtype=np.float64)
+    for i, row in enumerate(rows):
+        if row.get("conditional_available"):
+            for j, metric in enumerate(metrics):
+                differences[i, j] = (
+                    row[f"scale_only_{metric}"] - row[f"conditional_shape_{metric}"]
+                )
+    groups = [("overall", -1), *[(name, i) for i, name in enumerate(STATE_NAMES)]]
+    summary: list[dict[str, Any]] = []
+    ci_store: dict[tuple[int, int, int], tuple[float, float]] = {}
+    for block in (10, 20, 40):
+        rng = np.random.default_rng(seed + block * 31)
+        draws = np.full((replicates, len(groups), len(metrics)), np.nan, dtype=np.float64)
+        batch_size = 32
+        for start in range(0, replicates, batch_size):
+            count = min(batch_size, replicates - start)
+            indices = np.stack([
+                moving_block_indices(len(rows), block, rng) for _ in range(count)
+            ])
+            sampled_values = differences[indices]
+            sampled_states = state_code[indices]
+            for group_idx, (_, code) in enumerate(groups):
+                mask = np.isfinite(sampled_values)
+                if code >= 0:
+                    mask &= sampled_states[:, :, None] == code
+                counts = mask.sum(axis=1)
+                totals = np.where(mask, sampled_values, 0.0).sum(axis=1)
+                draws[start:start + count, group_idx] = np.divide(
+                    totals, counts, out=np.full_like(totals, np.nan), where=counts > 0,
+                )
+        for group_idx in range(len(groups)):
+            for metric_idx in range(len(metrics)):
+                valid = draws[:, group_idx, metric_idx]
+                valid = valid[np.isfinite(valid)]
+                ci_store[(block, group_idx, metric_idx)] = (
+                    (float(np.quantile(valid, .025)), float(np.quantile(valid, .975)))
+                    if valid.size else (float("nan"), float("nan"))
+                )
+    for group_idx, (group_name, code) in enumerate(groups):
+        group_mask = np.ones(len(rows), dtype=bool) if code < 0 else state_code == code
+        for metric_idx, metric in enumerate(metrics):
+            x = differences[group_mask, metric_idx]
+            x = x[np.isfinite(x)]
+            row: dict[str, Any] = {
+                "group": group_name, "metric": metric, "n_paired": int(x.size),
+                "mean_improvement": float(np.mean(x)) if x.size else float("nan"),
+            }
+            for block in (10, 20, 40):
+                lo, hi = ci_store[(block, group_idx, metric_idx)]
+                row[f"ci95_low_b{block}"] = lo
+                row[f"ci95_high_b{block}"] = hi
+            summary.append(row)
+    # Calibration is a separate diagnostic and retains each model's available origins.
+    for group_name, code in groups:
+        group_rows = rows if code < 0 else [row for row in rows if row["state"] == group_name]
+        for model in ("scale_only", "conditional_shape"):
+            for hit, target_coverage in (("hit05", .05), ("hit50", .50), ("hit95", .95)):
+                values = [
+                    row[f"{model}_{hit}"] for row in group_rows
+                    if f"{model}_{hit}" in row
+                ]
+                summary.append({
+                    "group": group_name, "metric": f"{model}_{hit}",
+                    "n_paired": len(values),
+                    "observed_coverage": float(np.mean(values)) if values else float("nan"),
+                    "target_coverage": target_coverage,
+                    "coverage_error": float(np.mean(values) - target_coverage) if values else float("nan"),
+                })
+    return summary
 
 
 def prequential_backtest(
@@ -294,8 +358,6 @@ def prequential_backtest(
     pool = np.empty(0, dtype=np.float64)
     by_state = [np.empty(0, dtype=np.float64) for _ in range(3)]
     rows: list[dict[str, Any]] = []
-    paired: dict[str, list[float]] = {k: [] for k in ("crps", "ql05", "ql50", "ql95")}
-    paired_state: dict[tuple[int, str], list[float]] = {}
     n = len(z)
     for origin in range(n - 1):
         target = z[origin]
@@ -330,60 +392,13 @@ def prequential_backtest(
                 for key, value in values.items():
                     row[f"{model}_{key}"] = value
             rows.append(row)
-            if "conditional_shape" in scores:
-                for key in paired:
-                    # Positive means the conditional model reduced loss.
-                    delta = scores["scale_only"][key] - scores["conditional_shape"][key]
-                    paired[key].append(delta)
-                    paired_state.setdefault((state, key), []).append(delta)
         # r[origin+1] becomes observable only after both forecasts were scored.
         if np.isfinite(target):
             pool = _insert_sorted(pool, float(target))
             if state >= 0:
                 by_state[state] = _insert_sorted(by_state[state], float(target))
-    summary: list[dict[str, Any]] = []
-    for metric, values in paired.items():
-        x = np.asarray(values, dtype=np.float64)
-        cis = {}
-        for block in (10, 20, 40):
-            lo, hi = _mean_block_ci(x, block, bootstrap_reps, seed + block * 17 + len(summary) * 101)
-            cis[f"ci95_low_b{block}"] = lo
-            cis[f"ci95_high_b{block}"] = hi
-        summary.append({
-            "group": "overall", "metric": metric, "n_paired": int(x.size),
-            "mean_improvement": float(np.mean(x)) if x.size else float("nan"),
-            **cis,
-        })
-        for state, name in enumerate(STATE_NAMES):
-            sx = np.asarray(paired_state.get((state, metric), []), dtype=np.float64)
-            scis = {}
-            for block in (10, 20, 40):
-                slo, shi = _mean_block_ci(
-                    sx, block, bootstrap_reps,
-                    seed + 1000 + state * 31 + block * 17 + len(summary),
-                )
-                scis[f"ci95_low_b{block}"] = slo
-                scis[f"ci95_high_b{block}"] = shi
-            summary.append({
-                "group": name, "metric": metric, "n_paired": int(sx.size),
-                "mean_improvement": float(np.mean(sx)) if sx.size else float("nan"),
-                **scis,
-            })
-    # Calibration is reported as empirical exceedance coverage, not folded into a loss.
-    for group_name, group_rows in [("overall", rows)] + [
-        (name, [row for row in rows if row["state"] == name]) for name in STATE_NAMES
-    ]:
-        for model in ("scale_only", "conditional_shape"):
-            for hit, target_coverage in (("hit05", .05), ("hit50", .50), ("hit95", .95)):
-                values = [row[f"{model}_{hit}"] for row in group_rows if f"{model}_{hit}" in row]
-                summary.append({
-                    "group": group_name, "metric": f"{model}_{hit}",
-                    "n_paired": len(values),
-                    "observed_coverage": float(np.mean(values)) if values else float("nan"),
-                    "target_coverage": target_coverage,
-                    "coverage_error": float(np.mean(values) - target_coverage) if values else float("nan"),
-                })
-    return [], summary
+    return [], _prequential_summary(rows, bootstrap_reps, seed)
+
 
 
 def _analyze_task(
