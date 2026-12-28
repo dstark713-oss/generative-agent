@@ -17,8 +17,8 @@ Repository source of truth for agent roles, current state, operating constraints
 - `portfolio/decisions/`: immutable dated allocation decisions and rationale.
 - `research/`: Research Agent role, governance and research-specific state.
 - `interfaces/`: cross-agent contracts.
-- `learning/LEARNING_SYSTEM.md`: learning protocol and attribution rules.
-- `/learning/research/`, `/learning/portfolio/`, `/learning/shared/`: immutable evidence and dated learning records. These remain outside `llm_memory/` by design.
+- `learning/LEARNING_SYSTEM.md`: compact learning policy, evaluation criteria and attribution rules. Promote only stable behavioural conclusions into role memory, with links to evidence.
+- `/learning/research/`, `/learning/portfolio/`, `/learning/shared/`: immutable evidence and dated learning records. These remain outside `llm_memory/` by design; see `learning/README.md` for the relationship.
 - `docs/JOURNAL.md`: append-only project chronology with links, not a second memory store.
 - `docs/` subdirectories: categorized technical documentation, methods and reports.
 

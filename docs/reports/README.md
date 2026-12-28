@@ -15,4 +15,5 @@ Current reports:
 - Generator run decision reports: `generator/`.
 - Sensitivity analyses: `sensitivity/`.
 - Independent audits and audit dispositions: `audits/`.
-- Dated owner portfolio decisions are stored canonically in `llm_memory/portfolio/decisions/`, not duplicated here.
+- Owner-approved portfolio decisions are stored canonically in `llm_memory/portfolio/decisions/`, not duplicated here.
+- Pre-generator portfolio review snapshots and approval-gate working artifacts are stored under `workbench/portfolio_reviews/`, not mixed with research reports.

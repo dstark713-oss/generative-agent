@@ -764,3 +764,10 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - `llm_memory/README.md` defines load order and canonical ownership.
 - Current state, historical decision rationale and chronology are separate records.
 - Older research checkpoint instructions were superseded by the owner override in `llm_memory/system/STATE.md`; no research sprint is active without new owner approval.
+
+
+## 2026-12-29 — Portfolio decision review archived outside reports
+
+- Moved `docs/reports/PORTFOLIO_DECISION_REVIEW_2026-12-28.md` to `workbench/portfolio_reviews/2026-12-28_pre_generator_review.md`.
+- The file is a pre-generator decision-gate snapshot: it records a proposed 50/30/20 scenario matrix, candidate grid and pending Qwen/owner approvals. It is not a research result, generator report or accepted allocation decision.
+- It remains preserved as an immutable historical working artifact. The current owner-approved portfolio is recorded in `llm_memory/portfolio/CURRENT_STATE.md`; the accepted decision rationale is in `llm_memory/portfolio/decisions/2026-12-29.md`.
