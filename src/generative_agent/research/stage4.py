@@ -253,23 +253,32 @@ def bootstrap_shape_equivalence(
     return rows
 
 
-def _paired_block_ci(values: np.ndarray, block: int, reps: int, seed: int) -> tuple[float, float, float]:
+def _paired_block_ci_matrix(
+    values: np.ndarray, block: int, reps: int, seed: int,
+) -> list[tuple[float, float, float]]:
+    """Jointly resample all paired score columns using the same source blocks."""
     x = np.asarray(values, dtype=np.float64)
-    if not np.isfinite(x).any():
-        return float("nan"), float("nan"), float("nan")
-    point = float(np.nanmean(x))
+    point = np.nanmean(x, axis=0)
     rng = np.random.default_rng(seed)
-    draws = np.full(reps, np.nan)
+    draws = np.full((reps, x.shape[1]), np.nan)
     for b in range(reps):
         idx = moving_block_indices(len(x), block, rng)
         sample = x[idx]
-        if np.isfinite(sample).any():
-            draws[b] = np.nanmean(sample)
-    valid = draws[np.isfinite(draws)]
-    if not valid.size:
-        return point, float("nan"), float("nan")
-    low, high = np.quantile(valid, [.025, .975])
-    return point, float(low), float(high)
+        counts = np.isfinite(sample).sum(axis=0)
+        totals = np.nansum(sample, axis=0)
+        draws[b] = np.divide(
+            totals, counts, out=np.full(x.shape[1], np.nan), where=counts > 0,
+        )
+    result = []
+    for column, mean in enumerate(point):
+        valid = draws[:, column]
+        valid = valid[np.isfinite(valid)]
+        if not valid.size:
+            result.append((float(mean), float("nan"), float("nan")))
+        else:
+            low, high = np.quantile(valid, [.025, .975])
+            result.append((float(mean), float(low), float(high)))
+    return result
 
 
 def prequential_scores(
@@ -329,10 +338,11 @@ def prequential_scores(
         "q50_loss_raw", "q50_loss_standardized",
         "q95_loss_raw", "q95_loss_standardized",
     )
-    for metric_idx, metric in enumerate(paired_metrics):
-        values = paired[:, metric_idx]
-        for block in (10, 20, 40):
-            mean, low, high = _paired_block_ci(values, block, reps, seed + block * 17 + metric_idx)
+    for block in (10, 20, 40):
+        intervals = _paired_block_ci_matrix(paired, block, reps, seed + block * 17)
+        for metric_idx, metric in enumerate(paired_metrics):
+            mean, low, high = intervals[metric_idx]
+            values = paired[:, metric_idx]
             ci_rows.append({
                 "metric": metric, "block_length": block, "paired_improvement": mean,
                 "ci95_low": low, "ci95_high": high,
