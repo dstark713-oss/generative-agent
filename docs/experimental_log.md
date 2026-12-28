@@ -439,3 +439,24 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - No local dataset refresh, local data run, live portfolio valuation or walk-forward experiment was performed as part of this context recovery.
 - No new architecture, objective, optimizer, constraint policy or mathematical method is approved by this entry.
 - Immediate task is to restore the assistant's role as the reasoning/research/decision agent for Generative Agent, keep the research objective primary, and treat daily infrastructure as a supporting detour rather than the project itself.
+
+
+## 2026-12-28 — Generator Decision Report and interim portfolio candidates
+
+**Owner decision**
+- The working Probability Input must carry explicit candidate portfolio variants. The generator evaluates those variants against its generated path ensemble and compares them with a fixed perpetual baseline: 25% MCFTR, 25% RGBITR, 25% CNY/RUB and 25% GLD/RUB.
+- Portfolio search/optimization is deliberately deferred. At this stage the reasoning agent supplies candidate weights; Python does not search for weights, construct a candidate grid, select an allocation or encode an objective function.
+- The reasoning agent retains responsibility for interpreting the report and making the portfolio decision.
+
+**Implementation**
+- Preserve Probability Input v0 unchanged. Introduce v1 with a portfolio_variants array containing unique IDs and weight maps. The v1 universe must include the four baseline series; candidate weights must be finite, non-negative, sum to one and reference only universe series.
+- Evaluate all candidates and the baseline on the same generated path IDs, using the interim daily-rebalanced constant-weight accounting convention.
+- At each horizon report Profit (median terminal return), DD (median pathwise maximum drawdown), Vol (median annualized realized daily volatility) and EV (mean terminal return).
+- Add compact agent evidence: generated asset cumulative-return EV and q05/q50/q95, strongest pairwise dependence by horizon, scenario probabilities/path counts, and a concise support/limitations block.
+- Separate the human-readable Generator Decision Report from local technical run_log.json. Execution parameters and memory details are not part of the decision report.
+
+**Boundary**
+- This is candidate evaluation, not an optimizer and not a portfolio recommendation. No current portfolio state is used as a search anchor. No optimizer method, objective, owner constraint policy or search function is selected.
+- The baseline's four series are required in v1's universe. Their runtime file mapping must match the repository's local market-data naming.
+- Daily rebalancing is an explicit interim accounting convention for comparing supplied candidates, not a final portfolio-management policy.
+- Synthetic tests validate mechanics only. No local market dataset was run and no walk-forward evidence is claimed.

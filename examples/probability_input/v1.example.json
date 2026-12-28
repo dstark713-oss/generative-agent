@@ -1,0 +1,543 @@
+{
+  "contract_version": "v1",
+  "forecast_id": "example-forecast-v1",
+  "created_at": "2026-12-27T00:00:00Z",
+  "as_of": "2026-12-26T23:59:00Z",
+  "base_currency": "RUB",
+  "horizons_sessions": [
+    5,
+    20,
+    60,
+    120,
+    240
+  ],
+  "universe": [
+    {
+      "series_id": "mcftr",
+      "role": "equity_total_return_index"
+    },
+    {
+      "series_id": "rgb_itr",
+      "role": "government_bond_total_return_index"
+    },
+    {
+      "series_id": "cny_rub",
+      "role": "cny_rub_fx_reference"
+    },
+    {
+      "series_id": "gold_rub",
+      "role": "gold_rub_reference"
+    }
+  ],
+  "methodology": {
+    "forecast_method": "LLM scenario synthesis informed by empirical research and current evidence",
+    "evidence_sources": [
+      "market_history",
+      "macro_research",
+      "news",
+      "knowledge_pool"
+    ],
+    "uncertainty": {
+      "aleatory": "Variation of paths within a scenario.",
+      "epistemic": "Uncertainty about scenario structure, parameters and evidence quality."
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "base",
+      "description": "Illustrative base scenario; placeholder values, not a forecast.",
+      "probability": 0.6,
+      "paths": [
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.05,
+            "q25": -0.015,
+            "q50": 0.004,
+            "q75": 0.02,
+            "q95": 0.055
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.04,
+            "q50": 0.02,
+            "q75": 0.07,
+            "q95": 0.15
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.22,
+            "q25": -0.08,
+            "q50": 0.05,
+            "q75": 0.16,
+            "q95": 0.34
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.3,
+            "q25": -0.1,
+            "q50": 0.07,
+            "q75": 0.2,
+            "q95": 0.42
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.38,
+            "q25": -0.12,
+            "q50": 0.1,
+            "q75": 0.28,
+            "q95": 0.62
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.01,
+            "q25": -0.003,
+            "q50": 0.002,
+            "q75": 0.006,
+            "q95": 0.012
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.025,
+            "q25": -0.01,
+            "q50": 0.006,
+            "q75": 0.018,
+            "q95": 0.035
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.05,
+            "q25": -0.02,
+            "q50": 0.015,
+            "q75": 0.04,
+            "q95": 0.075
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.07,
+            "q25": -0.025,
+            "q50": 0.02,
+            "q75": 0.055,
+            "q95": 0.1
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.1,
+            "q25": -0.04,
+            "q50": 0.03,
+            "q75": 0.08,
+            "q95": 0.14
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.02,
+            "q25": -0.008,
+            "q50": 0.001,
+            "q75": 0.01,
+            "q95": 0.025
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.05,
+            "q25": -0.02,
+            "q50": 0.005,
+            "q75": 0.025,
+            "q95": 0.06
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.1,
+            "q25": -0.04,
+            "q50": 0.015,
+            "q75": 0.06,
+            "q95": 0.13
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.14,
+            "q25": -0.05,
+            "q50": 0.02,
+            "q75": 0.08,
+            "q95": 0.18
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.2,
+            "q25": -0.07,
+            "q50": 0.03,
+            "q75": 0.12,
+            "q95": 0.25
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.025,
+            "q25": -0.008,
+            "q50": 0.002,
+            "q75": 0.012,
+            "q95": 0.03
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.06,
+            "q25": -0.02,
+            "q50": 0.01,
+            "q75": 0.035,
+            "q95": 0.08
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.04,
+            "q50": 0.025,
+            "q75": 0.08,
+            "q95": 0.18
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.16,
+            "q25": -0.05,
+            "q50": 0.035,
+            "q75": 0.11,
+            "q95": 0.24
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.22,
+            "q25": -0.07,
+            "q50": 0.05,
+            "q75": 0.15,
+            "q95": 0.32
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "stress",
+      "description": "Illustrative stress scenario; placeholder values, not a forecast.",
+      "probability": 0.4,
+      "paths": [
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.0625,
+            "q25": -0.01875,
+            "q50": 0.005,
+            "q75": 0.025,
+            "q95": 0.06875
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.15,
+            "q25": -0.05,
+            "q50": 0.025,
+            "q75": 0.0875,
+            "q95": 0.1875
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.275,
+            "q25": -0.1,
+            "q50": 0.0625,
+            "q75": 0.2,
+            "q95": 0.425
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.375,
+            "q25": -0.125,
+            "q50": 0.0875,
+            "q75": 0.25,
+            "q95": 0.525
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.475,
+            "q25": -0.15,
+            "q50": 0.125,
+            "q75": 0.35,
+            "q95": 0.775
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.0125,
+            "q25": -0.00375,
+            "q50": 0.0025,
+            "q75": 0.0075,
+            "q95": 0.015
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.03125,
+            "q25": -0.0125,
+            "q50": 0.0075,
+            "q75": 0.0225,
+            "q95": 0.04375
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.0625,
+            "q25": -0.025,
+            "q50": 0.01875,
+            "q75": 0.05,
+            "q95": 0.09375
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.0875,
+            "q25": -0.03125,
+            "q50": 0.025,
+            "q75": 0.06875,
+            "q95": 0.125
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.125,
+            "q25": -0.05,
+            "q50": 0.0375,
+            "q75": 0.1,
+            "q95": 0.175
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.025,
+            "q25": -0.01,
+            "q50": 0.00125,
+            "q75": 0.0125,
+            "q95": 0.03125
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.0625,
+            "q25": -0.025,
+            "q50": 0.00625,
+            "q75": 0.03125,
+            "q95": 0.075
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.125,
+            "q25": -0.05,
+            "q50": 0.01875,
+            "q75": 0.075,
+            "q95": 0.1625
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.175,
+            "q25": -0.0625,
+            "q50": 0.025,
+            "q75": 0.1,
+            "q95": 0.225
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.25,
+            "q25": -0.0875,
+            "q50": 0.0375,
+            "q75": 0.15,
+            "q95": 0.3125
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.03125,
+            "q25": -0.01,
+            "q50": 0.0025,
+            "q75": 0.015,
+            "q95": 0.0375
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.075,
+            "q25": -0.025,
+            "q50": 0.0125,
+            "q75": 0.04375,
+            "q95": 0.1
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.15,
+            "q25": -0.05,
+            "q50": 0.03125,
+            "q75": 0.1,
+            "q95": 0.225
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.2,
+            "q25": -0.0625,
+            "q50": 0.04375,
+            "q75": 0.1375,
+            "q95": 0.3
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.275,
+            "q25": -0.0875,
+            "q50": 0.0625,
+            "q75": 0.1875,
+            "q95": 0.4
+          }
+        }
+      ]
+    }
+  ],
+  "empirical_context": {
+    "source_run_id": "regimes_tails-v1-local",
+    "data_cutoff": "2026-12-26T23:59:00Z",
+    "regime_state_by_series": [
+      {
+        "series_id": "imoex",
+        "state": "high",
+        "method": "20-session RV; full-sample P50/P80/P95 retrospective bins"
+      }
+    ],
+    "limitations": [
+      "Illustrative placeholder quantiles only; not a calibrated forecast."
+    ]
+  },
+  "probability_checks": {
+    "scenario_probability_sum": 1,
+    "notes": [
+      "Scenario probabilities sum to one."
+    ]
+  },
+  "portfolio_variants": [
+    {
+      "portfolio_id": "growth",
+      "name": "Equity-led",
+      "weights": {
+        "mcftr": 0.6,
+        "rgb_itr": 0.2,
+        "cny_rub": 0.1,
+        "gold_rub": 0.1
+      }
+    },
+    {
+      "portfolio_id": "defensive",
+      "name": "Defensive mix",
+      "weights": {
+        "mcftr": 0.15,
+        "rgb_itr": 0.35,
+        "cny_rub": 0.25,
+        "gold_rub": 0.25
+      }
+    }
+  ]
+}

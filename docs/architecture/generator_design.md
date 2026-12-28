@@ -65,64 +65,34 @@ Produce one joint ensemble up to 240 trading sessions, with 5/20/60/120/240 chec
 
 Store paths in chunked, memory-conscious arrays with explicit dtype and shape metadata. Keep compact run metadata and diagnostics separate from potentially large path arrays. Runtime path artifacts and databases stay local and out of Git; compact reports needed for reasoning live under `docs/reports/`.
 
-## 4. Portfolio search
+## 4. Interim portfolio candidate evaluation
 
-Portfolio state, candidate universe, objectives and constraints are resolved internally from versioned configuration and the local portfolio ledger, not supplied as a second generator input.
+The working input is Probability Input v1. In addition to forecast scenarios, it carries an explicit list of candidate portfolios supplied by the reasoning layer. Each candidate is a named weight map over the forecast universe.
 
-All candidate allocations are evaluated on the same generated path IDs (common random numbers), so differences are not dominated by independent Monte Carlo noise. Candidate set includes current allocation, cash/reserve, feasible single exposures and constrained combinations. Search must not be anchored to the current allocation.
+This stage evaluates only the supplied candidates. It does not search for weights, generate a candidate grid, optimize an objective, apply owner constraints, or select a portfolio. Candidate construction and the decision remain with the reasoning agent. The current portfolio is not an optimization anchor and is not required as an input to this stage.
 
-For each candidate, compute pathwise:
-- cumulative return and annualized growth at each horizon;
-- maximum drawdown and drawdown duration/recovery time;
-- volatility, downside deviation and tail loss;
-- CVaR/expected shortfall at declared confidence levels;
-- probability of violating owner-defined MDD and other constraints;
-- turnover and explicit costs when reliable inputs exist.
+A fixed comparison baseline is always evaluated: 25% MCFTR, 25% RGBITR, 25% CNY/RUB and 25% GLD/RUB. All four series must be present in a v1 universe. Candidate weights are finite, non-negative, sum to one and refer only to series in that universe.
 
-The optimizer first applies hard risk constraints, then compares feasible candidates on owner objectives. If none pass, return infeasible/abstain; do not relax constraints silently. Forecast uncertainty is propagated across plausible model/parameter/scenario representations, not hidden inside one narrow Monte Carlo interval.
+For this interim implementation, portfolio weights are maintained through daily rebalancing. Every candidate and the baseline use the same generated path IDs. At each requested horizon, report:
+- Profit: median terminal cumulative return across paths.
+- DD: median pathwise maximum drawdown.
+- Vol: median annualized realized daily volatility (daily standard deviation multiplied by sqrt(252)).
+- EV: mean terminal cumulative return across paths.
 
-Portfolio evaluation must also be vectorized or chunked. Avoid Python loops over every path and every day in hot calculations. Bound candidate count and expose a compute budget.
+These accounting conventions are explicit interim mechanics, not an endorsed portfolio policy or an optimizer specification. Future quantitative search is a separate research problem and is not implemented here.
 
-## 5. Mandatory Decision Report
+## 5. Generator Decision Report
 
-A run is not decision-ready unless it emits a machine-readable JSON report and a human-readable Markdown report.
+The Markdown report is the compact decision artifact read by the reasoning agent and owner. It is not a technical execution log.
 
-### A. Run and evidence status
-- forecast vintage, cutoff, generator/config versions, seed, path count;
-- data readiness by instrument, native history window and stale/missingness warnings;
-- READY / DEGRADED / BLOCKED / ABSTAIN status and reasons;
-- estimated and actual runtime/memory footprint.
+It contains:
+- Portfolio outcomes for every JSON candidate and the fixed baseline at every supplied horizon: Profit, DD, Vol and EV.
+- Generated cumulative-return distributions by instrument and horizon: EV and q05/q50/q95.
+- The strongest pairwise correlations of generated cumulative returns at each horizon.
+- Scenario probabilities and generated path counts.
+- One concise support/limitations section covering aligned historical support and known bootstrap/quantile-bridge limitations.
 
-### B. Forecast and scenario view
-- scenario probabilities and epistemic ranges where available;
-- asset/horizon return distributions and event probabilities;
-- marginal calibration history and limitations;
-- explicit separation of aleatory dispersion and epistemic model uncertainty.
-
-### C. Generated-future diagnostics
-- quantile coverage and distributional fit against forecast constraints;
-- volatility clustering, autocorrelation and block-length sensitivity;
-- cross-asset dependence and joint-tail frequencies;
-- tail severity, path continuity, drawdown and recovery distributions;
-- quantile-bridge distortion and extrapolation flags;
-- Monte Carlo standard errors, effective sample sizes and seed sensitivity.
-
-### D. Portfolio decision comparison
-
-For each candidate: horizon return distributions, CAGR, median and quantile MDD, CVaR, Sharpe distribution, probability of constraint violation, turnover/cost assumptions and robustness across epistemic model variants. Candidate metrics must be computed on identical path IDs.
-
-### E. Recommendation and abstention
-- selected allocation and delta from current weights;
-- strongest alternatives and why they lose;
-- binding risk constraints and risk/return trade-off;
-- assumptions that would invalidate the choice;
-- confidence/robustness range and explicit abstention reasons.
-
-### F. Human inspection
-
-Show representative median, adverse-tail and favorable-tail paths, selected joint stress cases and summary plots. Do not require manual review of all paths. The report must link every displayed statistic to run IDs and reproducible calculations.
-
-Human-readable reports required by the reasoning layer are committed under `docs/reports/`; schemas and examples live under `schemas/` and `examples/`; working forecast JSONs live under `workbench/probability_inputs/`. Large run outputs, raw data, caches and temporary artifacts remain local-only under ignored runtime paths.
+Execution details such as seed, memory estimate, output paths, array shape and hashes stay in local run_log.json. Large path arrays remain local. The report is compact evidence for the agent's decision; it does not itself recommend or select a portfolio.
 
 ## 6. Calibration and error attribution
 
@@ -134,19 +104,19 @@ No objective metric such as CAGR or MDD is used as a forecasting label. A materi
 
 ## 7. Acceptance gates before decision use
 
-1. Contract mapping from v0 scenarios/quantiles to generation constraints is explicit and testable.
+1. Contract mapping from versioned scenario/quantile inputs to generation constraints is explicit and testable.
 2. Joint resampling preserves cross-sectional alignment and has no look-ahead.
 3. Forecast quantile constraints are met within declared tolerance or the run is blocked.
 4. Synthetic recovery tests cover independent, correlated, heavy-tail and regime-shift cases.
 5. Generated paths pass marginal, temporal, cross-asset and tail diagnostics.
-6. Portfolio metrics are reproducible from saved path artifacts and candidate definitions.
+6. Interim portfolio metrics are reproducible from saved path artifacts and v1 candidate definitions.
 7. Runtime and peak-memory benchmarks pass configured budgets at representative path counts.
 8. Decision Report is complete and machine/human readable.
 9. Calibration can trace each realized outcome to its exact forecast and generation vintage.
 
 ## 8. Implementation status
 
-The first executable generation runner validates the v0 JSON, enforces the forecast `as_of` cutoff on internal price history, constructs joint returns only on actual common source dates, and writes chunked/memory-budgeted path arrays plus run metadata. It does not yet implement portfolio search or resolve the owner's internal objective/constraint set. Its current decision status is therefore always `ABSTAIN`; generated paths must not be presented as an allocation recommendation. The full portfolio-search and Decision Report acceptance gates below remain open.
+The first executable generation runner validates the versioned Probability Input JSON (v0 forecast-only or v1 with portfolio candidates), enforces the forecast `as_of` cutoff on internal price history, constructs joint returns only on actual common source dates, and writes chunked/memory-budgeted path arrays plus run metadata. v1 evaluates the explicitly supplied portfolio candidates and fixed baseline, but does not implement portfolio search or select an allocation. The reasoning agent makes the decision from the compact Decision Report. v0 remains forecast-only compatibility.
 
 ## 9. Implementation policy
 

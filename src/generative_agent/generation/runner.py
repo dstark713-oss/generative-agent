@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from generative_agent.generation.joint_paths import generate_scenario_ensemble
 
 
-ALIASES = {"gold_rub": "gold_rub", "cny_rub": "cny_rub", "rgb_itr": "rgb_itr"}
+ALIASES = {"gold_rub": "gold_rub", "gldrub": "gold_rub", "cny_rub": "cny_rub", "cnyrub": "cny_rub", "rgb_itr": "rgb_itr", "rgbitr": "rgb_itr", "mcftr": "mcftr"}
 
 
 def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> list[str]:
@@ -62,6 +62,24 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
                 f"scenario {scenario['scenario_id']}: path coverage mismatch; "
                 f"missing={sorted(missing)}, extra={sorted(extra)}"
             )
+    if payload.get("contract_version") == "v1":
+        baseline_ids = {"mcftr", "rgb_itr", "cny_rub", "gold_rub"}
+        if not baseline_ids.issubset(set(ids)):
+            messages.append("v1 universe must include baseline series: " + ", ".join(sorted(baseline_ids)))
+        variants = payload.get("portfolio_variants", [])
+        variant_ids = [item["portfolio_id"] for item in variants]
+        if len(variant_ids) != len(set(variant_ids)) or "baseline_25" in variant_ids:
+            messages.append("portfolio_variants must have unique portfolio_id values; baseline_25 is reserved")
+        for variant in variants:
+            weights = variant.get("weights", {})
+            unknown = sorted(set(weights) - set(ids))
+            if unknown:
+                messages.append(f"portfolio {variant['portfolio_id']}: weights reference unknown series {unknown}")
+            values = np.asarray(list(weights.values()), dtype=np.float64)
+            if not len(values) or not np.isfinite(values).all() or np.any(values < 0):
+                messages.append(f"portfolio {variant['portfolio_id']}: weights must be finite and non-negative")
+            elif not np.isclose(values.sum(), 1.0, atol=1e-8):
+                messages.append(f"portfolio {variant['portfolio_id']}: weights sum to {values.sum():.12g}, expected 1")
     return messages
 
 
@@ -104,43 +122,115 @@ def _load_joint_panel(series_ids: list[str], data_dir: Path, as_of: str) -> tupl
     return panel, list(levels.columns), coverage
 
 
+BASELINE_WEIGHTS = {"mcftr": 0.25, "rgb_itr": 0.25, "cny_rub": 0.25, "gold_rub": 0.25}
+
+
+def _portfolio_definitions(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    definitions = [{"portfolio_id": item["portfolio_id"], "weights": item["weights"]}
+                   for item in payload.get("portfolio_variants", [])]
+    if payload.get("contract_version") == "v1":
+        definitions.append({"portfolio_id": "baseline_25", "weights": BASELINE_WEIGHTS})
+    return definitions
+
+
+def _portfolio_decision_metrics(paths: np.ndarray, series_ids: list[str], horizons: list[int],
+                                definitions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Evaluate supplied portfolios on common paths using daily constant-weight rebalancing."""
+    index = {sid: i for i, sid in enumerate(series_ids)}
+    results: list[dict[str, Any]] = []
+    for definition in definitions:
+        weights = np.zeros(len(series_ids), dtype=np.float64)
+        for sid, weight in definition["weights"].items():
+            weights[index[sid]] = float(weight)
+        daily = np.zeros(paths.shape[:2], dtype=np.float64)
+        for asset_index, weight in enumerate(weights):
+            if weight:
+                daily += weight * np.expm1(np.asarray(paths[:, :, asset_index], dtype=np.float64))
+        if np.any(daily <= -1.0):
+            raise ValueError(f"portfolio {definition['portfolio_id']} has a non-positive daily NAV path")
+        nav = np.cumprod(1.0 + daily, axis=1)
+        for horizon in horizons:
+            values = nav[:, :horizon]
+            terminal = values[:, -1] - 1.0
+            peaks = np.maximum.accumulate(np.concatenate([np.ones((nav.shape[0], 1)), values], axis=1), axis=1)[:, 1:]
+            max_dd = np.min(values / peaks - 1.0, axis=1)
+            vol = np.std(daily[:, :horizon], axis=1, ddof=1) * np.sqrt(252.0)
+            results.append({"horizon_sessions": int(horizon), "portfolio_id": str(definition["portfolio_id"]),
+                            "profit": float(np.median(terminal)), "dd": float(np.median(max_dd)),
+                            "vol": float(np.median(vol)), "ev": float(np.mean(terminal))})
+    return results
+
+
+def _asset_distribution_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for horizon in horizons:
+        cumulative = np.expm1(np.sum(np.asarray(paths[:, :horizon, :], dtype=np.float64), axis=1))
+        for index, sid in enumerate(series_ids):
+            values = cumulative[:, index]
+            q05, q50, q95 = np.quantile(values, [0.05, 0.50, 0.95])
+            rows.append({"horizon_sessions": int(horizon), "series_id": sid, "ev": float(np.mean(values)),
+                         "q05": float(q05), "q50": float(q50), "q95": float(q95)})
+    return rows
+
+
+def _dependence_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int], max_pairs: int = 4) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    if len(series_ids) < 2:
+        return rows
+    for horizon in horizons:
+        cumulative = np.expm1(np.sum(np.asarray(paths[:, :horizon, :], dtype=np.float64), axis=1))
+        corr = np.corrcoef(cumulative, rowvar=False)
+        pairs = []
+        for left in range(len(series_ids)):
+            for right in range(left + 1, len(series_ids)):
+                value = float(corr[left, right])
+                if np.isfinite(value):
+                    pairs.append((abs(value), series_ids[left], series_ids[right], value))
+        for _, left_sid, right_sid, value in sorted(pairs, reverse=True)[:max_pairs]:
+            rows.append({"horizon_sessions": int(horizon), "left": left_sid, "right": right_sid,
+                         "correlation": value})
+    return rows
+
+
 def _markdown_report(metadata: dict[str, Any]) -> str:
-    lines = [
-        "# Joint Future Generator — Run Report", "",
-        f"**Status:** {metadata['status']}  ",
-        f"**Forecast ID:** {metadata['forecast_id']}  ",
-        f"**Run ID:** {metadata['run_id']}  ",
-        f"**Created (UTC):** {metadata['created_at']}  ",
-        f"**Input SHA-256:** `{metadata['input_sha256']}`", "",
-        "## Generation",
-        f"- Engine: `{metadata.get('path_engine', 'not started')}`",
-        f"- Paths: {metadata.get('n_paths', 'n/a')}",
-        f"- Horizon: {metadata.get('horizon', 'n/a')} sessions",
-        f"- Shape: {metadata.get('path_shape', 'n/a')}",
-        f"- Memory estimate: {metadata.get('memory_estimate_mib', 'n/a')} MiB",
-        f"- Memory budget: {metadata.get('memory_budget_mib', 'n/a')} MiB",
-        f"- Seed: {metadata.get('seed', 'n/a')}", "",
-        "## Internal data coverage",
-    ]
-    for sid, item in metadata.get("data_coverage", {}).items():
-        if isinstance(item, dict):
-            lines.append(f"- **{sid}:** {item}")
-    lines += [
-        "",
-        "## Portfolio decision",
-        "**ABSTAIN.** This run generated paths only. Portfolio search is not enabled until "
-        "the internal portfolio state, investable universe, objective and hard-constraint "
-        "resolver are available and validated. No allocation recommendation is inferred "
-        "from the path ensemble alone.",
-        "",
-        "## Limitations",
-        "- Scenario-conditioned moving-block bootstrap plus marginal quantile bridge is an engineering baseline, not a validated model of future dynamics.",
-        "- Joint blocks use only actual common observation dates across the selected universe; this can reduce usable history and does not create missing sessions.",
-        "- Quantile bridging can distort dependence. Inspect the numeric diagnostics before decision use.",
-        "- Scenario probabilities and forecast quantiles are supplied by the reasoning layer; the generator does not infer them from EDA.",
-        "- Runtime arrays remain local under outputs/ and are not committed.",
-        "",
-    ]
+    lines = ["# Generator Decision Report", "",
+             f"**Forecast:** {metadata['forecast_id']}  ",
+             f"**As of:** {metadata['as_of']}  ",
+             f"**Base currency:** {metadata['base_currency']}  ",
+             f"**Generated paths:** {metadata['n_paths']:,} through {metadata['horizon']} sessions", "",
+             "## Portfolio outcomes",
+             "Profit = median terminal return; DD = median pathwise maximum drawdown; "
+             "Vol = median annualized realized daily volatility; EV = mean terminal return. "
+             "Weights are maintained through daily rebalancing.", "",
+             "| Horizon | Portfolio | Profit | DD | Vol | EV |", "|---:|---|---:|---:|---:|---:|"]
+    metrics = metadata.get("portfolio_metrics", [])
+    if metrics:
+        for item in metrics:
+            lines.append(f"| {item['horizon_sessions']} | {item['portfolio_id']} | {item['profit']:.2%} | "
+                         f"{item['dd']:.2%} | {item['vol']:.2%} | {item['ev']:.2%} |")
+    else:
+        lines += ["| — | — | — | — | — | — |", "", "No portfolio candidates supplied. Use Probability Input v1."]
+    lines += ["", "## Generated asset distributions",
+              "Cumulative returns across generated paths: EV and q05/q50/q95.", "",
+              "| Horizon | Instrument | EV | q05 | q50 | q95 |", "|---:|---|---:|---:|---:|---:|"]
+    for item in metadata.get("asset_distributions", []):
+        lines.append(f"| {item['horizon_sessions']} | {item['series_id']} | {item['ev']:.2%} | "
+                     f"{item['q05']:.2%} | {item['q50']:.2%} | {item['q95']:.2%} |")
+    lines += ["", "## Joint dependence", "Strongest absolute pairwise correlations of cumulative generated returns.", "",
+              "| Horizon | Pair | Correlation |", "|---:|---|---:|"]
+    for item in metadata.get("dependence_summary", []):
+        lines.append(f"| {item['horizon_sessions']} | {item['left']} / {item['right']} | {item['correlation']:.3f} |")
+    lines += ["", "## Scenario mixture", "", "| Scenario | Probability | Generated paths |", "|---|---:|---:|"]
+    for item in metadata.get("scenario_summary", []):
+        lines.append(f"| {item['scenario_id']} | {item['probability']:.2%} | {item['paths']:,} |")
+    coverage = metadata.get("data_coverage", {})
+    lines += ["", "## Support and limitations", "",
+              f"- Joint historical support: {coverage.get('joint_aligned_observations', 'n/a')} aligned observations through {coverage.get('data_cutoff', 'n/a')}.",
+              "- Scenario-conditioned multivariate moving-block bootstrap with marginal quantile bridge is an engineering baseline, not a validated model of future dynamics.",
+              "- The quantile bridge may distort dependence; displayed correlations describe generated paths, not guaranteed future relationships."]
+    for limitation in metadata.get("input_limitations", []):
+        lines.append(f"- Input limitation: {limitation}")
+    lines += ["", "This report is decision evidence, not an automatic allocation recommendation.", ""]
     return "\n".join(lines)
 
 
@@ -156,7 +246,8 @@ def run_generator(
 ) -> dict[str, Any]:
     payload_bytes = forecast_path.read_bytes()
     payload = json.loads(payload_bytes)
-    schema_path = root / "schemas/probability_input/v0.schema.json"
+    contract_version = str(payload.get("contract_version", ""))
+    schema_path = root / f"schemas/probability_input/{contract_version}.schema.json"
     errors = validate_probability_input(payload, schema_path)
     if errors:
         raise ValueError("Probability Input validation failed:\n- " + "\n- ".join(errors))
@@ -178,9 +269,18 @@ def run_generator(
     )
     labels_file = output_dir / "scenario_labels.npy"
     np.save(labels_file, scenario_labels, allow_pickle=False)
+    horizons = [int(value) for value in payload["horizons_sessions"]]
+    portfolio_metrics = _portfolio_decision_metrics(paths, ordered_ids, horizons, _portfolio_definitions(payload))
+    asset_distributions = _asset_distribution_summary(paths, ordered_ids, horizons)
+    dependence_summary = _dependence_summary(paths, ordered_ids, horizons)
+    scenario_summary = [{"scenario_id": str(s["scenario_id"]), "probability": float(s["probability"]),
+                         "paths": int(diagnostics["scenario_path_counts"][str(s["scenario_id"])])}
+                        for s in payload["scenarios"]]
     metadata = {
-        "status": "ABSTAIN",
+        "status": "GENERATED",
         "forecast_id": payload["forecast_id"],
+        "as_of": payload["as_of"],
+        "base_currency": payload["base_currency"],
         "run_id": run_id,
         "created_at": pd.Timestamp.now(tz="UTC").isoformat(),
         "input_sha256": hashlib.sha256(payload_bytes).hexdigest(),
@@ -198,13 +298,18 @@ def run_generator(
         "scenario_path_counts": diagnostics["scenario_path_counts"],
         "path_file": str(path_file.relative_to(root)),
         "scenario_labels_file": str(labels_file.relative_to(root)),
-        "decision_status": "ABSTAIN",
-        "decision_reason": "portfolio search and owner constraint resolver are not yet wired",
+        "decision_status": "PENDING_AGENT_DECISION" if contract_version == "v1" else "PORTFOLIO_INPUT_NOT_AVAILABLE",
+        "portfolio_metrics": portfolio_metrics,
+        "asset_distributions": asset_distributions,
+        "dependence_summary": dependence_summary,
+        "scenario_summary": scenario_summary,
+        "input_limitations": payload.get("empirical_context", {}).get("limitations", []),
     }
-    json_report = output_dir / "run_report.json"
+    json_report = output_dir / "run_log.json"
     report_dir = root / "docs/reports/generator"
     report_dir.mkdir(parents=True, exist_ok=True)
-    markdown_report = report_dir / f"{run_id}.md"
+    markdown_report = report_dir / f"{run_id}-decision.md"
+    metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
     json_report.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")

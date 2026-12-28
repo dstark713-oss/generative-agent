@@ -10,89 +10,69 @@ from generative_agent.generation.runner import run_generator, validate_probabili
 
 
 ROOT = Path(__file__).resolve().parents[1]
+BASELINE_IDS = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 
 
 def _payload() -> dict:
-    paths = [
-        {
-            "series_id": sid,
-            "horizon_sessions": horizon,
-            "return_quantiles": {
-                "q05": -0.10, "q25": -0.04, "q50": 0.0, "q75": 0.04, "q95": 0.10,
-            },
-        }
-        for sid in ("a", "b")
-        for horizon in (5, 20)
-    ]
+    paths = [{"series_id": sid, "horizon_sessions": horizon,
+              "return_quantiles": {"q05": -0.10, "q25": -0.04, "q50": 0.0, "q75": 0.04, "q95": 0.10}}
+             for sid in BASELINE_IDS for horizon in (5, 20)]
     return {
-        "contract_version": "v0",
-        "forecast_id": "synthetic-runner-test",
-        "created_at": "2026-12-28T00:00:00Z",
-        "as_of": "2026-12-27T23:59:00Z",
-        "base_currency": "RUB",
-        "horizons_sessions": [5, 20],
-        "universe": [
-            {"series_id": "a", "role": "synthetic"},
-            {"series_id": "b", "role": "synthetic"},
-        ],
-        "methodology": {
-            "forecast_method": "synthetic test",
-            "evidence_sources": ["synthetic"],
-            "uncertainty": {"aleatory": "test", "epistemic": "test"},
-        },
+        "contract_version": "v1", "forecast_id": "synthetic-runner-test",
+        "created_at": "2026-12-28T00:00:00Z", "as_of": "2026-12-27T23:59:00Z",
+        "base_currency": "RUB", "horizons_sessions": [5, 20],
+        "universe": [{"series_id": sid, "role": "synthetic"} for sid in BASELINE_IDS],
+        "methodology": {"forecast_method": "synthetic test", "evidence_sources": ["synthetic"],
+                        "uncertainty": {"aleatory": "test", "epistemic": "test"}},
         "scenarios": [
             {"scenario_id": "base", "description": "base", "probability": 0.7, "paths": paths},
-            {"scenario_id": "stress", "description": "stress", "probability": 0.3, "paths": paths},
-        ],
-        "probability_checks": {"scenario_probability_sum": 1.0},
-    }
+            {"scenario_id": "stress", "description": "stress", "probability": 0.3, "paths": paths}],
+        "portfolio_variants": [
+            {"portfolio_id": "equal", "weights": {sid: 0.25 for sid in BASELINE_IDS}},
+            {"portfolio_id": "gold_tilt", "weights": {"mcftr": 0.2, "rgb_itr": 0.2, "cny_rub": 0.2, "gold_rub": 0.4}}],
+        "probability_checks": {"scenario_probability_sum": 1.0}}
 
 
-def test_probability_input_validates_against_repository_schema():
-    assert validate_probability_input(
-        _payload(), ROOT / "schemas/probability_input/v0.schema.json"
-    ) == []
+def test_probability_input_v1_validates_against_repository_schema():
+    assert validate_probability_input(_payload(), ROOT / "schemas/probability_input/v1.schema.json") == []
 
 
-def test_probability_input_rejects_missing_asset_horizon_pair():
+def test_probability_input_v1_rejects_unknown_portfolio_series():
     data = _payload()
-    data["scenarios"][0]["paths"].pop()
-    errors = validate_probability_input(data, ROOT / "schemas/probability_input/v0.schema.json")
-    assert any("coverage mismatch" in message for message in errors)
+    data["portfolio_variants"][0]["weights"]["unknown"] = 0.1
+    errors = validate_probability_input(data, ROOT / "schemas/probability_input/v1.schema.json")
+    assert any("unknown series" in message for message in errors)
 
 
-def test_runner_applies_as_of_and_writes_reproducible_artifacts(tmp_path):
+def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     data_dir = tmp_path / "data/interim"
     data_dir.mkdir(parents=True)
     dates = pd.bdate_range("2024-01-01", periods=180)
     rng = np.random.default_rng(42)
-    a = 100 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, len(dates))))
-    b = 80 * np.exp(np.cumsum(0.5 * rng.normal(0.0002, 0.01, len(dates))
-                             + rng.normal(0.0, 0.008, len(dates))))
-    for sid, closes in (("a", a), ("b", b)):
-        pd.DataFrame({"begin": dates, "close": closes}).to_parquet(
-            data_dir / f"{sid}_candles.parquet", index=False
-        )
+    for index, sid in enumerate(BASELINE_IDS):
+        daily = rng.normal(0.0002 * (index + 1), 0.008 + index * 0.001, len(dates))
+        closes = (100 + 10 * index) * np.exp(np.cumsum(daily))
+        pd.DataFrame({"begin": dates, "close": closes}).to_parquet(data_dir / f"{sid}_candles.parquet", index=False)
     payload = _payload()
     payload["as_of"] = dates[-10].strftime("%Y-%m-%dT23:59:00Z")
     forecast = tmp_path / "forecast.json"
     forecast.write_text(json.dumps(payload), encoding="utf-8")
     (tmp_path / "schemas/probability_input").mkdir(parents=True)
-    (tmp_path / "schemas/probability_input/v0.schema.json").write_text(
-        (ROOT / "schemas/probability_input/v0.schema.json").read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
-    result = run_generator(
-        forecast, tmp_path, n_paths=120, block_length=5, seed=7,
-        chunk_size=20, memory_budget_mb=32,
-    )
-    assert result["status"] == "ABSTAIN"
-    assert result["data_coverage"]["a"]["end"] == dates[-10].date().isoformat()
+    (tmp_path / "schemas/probability_input/v1.schema.json").write_text(
+        (ROOT / "schemas/probability_input/v1.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
+    result = run_generator(forecast, tmp_path, n_paths=120, block_length=5, seed=7,
+                           chunk_size=20, memory_budget_mb=32)
+    assert result["status"] == "GENERATED"
+    assert result["decision_status"] == "PENDING_AGENT_DECISION"
+    assert result["data_coverage"]["mcftr"]["end"] == dates[-10].date().isoformat()
     paths = np.load(tmp_path / result["path_file"], mmap_mode="r")
     labels = np.load(tmp_path / result["scenario_labels_file"], allow_pickle=False)
-    assert paths.shape == (120, 20, 2)
-    assert paths.dtype == np.float32
-    assert np.isfinite(paths).all()
+    assert paths.shape == (120, 20, 4) and paths.dtype == np.float32 and np.isfinite(paths).all()
     assert np.count_nonzero(labels == "base") == 84
     assert np.count_nonzero(labels == "stress") == 36
-    assert (tmp_path / result["report_file"]).exists()
+    report_path, log_path = tmp_path / result["report_file"], tmp_path / result["run_log_file"]
+    assert report_path.exists() and log_path.exists()
+    report = report_path.read_text(encoding="utf-8")
+    assert "# Generator Decision Report" in report
+    assert "baseline_25" in report and "gold_tilt" in report
+    assert "Memory estimate" not in report

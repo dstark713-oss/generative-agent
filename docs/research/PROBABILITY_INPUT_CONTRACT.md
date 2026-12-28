@@ -2,7 +2,7 @@
 
 ## Status
 
-**v0 is the first versioned contract**, not a claim that a previous repository contract existed. The JSON Schema is at `schemas/probability_input/v0.schema.json`; a non-forecast example is at `examples/probability_input/v0.example.json`.
+**v0 is the first versioned forecast-only contract. v1 adds interim portfolio candidates without changing v0.** Schemas: `schemas/probability_input/v0.schema.json` and `schemas/probability_input/v1.schema.json`; examples: `examples/probability_input/v0.example.json` and `examples/probability_input/v1.example.json`.
 
 ## Purpose and system boundary
 
@@ -35,3 +35,18 @@ EDA State Tool reports and other research-tool outputs are read by the reasoning
 ## Known v0 limitations
 
 v0 is a transport skeleton, not the final path-process specification. It does not encode daily transition kernels, duration survival curves, copula/tail dependence matrices or path-level volatility innovations. These are generator implementation/model choices and validation questions, not additional inputs silently attached to each research stage.
+
+
+## v1 interim portfolio candidates
+
+v1 adds portfolio_variants to the same single external JSON. Each item contains a unique portfolio_id and a weights map from series_id to portfolio weight. Weights must be finite, non-negative, reference only series in universe, and sum to one. The v1 universe must also include the four fixed baseline series: mcftr, rgb_itr, cny_rub and gold_rub.
+
+This is deliberately candidate evaluation, not portfolio search. The reasoning layer supplies candidate allocations; the generator evaluates every candidate on the same generated path ensemble. It does not construct, optimize, rank or select new allocations. The fixed comparison baseline is 25% each in MCFTR, RGBITR, CNY/RUB and GLD/RUB.
+
+Interim accounting convention: weights are maintained through daily rebalancing. For every candidate and baseline, the report shows:
+- Profit: median terminal cumulative return across paths.
+- DD: median pathwise maximum drawdown.
+- Vol: median annualized realized daily volatility (daily standard deviation multiplied by sqrt(252)).
+- EV: mean terminal cumulative return across paths.
+
+The report also exposes compact generated-asset return distributions, strongest pairwise dependence by horizon, scenario mixture and support limitations. The Markdown Decision Report is separate from the local technical run_log.json. v0 remains unchanged and is retained for forecast-only compatibility; v1 is the working input for portfolio decision evaluation.
