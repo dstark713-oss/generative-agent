@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from generative_agent.generation.joint_paths import (
+    allocate_scenario_counts,
+    generate_scenario_ensemble,
+    moving_block_bootstrap,
+    quantile_bridge,
+)
+
+
+def forecast_paths() -> list[dict]:
+    return [
+        {
+            "series_id": series_id,
+            "horizon_sessions": horizon,
+            "return_quantiles": {
+                "q05": -0.08 * horizon / 20,
+                "q25": -0.025 * horizon / 20,
+                "q50": 0.002 * horizon / 20,
+                "q75": 0.03 * horizon / 20,
+                "q95": 0.10 * horizon / 20,
+            },
+        }
+        for series_id in ("a", "b")
+        for horizon in (5, 10, 20)
+    ]
+
+
+def sample_panel() -> np.ndarray:
+    rng = np.random.default_rng(42)
+    a = rng.standard_t(5, 1200) * 0.008
+    b = 0.65 * a + rng.standard_t(6, 1200) * 0.006
+    return np.column_stack([a, b])
+
+
+def test_scenario_count_allocation_is_exact_and_validated():
+    counts = allocate_scenario_counts(np.array([0.6, 0.3, 0.1]), 101)
+    assert counts.sum() == 101
+    assert counts.tolist() == [61, 30, 10]
+    with pytest.raises(ValueError, match="sum"):
+        allocate_scenario_counts(np.array([0.6, 0.3]), 100)
+
+
+def test_block_bootstrap_is_reproducible_and_shape_safe():
+    panel = sample_panel()
+    first = moving_block_bootstrap(
+        panel, 100, 20, 5, np.random.default_rng(7), chunk_size=16,
+    )
+    second = moving_block_bootstrap(
+        panel, 100, 20, 5, np.random.default_rng(7), chunk_size=16,
+    )
+    assert first.shape == (100, 20, 2)
+    assert first.dtype == np.float32
+    assert np.array_equal(first, second)
+    assert np.isfinite(first).all()
+
+
+def test_memory_budget_fails_before_large_allocation():
+    with pytest.raises(MemoryError, match="exceeds budget"):
+        moving_block_bootstrap(
+            sample_panel(), 100_000, 240, 20, np.random.default_rng(1),
+            chunk_size=512, memory_budget_mb=1,
+        )
+
+
+def test_quantile_bridge_hits_requested_checkpoint_quantiles():
+    raw = moving_block_bootstrap(
+        sample_panel(), 5000, 20, 5, np.random.default_rng(10), chunk_size=256,
+    )
+    bridged = quantile_bridge(raw, ["a", "b"], forecast_paths())
+    for asset_index in range(2):
+        for horizon, factor in ((5, 0.25), (10, 0.5), (20, 1.0)):
+            actual = np.quantile(
+                np.sum(bridged[:, :horizon, asset_index], axis=1),
+                [0.05, 0.25, 0.50, 0.75, 0.95],
+            )
+            expected = np.array([-0.08, -0.025, 0.002, 0.03, 0.10]) * factor
+            assert np.allclose(actual, expected, atol=2e-5)
+
+
+def test_joint_ensemble_preserves_scenario_counts_and_is_reproducible():
+    scenarios = [
+        {"scenario_id": "base", "probability": 0.7, "paths": forecast_paths()},
+        {"scenario_id": "stress", "probability": 0.3, "paths": forecast_paths()},
+    ]
+    first, labels, diagnostics = generate_scenario_ensemble(
+        sample_panel(), ["a", "b"], scenarios, 1000, 20, 5, 99,
+        chunk_size=100, memory_budget_mb=32,
+    )
+    second, labels2, _ = generate_scenario_ensemble(
+        sample_panel(), ["a", "b"], scenarios, 1000, 20, 5, 99,
+        chunk_size=100, memory_budget_mb=32,
+    )
+    assert first.shape == (1000, 20, 2)
+    assert np.array_equal(first, second)
+    assert np.array_equal(labels, labels2)
+    assert diagnostics["scenario_path_counts"] == {"base": 700, "stress": 300}
