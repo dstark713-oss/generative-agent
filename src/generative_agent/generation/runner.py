@@ -130,6 +130,8 @@ def _load_joint_panel(series_ids: list[str], data_dir: Path, as_of: str) -> tupl
     if not np.isfinite(panel).all():
         raise ValueError("Aligned joint return panel contains non-finite values")
     coverage["joint_aligned_observations"] = int(len(levels))
+    coverage["joint_aligned_end"] = str(levels.index.max().date())
+    coverage["calendar_days_stale_vs_as_of"] = int((cutoff - levels.index.max()).days)
     coverage["alignment_policy"] = "inner intersection of actual source dates; no fill or interpolation"
     return panel, list(levels.columns), coverage
 
@@ -322,22 +324,24 @@ def _historical_asset_summary(
     return rows
 
 
-def _dependence_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int], max_pairs: int = 4) -> list[dict[str, Any]]:
+def _dependence_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int]) -> list[dict[str, Any]]:
+    """Return every pair, with Pearson and rank-based Spearman dependence."""
     rows: list[dict[str, Any]] = []
     if len(series_ids) < 2:
         return rows
     for horizon in horizons:
         cumulative = np.expm1(np.sum(np.asarray(paths[:, :horizon, :], dtype=np.float64), axis=1))
-        corr = np.corrcoef(cumulative, rowvar=False)
-        pairs = []
+        frame = pd.DataFrame(cumulative, columns=series_ids)
+        pearson = frame.corr(method="pearson")
+        spearman = frame.corr(method="spearman")
         for left in range(len(series_ids)):
             for right in range(left + 1, len(series_ids)):
-                value = float(corr[left, right])
-                if np.isfinite(value):
-                    pairs.append((abs(value), series_ids[left], series_ids[right], value))
-        for _, left_sid, right_sid, value in sorted(pairs, reverse=True)[:max_pairs]:
-            rows.append({"horizon_sessions": int(horizon), "left": left_sid, "right": right_sid,
-                         "correlation": value})
+                rows.append({
+                    "horizon_sessions": int(horizon),
+                    "left": series_ids[left], "right": series_ids[right],
+                    "pearson": float(pearson.iat[left, right]),
+                    "spearman": float(spearman.iat[left, right]),
+                })
     return rows
 
 
@@ -447,18 +451,19 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
             lines.append(f"| {item['horizon_sessions']} | {item['series_id']} | {item['windows']} | {item['ev']:.2%} | "
                          f"{item['q05']:.2%} | {item['q25']:.2%} | {item['q50']:.2%} | {item['q75']:.2%} | "
                          f"{item['q95']:.2%} | {item['annualized_vol']:.2%} |")
-    lines += ["", "## Joint dependence", "Strongest absolute pairwise correlations of cumulative generated returns.", "",
-              "| Horizon | Pair | Correlation |", "|---:|---|---:|"]
+    lines += ["", "## Joint dependence", "All pairwise correlations of cumulative generated returns. Pearson is sensitive to extreme values; Spearman summarizes rank dependence.", "",
+              "| Horizon | Pair | Pearson | Spearman |", "|---:|---|---:|---:|"]
     for item in metadata.get("dependence_summary", []):
-        lines.append(f"| {item['horizon_sessions']} | {item['left']} / {item['right']} | {item['correlation']:.3f} |")
+        lines.append(f"| {item['horizon_sessions']} | {item['left']} / {item['right']} | {item['pearson']:.3f} | {item['spearman']:.3f} |")
     lines += ["", "## Scenario mixture", "", "| Scenario | Probability | Generated paths |", "|---|---:|---:|"]
     for item in metadata.get("scenario_summary", []):
         lines.append(f"| {item['scenario_id']} | {item['probability']:.2%} | {item['paths']:,} |")
     coverage = metadata.get("data_coverage", {})
     lines += ["", "## Support and limitations", "",
-              f"- Joint historical support: {coverage.get('joint_aligned_observations', 'n/a')} aligned observations through {coverage.get('data_cutoff', 'n/a')}.",
+              f"- Joint historical support: {coverage.get('joint_aligned_observations', 'n/a')} aligned observations; last common date {coverage.get('joint_aligned_end', 'n/a')} ({coverage.get('calendar_days_stale_vs_as_of', 'n/a')} calendar days before as_of {coverage.get('data_cutoff', 'n/a')}).",
               "- Scenario-conditioned multivariate moving-block bootstrap with marginal quantile bridge is an engineering baseline, not a validated model of future dynamics.",
-              "- The quantile bridge may distort dependence; displayed correlations describe generated paths, not guaranteed future relationships.",
+              "- Quantile bridge uses scenario-wide source knots and clips observations outside source q05/q95 to target q05/q95; this avoids unbounded linear tail extrapolation but creates winsorized tail mass. See bridge diagnostics in run_log.json.",
+              "- The same historical rank dependence is still used in every scenario; this is not scenario-specific dependence estimation and may contradict regime-dependent empirical correlations.",
               "- Portfolio quantiles and drawdowns are calculated pathwise from the generated joint paths under the interim daily-rebalanced accounting convention.",
               "- Scenario-conditioned statistics describe the generated conditional ensembles; they do not establish that scenario probabilities or conditional distributions are calibrated."]
     for limitation in metadata.get("input_limitations", []):
@@ -534,6 +539,8 @@ def run_generator(
         "seed": int(seed),
         "memory_estimate_mib": diagnostics["memory_estimate_mib"],
         "memory_budget_mib": int(memory_budget_mb),
+        "quantile_bridge_tail_policy": diagnostics["quantile_bridge_tail_policy"],
+        "quantile_bridge_diagnostics": diagnostics["quantile_bridge_diagnostics"],
         "scenario_path_counts": diagnostics["scenario_path_counts"],
         "path_file": str(path_file.relative_to(root)),
         "scenario_labels_file": str(labels_file.relative_to(root)),
