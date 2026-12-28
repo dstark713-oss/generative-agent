@@ -81,6 +81,8 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert paths.shape == (120, 20, 6) and paths.dtype == np.float32 and np.isfinite(paths).all()
     assert result["forecasted_series"] == list(BASELINE_IDS)
     assert len(result["historical_asset_distributions"]) == 6 * 2
+    assert len(result["scenario_asset_distributions"]) == 2 * 2 * 4
+    assert {row["series_id"] for row in result["scenario_asset_distributions"]} == set(BASELINE_IDS)
     diagnostic_rows = [row for row in result["asset_distributions"] if row["series_id"] in DIAGNOSTIC_IDS]
     assert len(diagnostic_rows) == 4
     assert all(row["distribution_type"] == "historical_bootstrap_diagnostic_only" for row in diagnostic_rows)
@@ -93,6 +95,7 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert "baseline_25" in report and "gold_tilt" in report
     assert "## Portfolio path-risk distributions" in report
     assert "## Scenario-conditioned portfolio distributions" in report
+    assert "## Scenario-conditioned instrument distributions" in report
     assert "## Historical instrument diagnostics" in report
     assert "imoex" in report and "rgbi" in report
     assert "Return q05 / q50 / q95" in report
@@ -122,4 +125,5 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert rebuilt["scenario_portfolio_distributions"] == result["scenario_portfolio_distributions"]
     rebuilt_report = report_path.read_text(encoding="utf-8")
     assert "## Scenario-conditioned portfolio distributions" in rebuilt_report
+    assert "## Scenario-conditioned instrument distributions" in rebuilt_report
     assert "## Historical instrument diagnostics" in rebuilt_report
