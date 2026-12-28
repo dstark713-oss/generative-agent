@@ -87,3 +87,8 @@ def test_sequential_and_parallel_task_results_are_identical():
             pd.DataFrame(right["tests"]).select_dtypes(include=[np.number]).to_numpy(),
             equal_nan=True,
         )
+        np.testing.assert_allclose(
+            pd.DataFrame(left["scores"]).select_dtypes(include=[np.number]).to_numpy(),
+            pd.DataFrame(right["scores"]).select_dtypes(include=[np.number]).to_numpy(),
+            equal_nan=True,
+        )
