@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
-
 from generative_agent.research.stage4 import (
     causal_rank_states, stress_episodes, shape_contrasts, _support_grade,
-    bootstrap_shape_equivalence, prequential_scores,
+    prequential_scores,
 )
 
 
