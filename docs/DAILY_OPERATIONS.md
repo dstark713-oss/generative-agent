@@ -1,5 +1,15 @@
 # Daily Operations
 
+## B. EDA State Tool — read-only market context
+
+Generate a descriptive market-state report for the reasoning layer:
+
+    python scripts/research/run_eda_state.py
+
+The report is written to `docs/reports/EDA_STATE_REPORT.md`. It includes data coverage/freshness, current rolling returns and realized volatility, past-only historical percentiles, distribution context and pairwise dependence. It does not emit a forecast, trading signal, JSON state contract or generator input. The tool reads the frozen local series only and does not refresh or modify them.
+
+Review and commit the Markdown report so it is available through GitHub during reasoning. Raw data and temporary runtime artifacts remain local.
+
 ## A. Forecast vintage and forward calibration
 
 Ingest an immutable Probability Input Contract v0 forecast and score matured horizons:
