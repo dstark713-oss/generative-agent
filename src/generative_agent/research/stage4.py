@@ -44,6 +44,13 @@ def scale_series(returns: np.ndarray, spec: str) -> np.ndarray:
     raise ValueError(f"Unknown scale specification: {spec}")
 
 
+def _sorted_quantile(values: np.ndarray, q: float) -> float:
+    position = (len(values) - 1) * q
+    lower = int(np.floor(position))
+    upper = int(np.ceil(position))
+    return float(values[lower] + (values[upper] - values[lower]) * (position - lower))
+
+
 def causal_rank_states(
     scale: np.ndarray, quantiles: tuple[float, float, float], minimum_prior: int,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -57,7 +64,7 @@ def causal_rank_states(
             left = int(np.searchsorted(ordered, current, side="left"))
             right = int(np.searchsorted(ordered, current, side="right"))
             ranks[i] = (left + right) / (2.0 * ordered.size)
-            cuts = np.quantile(ordered, quantiles, method="linear")
+            cuts = [_sorted_quantile(ordered, q) for q in quantiles]
             labels[i] = (
                 0 if current <= cuts[0] else
                 1 if current <= cuts[1] else
