@@ -112,3 +112,6 @@ Every completed research run must be eligible for later scoring against its pred
 - Synthetic tests and the local-data run are pending owner execution. Do not claim they passed or that the Stage 4 report exists until the owner supplies/pushes it.
 - Next commands: `python -m pytest tests/test_stage4.py -q`, then `python scripts/research/run_stage4.py`.
 - No Stage 5/6 implementation or production/generator/portfolio change is authorized by this checkpoint.
+
+
+- Final Pass A GO gate additionally requires directionally consistent continuous-rank diagnostics across the three scale specifications. Paired prequential intervals cover raw and standardized CRPS and q05/q50/q95 quantile losses at blocks 10/20/40; summary losses and coverage use common origins only.

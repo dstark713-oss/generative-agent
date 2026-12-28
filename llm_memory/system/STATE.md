@@ -137,3 +137,6 @@ Research pseudo-RL prioritizes future research using statistical predictive qual
 - Eight focused synthetic tests are authored but not yet owner-executed. The local Parquet run and `docs/research/STAGE4_PASS_A_REPORT.md` are pending.
 - Owner commands: `python -m pytest tests/test_stage4.py -q`; then `python scripts/research/run_stage4.py`.
 - Frozen dataset remains read-only. No Stage 5/6 code, Probability Input/generator change or Portfolio Agent policy change.
+
+
+- The Pass A GO decision also requires directionally consistent continuous-rank diagnostics; paired block intervals include CRPS and q05/q50/q95 quantile losses in raw-return and standardized units. These are implementation details of the approved gate, not a change to the Probability Input or generator.

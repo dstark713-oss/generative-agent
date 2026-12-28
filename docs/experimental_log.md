@@ -663,3 +663,9 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 
 **Boundary**
 - Pass A implementation does not authorize Stage 5/6 code, generator/Probability Input changes, portfolio policy changes or production promotion.
+
+
+**Pass A implementation detail clarified**
+- The automatic GO gate also requires directionally consistent continuous-rank diagnostics across all three scale specifications. These include rank association with standardized cubic innovations and left/right tail indicators, plus decile-rank trends in q05/q95.
+- Paired prequential block intervals cover raw-return and standardized CRPS plus q05/q50/q95 quantile losses, using the same sampled source blocks across score columns. The report also shows common-origin score and coverage aggregates.
+- The eight synthetic tests cover causal state/rank construction, next-return alignment, stress-episode cooldown, contiguous block sampling, support grades, four-state contrasts, deterministic equivalence bootstrap and prequential archive/scoring behavior.
