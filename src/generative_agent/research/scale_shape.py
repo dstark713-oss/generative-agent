@@ -374,7 +374,11 @@ def prequential_backtest(
             for model, (archive, available) in forecasts.items():
                 if not available:
                     continue
-                qvals = np.quantile(archive, [.05, .50, .95])
+                qvals = np.array([
+                    _quantile_sorted(archive, .05),
+                    _quantile_sorted(archive, .50),
+                    _quantile_sorted(archive, .95),
+                ])
                 scores[model] = {
                     "crps": _crps_sorted(archive, target) * scale,
                     "ql05": quantile_loss(target, float(qvals[0]), .05) * scale,
@@ -506,7 +510,7 @@ def _md_table(frame: pd.DataFrame) -> str:
 
 def build_report(
     stats: pd.DataFrame, tests: pd.DataFrame, distances: pd.DataFrame,
-    scores: pd.DataFrame, backtest: pd.DataFrame, task_count: int,
+    scores: pd.DataFrame, task_count: int,
     workers: int, config: dict[str, Any],
 ) -> str:
     lines = [
@@ -562,7 +566,6 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     stats = pd.DataFrame([row for result in results for row in result["stats"]])
     tests = pd.DataFrame([row for result in results for row in result["tests"]])
     distances = pd.DataFrame([row for result in results for row in result.get("distances", [])])
-    backtest = pd.DataFrame([row for result in results for row in result["backtest"]])
     scores = pd.DataFrame([row for result in results for row in result["scores"]])
     if not tests.empty:
         tests["p_holm"] = np.nan
@@ -581,7 +584,7 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
     # Keep raw runtime artifacts local; only the Markdown report is a deliverable.
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(
-        build_report(stats, tests, distances, scores, backtest, len(tasks), workers, config),
+        build_report(stats, tests, distances, scores, len(tasks), workers, config),
         encoding="utf-8",
     )
     return {"report": report_path}
