@@ -112,12 +112,18 @@ def summarize(conditional, probabilities, pid):
     ret = np.concatenate(terminal)
     mdd = np.concatenate(drawdowns)
     weights = np.concatenate(sample_weights)
+    base_ret, base_mdd = conditional["base"][pid]
+    bear_ret, bear_mdd = conditional["bear"][pid]
     return {
         "ev": ev,
         "return_q05": weighted_quantile(ret, weights, 0.05),
         "return_q50": weighted_quantile(ret, weights, 0.50),
         "mdd_q05": weighted_quantile(mdd, weights, 0.05),
         "mdd_q50": weighted_quantile(mdd, weights, 0.50),
+        "base_return_q05": float(np.quantile(base_ret, 0.05)),
+        "base_mdd_q05": float(np.quantile(base_mdd, 0.05)),
+        "bear_return_q05": float(np.quantile(bear_ret, 0.05)),
+        "bear_mdd_q05": float(np.quantile(bear_mdd, 0.05)),
     }
 
 
@@ -201,7 +207,8 @@ def write_outputs(rows, output_dir: Path, input_sha: str):
         "- BULL CNY/RUB distribution unchanged.",
         "- CNY shifts are constant daily log-return offsets within BASE/BEAR, moving the 240-session cumulative log-return median while preserving path ranks, dispersion and dependence structure.",
         "- Portfolio accounting follows the generator's interim daily-rebalanced convention.",
-        "- q05 MDD is the adverse 5th percentile of pathwise maximum drawdown, not terminal-return q05.", "",
+        "- q05 MDD is the adverse 5th percentile of pathwise maximum drawdown, not terminal-return q05.",
+        "- CSV also reports BASE- and BEAR-conditional q05 terminal return and q05 MDD; these are conditional tails, not mixture tails.", "",
         "## BEAR_CORE robustness", "",
         f"- Highest-EV candidate in {wins}/{cells} cells ({wins / cells:.1%}).",
         f"- Aggregate q05 MDD no worse than −25% in {risk_pass}/{cells} cells ({risk_pass / cells:.1%}).",
