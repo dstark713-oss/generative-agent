@@ -7,3 +7,4 @@ annualization_factor: 252
 dependence_window: 60
 minimum_reference_observations: 60
 minimum_pair_observations: 40
+stale_after_calendar_days: 7
