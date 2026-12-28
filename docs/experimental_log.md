@@ -605,3 +605,36 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - H0/H1 identification outcome: unresolved; no confirmed full-sample shape effect and no equivalence finding.
 - Bond-domain prequential observation: retained as preliminary, requiring the approved robustness/effective-support and process/aggregation checks.
 - Stage 3B / subsequent implementation remains gated by explicit review and owner approval. No new method, data mutation, JSON change or production integration is authorized by this journal entry.
+
+
+## 2026-12-28 — Stage 4 robustness/effective-support design approved
+
+**Owner decision**
+- The Stage 4 v0.1 design is approved. Its immediate objective is to reach an evidence-based **DEAD**, **GO TO PASS B**, or **UNRESOLVED** verdict as quickly as practical.
+- Stage 4 is a bond-domain investigation. No cross-asset universality is required.
+- RGBI is the primary target. RGBITR is a related representation/consistency check, not an independent replication; never pool its support units or evidence with RGBI.
+- The same frozen sample was used to notice/select the bond candidate after reviewing six series. Stage 4 can test robustness and effective support but cannot erase that selection history or count as independent external confirmation.
+
+**Approved method**
+- Causal four-state volatility classification from expanding past-only scale quantiles, with 252 prior valid scale observations:
+  - Primary P50/P80/P95.
+  - Alternatives P40/P75/P90 and P60/P85/P97.
+- Pass A scale screen: fixed EWMA HL20, EWMA HL60 and trailing RMS RV240. Other approved measurements (EWMA HL5/HL120, RV5/RV20/RV60, non-overlapping RV5/RV20) are deferred to Pass B.
+- Preserve continuous past-only volatility percentile ranks and report ten fixed rank bins; no fitted functional form or model search.
+- Report state/rank-bin shape and tail summaries, high-vs-normal and extreme-vs-normal primary contrasts, with low-vs-normal secondary.
+- Stress episode definition: begins on a causal volatility-rank crossing above P80; ends after 20 consecutive observations below P80. A crossing before cooldown completion remains in the same episode.
+- Tail-event clusters are declustered by direction with a 20-source-observation separation.
+- Effective support: A >=100, B 40–99, C 20–39, D <20. For low/normal states count distinct non-overlapping 20-observation source blocks; for high/extreme report both such blocks and stress episodes, and use the more conservative relevant count. These are screening bands, not power guarantees. Tail claims require actual event/cluster support.
+- Prequential pooled-vs-state-conditional empirical forecasts use only prior innovations and common origins. Minimum archives: pooled 756, conditional state 250. Report raw-return and standardized CRPS/quantile-loss diagnostics and q05/q50/q95 coverage. Pass A uses 1,000 paired moving-block bootstrap replicates at blocks 10/20/40; full uncertainty work is deferred to Pass B.
+- Pass A scope is RGBI primary and RGBITR separately as representation consistency. It does not impose cross-asset evidence.
+
+**Decision rules**
+- DEAD requires affirmative practical-equivalence evidence within Stage 3A margins, robustness across the screened specifications, adequate support and no meaningful prequential proper-score/tail-calibration advantage. Non-significance alone is not equivalence.
+- GO TO PASS B requires coherent effect direction across threshold schemes, no dependence on one scale specification, directionally consistent continuous-rank diagnostics, no material prequential proper-score deterioration and at least grade B effective support.
+- UNRESOLVED applies when intervals are wide, findings are specification-dependent, support is C/D, or descriptive differences lack reliable utility evidence.
+- A/B support may justify considering 5/20 Stage 5/6 work; C is diagnostic only and D is not identifiable. Stage 5/6 are not automatically authorized by a Pass A result.
+- No data mutation, new generator input/JSON field, generator change, Portfolio Agent policy or production release is authorized.
+
+**Implementation sequence**
+- Commit this design and journal entry before code.
+- Implement only the fast Pass A screen, its focused synthetic tests, CLI/config and report. The owner runs tests and the local frozen-data command. Raw data and runtime outputs remain local-only.

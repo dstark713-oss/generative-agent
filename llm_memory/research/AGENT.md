@@ -85,3 +85,15 @@ No frozen data mutation, unapproved method change or production promotion is aut
 ## Learning and feedback
 
 Every completed research run must be eligible for later scoring against its predeclared statistical objective and, where relevant, its economic contribution. Update research priorities from accumulated evidence, including negative results. Never rewrite old hypotheses, labels or outcomes after seeing results. See `llm_memory/learning/LEARNING_SYSTEM.md`.
+
+
+## Stage 4 — Robustness and effective support (approved 2026-12-28)
+
+- Approved method: `docs/research/STAGE4_METHOD.md`.
+- Stage 4 is a bond-domain robustness/falsification gate, not a cross-asset universality test. RGBI is primary; RGBITR is a related representation check and must never be counted as an independent replication.
+- The bond candidate was selected after inspecting the same frozen six-series sample. Stage 4 does not erase this post-selection limitation or provide independent external confirmation.
+- Current authorized implementation scope: **Pass A fast kill screen only**. It covers causal P50/P80/P95 states and alternatives P40/P75/P90, P60/P85/P97; EWMA HL20/HL60 and trailing RV240; continuous volatility ranks; episode/tail/effective-support diagnostics; and prequential pooled-vs-conditional scoring with raw-return and standardized metrics.
+- Stress episodes start on a causal rank crossing above P80 and end after 20 consecutive observations below P80. Tail events are directionally declustered at 20 source observations.
+- Pass A uses 1,000 paired moving-block bootstrap replicates at lengths 10/20/40. Full robustness and uncertainty work is deferred to Pass B.
+- Verdicts: DEAD only with affirmative equivalence and adequate support; GO TO PASS B only with coherent robustness, no material forecast-score deterioration and at least grade B support; otherwise UNRESOLVED.
+- No data refresh/mutation, new agent, generator input, JSON field, generator change, portfolio policy or production release.

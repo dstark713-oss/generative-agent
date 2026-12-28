@@ -117,3 +117,12 @@ Open blockers:
 4. The local SQLite stores, NAV and current Parquet dataset have not been inspected. Their presence and state must be checked locally.
 
 Research pseudo-RL prioritizes future research using statistical predictive quality and economic usefulness. Portfolio learning separately measures forecast accuracy and allocation results versus the four-leg reference. Stage 3A is complete. The next research checkpoint is Stage 4 robustness/effective-support design under the already approved research sequence; its detailed method and implementation scope must be agreed before execution. Stages 5 and 6 remain subsequent gates, with Stage 6 providing direct generator/path-closure evidence.
+
+
+## Stage 4 — current checkpoint (2026-12-28)
+
+- Stage 3A is complete. Stage 4 v0.1 method is owner-approved and recorded in `docs/research/STAGE4_METHOD.md` and the append-only `docs/experimental_log.md`.
+- Authorized work is Pass A implementation only: fast bond-domain robustness/effective-support screen, RGBI primary and RGBITR representation check. No cross-asset universality requirement.
+- Pass A: three causal threshold schemes, EWMA HL20/HL60 and RV240, continuous rank bins, stress/tail episode support and prequential pooled-vs-conditional scoring (raw-return and standardized diagnostics).
+- The owner runs synthetic tests and the local frozen-data experiment. The dataset remains read-only; raw/runtime data are not committed.
+- No Stage 5/6 implementation, Probability Input change, generator change or Portfolio Agent policy change is authorized yet.
