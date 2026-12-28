@@ -368,3 +368,74 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Research plan approved and recorded.
 - No code, data pipeline, model, schema or generator implementation was changed by this plan commit.
 - Next work begins with the operational details of Stage 0 and then the 1D EDA stage; later stages remain sequential and evidence-gated.
+
+
+## 2026-12-28 — Context recovery: research track, daily infrastructure detour and Portfolio Search boundary
+
+**Entry type:** retrospective reconstruction from the current `main` tree, commit history, existing documentation and the owner's latest correction. This entry distinguishes repository evidence from work that has not been run on the owner's local dataset.
+
+### 1. Research track before the daily-infrastructure detour
+
+- The research hypothesis approved on 2026-12-26 is a point-in-time conditional daily return process, including evolution of process state, tested through multi-horizon aggregation and path behaviour.
+- The research plan approved on 2026-12-28 defines the sequence: operational definitions and point-in-time boundary; one-day EDA; point-in-time panel; scale-versus-shape identification; robustness/effective support; daily-process baseline; aggregation closure and path validation.
+- The next research stage remains the approved Stage 0 operational definitions, followed by the one-day EDA stage. The existence of the one-day EDA implementation is not evidence that the owner's frozen local dataset has been run through it in this session.
+- The research object is not a generic forecasting feature factory. The intended result is evidence about the conditional law of daily increments and state evolution, and whether a coherent generated process closes against empirical multi-horizon distributions and path statistics.
+- Historical EDA, regimes/tails and calendar work remain supporting evidence. The dataset remains frozen; no refresh or repeat audit is authorized by this entry.
+
+### 2. Daily infrastructure implemented while the research track was paused
+
+The repository contains three daily-operational components. They support the future agent loop but are not substitutes for the approved conditional-process research.
+
+**A — Forecast vintage and forward calibration**
+- `src/generative_agent/daily/forward_tester.py` and `scripts/daily/forward_test.py` validate and ingest immutable Probability Input v0 vintages, then score matured forecast horizons against later observed closes.
+- Current operational scoring uses a scenario-probability-weighted five-quantile approximation to univariate CRPS, median error and 90% interval coverage. It is not full multivariate path calibration or energy/variogram scoring.
+- Point-in-time close availability is handled conservatively; missing scenario/asset/horizon coverage fails closed.
+- Runtime store and score outputs are local. No claim is made here that the owner's local store or dataset was run in this recovery.
+
+**B — EDA State Tool**
+- `src/generative_agent/research/eda_state.py` and `scripts/research/run_eda_state.py` produce a read-only Markdown market-context report at `docs/reports/EDA_STATE_REPORT.md`.
+- The report describes coverage/freshness, current returns and realized volatility, past-only historical context, distribution statistics and pairwise dependence.
+- It is evidence for the reasoning layer only. It is not a forecast, trading signal, JSON state contract or generator input. The tool does not modify or refresh the frozen dataset.
+- Synthetic fixture tests were added and the corresponding GitHub Actions run succeeded. This does not establish a successful run on the owner's local Parquet data.
+
+**C — Owner-supplied allocation events and portfolio ledger**
+- `src/generative_agent/daily/portfolio_ledger.py` and the daily scripts record dated owner-supplied target-weight events, reconstruct holdings and NAV from local prices, and keep deposits/withdrawals separate from investment returns.
+- `src/generative_agent/daily/portfolio_analyzer.py` reports native-history metrics per instrument and pairwise portfolio/benchmark comparisons; stale marks are exposed rather than silently interpolated.
+- This is recordkeeping and retrospective analysis of the owner's actual allocation. It is not the independent quantitative portfolio search that must eventually follow generated futures.
+- The local SQLite/NAV/report artifacts are not in Git. The assistant has not inspected the owner's local ledger in this recovery.
+
+**Why this is a detour:** A/B/C establish operational evidence and records around forecast vintages and the actual portfolio. They do not complete the research hypothesis, do not calibrate a daily conditional process, and do not produce a portfolio recommendation from generated future paths. Daily infrastructure is supporting plumbing, not the current research result.
+
+### 3. Generator implementation status at this checkpoint
+
+- Probability Input Contract v0 is the sole external input to the Joint Future Generator. Research reports and EDA outputs inform the reasoning layer and do not become additional generator inputs.
+- `src/generative_agent/generation/joint_paths.py` implements a bounded, chunked, vectorized scenario allocation and multivariate moving-block bootstrap, followed by a marginal quantile bridge. Output paths are stored as float32; memory is preflighted and large arrays remain local.
+- `src/generative_agent/generation/runner.py` validates the JSON, applies the forecast `as_of` cutoff to internal local histories, constructs a panel on actual dates common to all selected series, generates paths and writes local run artifacts plus a Markdown run report under `docs/reports/generator/`.
+- This is a first executable engineering baseline, not a validated future-generating model. The same historical joint-return panel is used as the bootstrap source across scenarios; scenario differences are currently imposed through scenario-specific marginal quantile bridges. This does not establish scenario-specific daily dynamics or state transitions.
+- The all-selected-series inner date intersection can materially reduce available history. It is a current implementation limitation, not a validated universal alignment policy.
+- Portfolio Search, the internal quantitative portfolio method and the final decision process are not implemented. The current runner returns `ABSTAIN`; no allocation recommendation is produced.
+- Synthetic generation tests and the deliberate full regression workflow checkpoint recorded in the commit history completed successfully. GitHub Actions run for commit `5dd0149` is successful. This is synthetic/repository-fixture evidence only, not a local market-data run, walk-forward result or validation of the bootstrap as a future model.
+
+### 4. Owner correction: Portfolio Search must not be reduced to a conventional configured optimizer
+
+The owner explicitly rejected the previous assistant's framing of Portfolio Search as a conventional optimizer supplied with current positions, cash, NAV, investable assets, fixed limits and a preselected objective/constraint function.
+
+The correction recorded here is:
+
+- The quantitative layer must search for a portfolio from scratch, without anchoring its search to the current allocation.
+- Comparing the independently derived quantitative portfolio with the actual current portfolio is the agent's responsibility, not a requirement that the current portfolio be an optimization starting point.
+- The assistant/reasoning agent owns the decision process. Python must not be used to hard-code unapproved agent logic, objectives or policy choices merely because those details are convenient to implement.
+- Mathematical approaches after generation, including Wasserstein-based robust optimization, are research hypotheses. None is selected as the production method. Candidate approaches must be evaluated through walk-forward testing before adoption.
+- The decision output remains a selected portfolio, reasons, risks, alternatives, or `ABSTAIN`. That output description must not be mistaken for a specification of the reasoning or quantitative method.
+
+This correction supersedes the earlier assistant explanation that proposed a fixed candidate grid, a predefined utility function and a conventional hard-constraint-first optimizer as if these were the intended Portfolio Search design. Those proposals were not owner-approved implementation requirements. No Portfolio Search method is selected by this entry.
+
+### 5. Current work position and next boundary
+
+- Research track: approved conditional daily-process and aggregation-closure plan; Stage 0 operational definitions are the next research stage. No claim of completion is made.
+- Daily infrastructure: A/B/C are present in the repository as supporting operational components. They were implemented during a detour from the research sequence.
+- Generator: first path-generation runner exists; its bootstrap/quantile-bridge baseline is not yet validated as a calibrated future process.
+- Portfolio Search: not implemented. Previous assistant's conventional optimizer proposal is rejected and must not be carried forward as an agreed design.
+- No local dataset refresh, local data run, live portfolio valuation or walk-forward experiment was performed as part of this context recovery.
+- No new architecture, objective, optimizer, constraint policy or mathematical method is approved by this entry.
+- Immediate task is to restore the assistant's role as the reasoning/research/decision agent for Generative Agent, keep the research objective primary, and treat daily infrastructure as a supporting detour rather than the project itself.
