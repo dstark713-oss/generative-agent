@@ -378,7 +378,9 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 
 - The research hypothesis approved on 2026-12-26 is a point-in-time conditional daily return process, including evolution of process state, tested through multi-horizon aggregation and path behaviour.
 - The research plan approved on 2026-12-28 defines the sequence: operational definitions and point-in-time boundary; one-day EDA; point-in-time panel; scale-versus-shape identification; robustness/effective support; daily-process baseline; aggregation closure and path validation.
-- The next research stage remains the approved Stage 0 operational definitions, followed by the one-day EDA stage. The existence of the one-day EDA implementation is not evidence that the owner's frozen local dataset has been run through it in this session.
+- Stage 0 operational definitions and the research sequence were approved on 2026-12-28.
+- Stage 1 (EDA_1D) was subsequently executed against the owner's existing local series; its report was committed to main as docs/research/EDA_1D_REPORT.md in commit 575f5eaf842331b178637ad95c3f3c07dd8e2d67. GitHub Actions run 52182457402 for that commit completed successfully. The report is empirical evidence from the owner's local run; CI success is a separate synthetic/repository test result.
+- The next research stage is Stage 2: Point-in-Time Panel Construction. Stage 1 is not pending and must not be rerun merely to follow the original sequence.
 - The research object is not a generic forecasting feature factory. The intended result is evidence about the conditional law of daily increments and state evolution, and whether a coherent generated process closes against empirical multi-horizon distributions and path statistics.
 - Historical EDA, regimes/tails and calendar work remain supporting evidence. The dataset remains frozen; no refresh or repeat audit is authorized by this entry.
 
@@ -432,7 +434,7 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 
 ### 5. Current work position and next boundary
 
-- Research track: approved conditional daily-process and aggregation-closure plan; Stage 0 operational definitions are the next research stage. No claim of completion is made.
+- Research track: Stage 0 operational definitions/research plan approved; Stage 1 EDA_1D executed and report committed (commit 575f5eaf, CI run 52182457402 passed). Stage 2 Point-in-Time Panel Construction is next; no PIT panel or H0/H1 identification has been completed.
 - Daily infrastructure: A/B/C are present in the repository as supporting operational components. They were implemented during a detour from the research sequence.
 - Generator: first path-generation runner exists; its bootstrap/quantile-bridge baseline is not yet validated as a calibrated future process.
 - Portfolio Search: not implemented. Previous assistant's conventional optimizer proposal is rejected and must not be carried forward as an agreed design.
@@ -496,3 +498,41 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 **Validation status**
 - Synthetic regression coverage was extended for aggregate risk rows, scenario-conditioned path counts, ordered return/drawdown quantiles, zero-probability scenarios, duplicate scenario-ID rejection and report-only rebuilding after removing access to the synthetic market-data directory.
 - Tests and GitHub Actions have not yet been executed for this checkpoint. No local owner dataset was read, refreshed or modified. The existing 2026-12-28 report has not yet been rebuilt from the owner's local saved path artifacts.
+
+
+## 2026-12-28 — Stage 1 EDA_1D completed; research status reconciled
+
+**Execution evidence**
+- The owner ran the standalone EDA_1D against the existing local Parquet series. The resulting report was committed on main as docs/research/EDA_1D_REPORT.md, commit 575f5eaf842331b178637ad95c3f3c07dd8e2d67 (2026-12-27 22:38:43 UTC).
+- GitHub Actions run 52182457402 for that exact commit completed with conclusion success. This validates repository tests; it is not a second run against the owner's local Parquet data.
+- The committed report covers six series, with no invalid dates or closes dropped by this EDA run:
+  - IMOEX: 7,335 one-step returns, 1997-09-23 to 2026-12-26.
+  - MCFTR: 2,540, 2016-11-21 to 2026-12-25.
+  - GOLD/RUB: 3,116, 2013-10-23 to 2026-12-25.
+  - CNY/RUB: 3,446, 2013-04-16 to 2026-12-25.
+  - RGBI: 6,010, 2003-01-04 to 2026-12-26.
+  - RGBITR: 6,005, 2003-01-04 to 2026-12-26.
+- A one-step return is defined as the close-to-close change between consecutive available source observations. The elapsed calendar interval is retained; the step is not guaranteed to equal one calendar day. The report counts intervals longer than three calendar days and does not rescale those returns.
+
+**Empirical findings**
+- Signed-return lag-1 autocorrelation is weak: approximately -0.074 to +0.065 across the six series.
+- Absolute-return lag-1 autocorrelation is positive across all six: approximately 0.276 to 0.399. Squared-return lag-1 autocorrelation is also positive: approximately 0.125 to 0.302.
+- Fixed non-overlapping block RMS remains persistent in the reported samples. Lag-1 block RMS autocorrelation ranges approximately 0.374 to 0.721 for 20-observation blocks.
+- All six one-step distributions are non-Gaussian with substantial excess kurtosis, approximately 13.99 to 177.05. Tail asymmetry differs by instrument; it is not one common market-wide shape.
+- These results support persistent conditional scale / volatility clustering and weak linear directional dependence. They do not establish that standardized innovation shape changes conditionally, do not establish H1, and do not confirm H0.
+
+**Artifact limitations**
+- The committed Markdown report does not include the yearly stability table, extreme-observation table or explicit tail-event counts described in the method document. The method specifies local CSV outputs for these items under data/processed/eda_1d/; those local CSVs are not committed and were not independently inspected in this reconciliation. Do not claim those details are available in the GitHub report.
+- Full-sample tail thresholds used for subperiod crossing shares are retrospective and cannot be treated as point-in-time states.
+- The report's autocorrelations are descriptive; no iid-based significance or independence claims are made.
+- EDA_1D does not construct a PIT panel, future-return targets, conditional volatility states, fit EWMA/GARCH, or run a walk-forward experiment.
+- No dataset refresh, rewrite or repair was performed.
+
+**Decision and next stage**
+- Stage 0 operational definitions/research plan: approved.
+- Stage 1 EDA_1D: completed and committed.
+- Stage 2 Point-in-Time Panel Construction: next. The panel must preserve each series' native observation timestamps rather than forcing a global common-date intersection. Predictors must be computed using information available no later than the row's timestamp; future returns and future realized-volatility targets must remain separate from predictors and be aligned strictly after the cutoff.
+- The approved candidate predictor set is RV5/RV20/RV60/RV240; fixed-grid non-overlapping RV5/RV20 diagnostics; rolling RV20 as a comparison; and fixed, non-trained EWMA variance measurements with half-lives 5/20/60/120. These are candidate measurements, not assumed useful predictors.
+- Stage 2 must report warm-up, per-series valid row counts, target availability by horizon, missingness, elapsed-calendar-gap distribution and first eligible timestamp. The frozen dataset is read-only; no refresh or broad re-audit.
+- H0 versus H1 scale-versus-shape identification is Stage 3, not completed by EDA_1D. It starts only after the PIT panel and target alignment have been specified and checked.
+- The next owner-review deliverable is the bounded PIT panel specification (row clock, target horizons, forward alignment, gap handling and feature formulas). No Stage 2 implementation is authorized merely by the Stage 1 completion record.
