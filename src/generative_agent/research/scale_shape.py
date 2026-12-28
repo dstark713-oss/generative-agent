@@ -198,8 +198,8 @@ def _bootstrap_shape(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Bootstrap chronological (z,state) pairs; state labels are held fixed within pairs."""
     point = _metric_matrix(z, states)
-    contrasts = np.array([point[0] - point[1], point[2] - point[1]])
-    samples = np.full((replicates, 2, 4), np.nan, dtype=np.float64)
+    contrasts = np.array([point[0] - point[1], point[2] - point[1], point[0] - point[2]])
+    samples = np.full((replicates, 3, 4), np.nan, dtype=np.float64)
     rng = np.random.default_rng(seed)
     n = z.size
     for start in range(0, replicates, batch_size):
@@ -230,6 +230,7 @@ def _bootstrap_shape(
                 high = metric
         samples[start:start + count, 0] = low - normal
         samples[start:start + count, 1] = high - normal
+        samples[start:start + count, 2] = low - high
     return contrasts, samples
 
 
@@ -395,7 +396,7 @@ def _analyze_task(
         z, states, int(config["bootstrap_replicates"]), 20, rng_seed,
     )
     tests = []
-    for contrast_idx, contrast in enumerate(("low-normal", "high-normal")):
+    for contrast_idx, contrast in enumerate(("low-normal", "high-normal", "low-high")):
         for metric_idx, metric in enumerate(METRICS):
             samples = boot[:, contrast_idx, metric_idx]
             observed = float(point[contrast_idx, metric_idx])
@@ -407,10 +408,11 @@ def _analyze_task(
             margin = MARGINS[metric]
             p_lower = (1 + np.sum(valid <= -margin)) / (valid.size + 1) if valid.size else np.nan
             p_upper = (1 + np.sum(valid >= margin)) / (valid.size + 1) if valid.size else np.nan
-            tost_p = max(float(p_lower), float(p_upper)) if valid.size else np.nan
+            tost_p = max(float(p_lower), float(p_upper)) if valid.size and contrast_idx < 2 else np.nan
             ci90 = np.quantile(valid, [.05, .95]) if valid.size else (np.nan, np.nan)
             tests.append({
-                "series": series, "scale_spec": spec, "contrast": contrast, "metric": metric,
+                "series": series, "scale_spec": spec, "family": "primary" if contrast_idx < 2 else "secondary_low_high",
+                "contrast": contrast, "metric": metric,
                 "difference": observed, "ci95_low": float(ci_low), "ci95_high": float(ci_high),
                 "p_raw": p, "margin": margin, "tost_p_raw": tost_p,
                 "ci90_low": float(ci90[0]), "ci90_high": float(ci90[1]),
@@ -511,7 +513,7 @@ def run(root: Path, config_path: Path, report_path: Path) -> dict[str, Path]:
         tests["p_holm"] = np.nan
         tests["tost_p_holm"] = np.nan
         for spec in specs:
-            mask = tests.scale_spec == spec
+            mask = (tests.scale_spec == spec) & (tests.family == "primary")
             tests.loc[mask, "p_holm"] = holm_adjust(tests.loc[mask, "p_raw"].to_numpy())
             tests.loc[mask, "tost_p_holm"] = holm_adjust(tests.loc[mask, "tost_p_raw"].to_numpy())
         tests["difference_reject_holm_05"] = tests.p_holm < .05
