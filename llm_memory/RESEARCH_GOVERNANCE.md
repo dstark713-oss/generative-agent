@@ -34,22 +34,21 @@ Every experiment must state:
 - Correct for multiple testing when screening many hypotheses.
 - Separate statistical significance, economic relevance and operational feasibility.
 - Do not promote a model based on one favorable metric.
+- Use fast synthetic smoke tests before long-running calculations. Check shapes, finite values, edge cases, reproducibility, tracebacks and memory estimates before touching a full local run.
+- A successful synthetic test is not a validation result on the owner's local market dataset.
 
 ## Forecast calibration
 
-Forecast horizons: 5, 20, 60, 120 and 240 trading sessions on a single 240-session path.
-
-Review cadence: every five trading sessions.
-
-Candidate scores:
-- Brier score for binary events;
-- CRPS for univariate predictive distributions;
-- Energy and variogram scores for multivariate forecasts;
-- interval/quantile coverage and sharpness;
-- tail-event calibration and conditional severity;
-- calibration broken down by regime, horizon and instrument.
-
-Store forecasts immutably with creation timestamp, data cutoff, model/version, assumptions and target dates.
+- Forecast horizons: 5, 20, 60, 120 and 240 trading sessions on a single 240-session path.
+- Review cadence: every five trading sessions.
+- Candidate scores:
+  - Brier score for binary events;
+  - CRPS for univariate predictive distributions;
+  - Energy and variogram scores for multivariate forecasts;
+  - interval/quantile coverage and sharpness;
+  - tail-event calibration and conditional severity;
+  - calibration broken down by regime, horizon and instrument.
+- Store forecasts immutably with creation timestamp, data cutoff, model/version, assumptions and target dates.
 
 ## Owner objectives
 
@@ -62,6 +61,14 @@ Portfolio objectives are selection criteria, not forecast-training labels:
 
 Risk constraints take priority. If objectives are mutually infeasible, report infeasibility rather than manufacture a solution. No portfolio is certified against MDD constraints without appropriate holdings, dependence, liquidity, gap and stress evidence.
 
+## Artifact and path governance
+
+- Human-readable reports required by the reasoning layer are stored under `docs/reports/` and committed to GitHub.
+- Working Probability Input JSON vintages are stored under `workbench/probability_inputs/`.
+- JSON Schemas and reusable examples live under `schemas/` and `examples/`.
+- Raw market data, large generated path arrays, runtime databases, caches and temporary tables remain local-only under ignored runtime paths.
+- Do not place an artifact needed for reasoning exclusively in a local output directory.
+
 ## Repository workflow and branch policy
 
 - The default working branch is `main`. All repository work must be performed directly on `main` unless the owner explicitly specifies another branch or approves creating one.
@@ -69,3 +76,10 @@ Risk constraints take priority. If objectives are mutually infeasible, report in
 - Do not merge, rebase, cherry-pick or otherwise move work between branches unless the owner has approved that workflow.
 - If the owner has not specified a branch, assume `main`; do not interpret silence as permission to branch.
 - Before any repository write, follow the owner's approval protocol for the specific scope of code or documentation changes.
+
+## CI policy
+
+- GitHub Actions full test workflow is manual-dispatch only; it is not triggered on every push.
+- The normal development gate is fast synthetic smoke tests, followed by targeted/full local tests before long-running real-data calculations.
+- Run the full GitHub workflow at deliberate checkpoints or when an external reproducibility check is useful, not for every small documentation or code commit.
+- CI tests repository fixtures and must never be represented as validation of the owner's local dataset.
