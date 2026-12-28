@@ -52,14 +52,14 @@ Every experiment must state:
 
 ## Owner objectives
 
-Portfolio objectives are selection criteria, not forecast-training labels:
-- CAGR >= 30%;
-- ordinary working-regime MDD < 25%;
-- classified left-tail MDD < 35%;
-- Sharpe > 1 using daily returns, rf=0, annualized by sqrt(252);
-- dynamic MDD tolerance from approximately -15% in extremely adverse regimes to -30% in extremely favorable regimes.
+Portfolio objectives are evaluation dimensions, not forecast-training labels:
+- maximize long-run return subject to an adaptive total-portfolio risk budget;
+- use approximately 25% MDD as the default planning reference, not a hard-coded universal ceiling;
+- a higher drawdown budget (for example, around 30%) may be justified when expected incremental return and risk-adjusted payoff are compelling and pathwise stress evidence supports it;
+- reduce risk or prefer cash when expected reward is too small for the drawdown accepted (for example, a 25% drawdown profile for only 5% expected profit);
+- track CAGR, Sharpe and MDD as outcome metrics, not fixed forecast labels or automatic pass/fail gates.
 
-Risk constraints take priority. If objectives are mutually infeasible, report infeasibility rather than manufacture a solution. No portfolio is certified against MDD constraints without appropriate holdings, dependence, liquidity, gap and stress evidence.
+Risk decisions are situational and must state the expected-return/drawdown trade-off, scenario dependence, pathwise MDD evidence, uncertainty and reasons for increasing or reducing risk. Never silently turn the 25% reference into a hard cap, nor treat permission to exceed it as a default. No portfolio is certified without appropriate holdings, dependence, liquidity, gap and stress evidence.
 
 ## Artifact and path governance
 

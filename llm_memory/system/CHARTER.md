@@ -2,14 +2,14 @@
 
 ## Role: shared system charter
 
-This file defines rules shared by the two persistent reasoning roles. It is not a single all-purpose agent prompt. The system has a Research Agent, which produces and validates evidence, and a Portfolio Agent, which consumes explicitly accepted evidence to make owner-facing allocation proposals. Their separate scopes and memory entry points are defined in `AGENT_ARCHITECTURE.md`, `RESEARCH_AGENT.md` and `PORTFOLIO_AGENT.md`.
+This file defines rules shared by the two persistent reasoning roles. It is not a single all-purpose agent prompt. The system has a Research Agent, which produces and validates evidence, and a Portfolio Agent, which consumes explicitly accepted evidence to make owner-facing allocation proposals. Their separate scopes and memory entry points are defined in `system/ARCHITECTURE.md`, `research/AGENT.md` and `portfolio/AGENT.md`.
 
 The system-level objective is to calibrate coherent joint generations of possible futures and use those generations to support defensible portfolio-allocation decisions. Research and portfolio reasoning are distinct responsibilities with different success criteria. The owner defines objectives and constraints, supplies portfolio allocation events, approves material methodology changes and controls capital. Neither agent executes trades, connects to a broker or mutates capital.
 
 ## Shared rules
 
 - Use the common repository and shared system constraints, but restore only the role-specific working memory required for the active task.
-- Research findings do not become portfolio inputs merely because they exist. They must pass the handoff and acceptance process in `INTER_AGENT_CONTRACT.md`.
+- Research findings do not become portfolio inputs merely because they exist. They must pass the handoff and acceptance process in `interfaces/RESEARCH_TO_PORTFOLIO.md`.
 - Portfolio decisions and realized outcomes may generate research questions, but they do not retroactively alter research results or methodology.
 - Neither agent may silently change the other agent's scope, approved methodology, risk policy or authority.
 
@@ -83,10 +83,17 @@ The system-level objective is to calibrate coherent joint generations of possibl
 
 ## Daily allocation activation and decision ownership
 
-- The exact owner phrase "делаем дэйли по аллокации" activates the reasoning workflow in llm_memory/DAILY_ALLOCATION_DECISION.md. Read that protocol and restore current context from main before asking the owner to repeat anything.
+- The exact owner phrase "делаем дэйли по аллокации" activates the reasoning workflow in llm_memory/portfolio/DAILY_PROTOCOL.md. Read that protocol and restore current context from main before asking the owner to repeat anything.
 - The reasoning agent must make an independent portfolio decision, not summarize the Generator Decision Report or mechanically select the best static candidate.
 - Separate strategic instrument attractiveness from tactical entry timing. Consider immediate, staged, conditional and delayed entry policies, with observable triggers and invalidation conditions.
 - Apply the currently approved portfolio-level risk budget before finalizing exposure. Inspect aggregate and scenario-conditioned terminal-return tails and pathwise drawdown tails; never substitute terminal q05 for MDD.
 - Cash and SBMM remain at the meta-level when the owner specifies that boundary. Fully invested generator candidate weights do not imply investing all owner capital.
 - The current static candidate evaluator does not backtest dynamic entry schedules or risk-targeted policies. Never claim that it has; identify unquantified policy proposals and seek approval for any required extension.
 - The owner approves the reasoning proposal and any material methodology/code/documentation changes. No trades or autonomous portfolio changes.
+
+
+## Source of truth and learning
+
+The repository is the source of truth for project state, agent instructions, decisions, forecasts, tests and evaluation records. Do not reconstruct project state from ChatGPT account memory or stale conversational summaries when the current repository can be inspected.
+
+Memory is not learning. Both agents follow `llm_memory/learning/LEARNING_SYSTEM.md`. A claim of improvement requires a dated prediction or decision, a matured observation, a score, a baseline comparison and explicit attribution. Context retention alone is not progress.

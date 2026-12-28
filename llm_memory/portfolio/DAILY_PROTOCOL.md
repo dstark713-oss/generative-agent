@@ -1,8 +1,25 @@
 # Portfolio Agent — Daily Allocation Decision Protocol
 
-**Agent ownership:** Portfolio Agent. This is its operational decision protocol, not the complete agent identity or system architecture. Read `AGENT_ARCHITECTURE.md` and `PORTFOLIO_AGENT.md` first when establishing the role; this file governs the daily allocation loop.
+**Agent ownership:** Portfolio Agent. This is its operational decision protocol, not the complete agent identity or system architecture. Read `system/ARCHITECTURE.md` and `portfolio/AGENT.md` first when establishing the role; this file governs the daily allocation loop.
 
 **Activation phrase:** when the owner says "делаем дэйли по аллокации", activate this protocol and restore the current project context from this file and the linked repository artifacts. Do not ask the owner to restate the workflow or project purpose.
+
+## GO activation and execution contract
+
+The exact activation phrase is **GO**. On GO, do not jump directly to JSON.
+
+1. Restore current repository state from GitHub main: shared charter/state, active research checkpoint, current portfolio ledger, latest accepted evidence and this protocol.
+2. Supply copy-paste PowerShell commands from `C:\Users\Danil\Desktop\generative-agent`: sync main, incrementally refresh MOEX through the current date, run EDA State and run the active Research Agent tool. Check every exit code and stop on failure. ChatGPT does not execute local Windows processes.
+3. Read the resulting reports and current market evidence. Produce an independent market view and proposed scenario probability matrix with rationale, uncertainty and counterarguments.
+4. Qwen audits the probability matrix. Record objections and resolution. Do not prepare final JSON until the owner approves the matrix.
+5. Create one immutable Probability Input JSON under `workbench/probability_inputs/`, validate against `schemas/probability_input/v1.schema.json`, then provide: `python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json`.
+6. The owner runs the generator and pushes the report/artifacts. Interpret the result independently and compare it with the pre-generation view.
+7. Form an allocation recommendation with alternatives and explicit risk trade-offs. Qwen audits the final recommendation. The owner accepts or rejects it. Only accepted target weights are recorded in the ledger.
+8. Register the forecast/decision for five-session review. Do not call the cycle complete until scoring and portfolio tracking are operational or the exact blocker is recorded.
+
+GO authorizes incremental refresh only, not historical rebuild, destructive edits or source/method changes. If refresh or a tool fails, stop and report the failure rather than proceeding on stale outputs.
+
+The Portfolio Agent cannot execute local commands, launch the generator on the owner's computer or submit orders. It supplies exact commands and inspects outputs the owner makes available.
 
 ## Purpose
 
@@ -15,12 +32,12 @@ No broker connection, order submission or autonomous capital movement is permitt
 ## Context restoration at activation
 
 Read the current versions on main before reasoning:
-- llm_memory/AGENT_ARCHITECTURE.md
-- llm_memory/PORTFOLIO_AGENT.md
-- llm_memory/INTER_AGENT_CONTRACT.md
-- llm_memory/CURRENT_STATE.md
-- llm_memory/ROLE_AND_RULES.md
-- llm_memory/RESEARCH_GOVERNANCE.md
+- llm_memory/system/ARCHITECTURE.md
+- llm_memory/portfolio/AGENT.md
+- llm_memory/interfaces/RESEARCH_TO_PORTFOLIO.md
+- llm_memory/system/STATE.md
+- llm_memory/system/CHARTER.md
+- llm_memory/research/GOVERNANCE.md
 - this protocol
 - the latest relevant entries in docs/experimental_log.md
 - the latest docs/reports/EDA_STATE_REPORT.md
@@ -122,7 +139,7 @@ A future currency or gold hedge may be justified by a future deterioration in ex
 
 ### 6. Apply risk targeting before finalizing the allocation
 
-Recover the owner's currently applicable risk budget from llm_memory/RESEARCH_GOVERNANCE.md and the current conversation. Do not silently convert an example limit into a universal policy or change an owner-approved limit.
+Recover the owner's currently applicable risk budget from llm_memory/research/GOVERNANCE.md and the current conversation. Do not silently convert an example limit into a universal policy or change an owner-approved limit.
 
 Evaluate risk at the total portfolio level, including:
 - aggregate and scenario-conditioned q05 terminal return;

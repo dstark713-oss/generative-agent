@@ -6,13 +6,13 @@ Updated: 2026-12-28
 
 The project uses two persistent reasoning roles with separate operational memories: Research Agent and Portfolio Agent. They share one repository, common system rules and versioned evidence, but have different responsibilities and success criteria. This is a logical separation of agent configurations and memory, not yet two independently deployed runtimes or autonomous processes.
 
-- Architecture index: `llm_memory/AGENT_ARCHITECTURE.md`.
-- Research role: `llm_memory/RESEARCH_AGENT.md`.
-- Portfolio role: `llm_memory/PORTFOLIO_AGENT.md`.
-- Handoff contract: `llm_memory/INTER_AGENT_CONTRACT.md`.
-- Shared system charter: `llm_memory/ROLE_AND_RULES.md`.
+- Architecture index: `llm_memory/system/ARCHITECTURE.md`.
+- Research role: `llm_memory/research/AGENT.md`.
+- Portfolio role: `llm_memory/portfolio/AGENT.md`.
+- Handoff contract: `llm_memory/interfaces/RESEARCH_TO_PORTFOLIO.md`.
+- Shared system charter: `llm_memory/system/CHARTER.md`.
 
-The Research Agent produces and validates evidence and model releases. The Portfolio Agent consumes only explicitly accepted evidence and makes owner-facing allocation proposals under `llm_memory/DAILY_ALLOCATION_DECISION.md`. Neither role can execute trades or change owner constraints.
+The Research Agent produces and validates evidence and model releases. The Portfolio Agent consumes only explicitly accepted evidence and makes owner-facing allocation proposals under `llm_memory/portfolio/DAILY_PROTOCOL.md`. Neither role can execute trades or change owner constraints.
 
 ## Project role
 
@@ -64,7 +64,7 @@ Generative Agent's system-level objective is to calibrate coherent joint future-
 
 ## Daily portfolio workflow
 
-This workflow belongs to the Portfolio Agent. The phrase "делаем дэйли по аллокации" activates llm_memory/DAILY_ALLOCATION_DECISION.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
+This workflow belongs to the Portfolio Agent. The phrase "делаем дэйли по аллокации" activates llm_memory/portfolio/DAILY_PROTOCOL.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
 
 The allocation ledger remains separate recordkeeping. First allocation event requires initial capital and currency. Later events require only date and target weights summing to one. The ledger database, NAV and reports are local-only under data/daily/. Cash flows are recorded separately. Stale price marks are explicitly exposed with age; missing initial prices fail closed.
 
@@ -98,3 +98,19 @@ The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuil
 - Six focused synthetic tests cover causal thresholds, target alignment, block preservation, CRPS/quantile scoring, deterministic Holm/bootstrap and sequential-versus-parallel equality. The owner reported 6 passed with 10 warnings. Warning review concluded that the warnings are consistent with empty/all-NaN bootstrap slices in small synthetic fixtures; they were not patched. No CI pass is claimed; the repository workflow is manual-dispatch only.
 - Current owner-side checkpoint: the frozen-data `python scripts/research/run_scale_shape.py` execution is in progress. The generated `docs/research/SCALE_SHAPE_REPORT.md` has not yet been received/committed. Do not mark Stage 3A complete or begin Stage 3B until the report is reviewed and the gate is explicitly closed.
 - Stage 3B remains gated on Stage 3A evidence. This is not a strategy backtest; PBO is not calculated.
+
+
+## Learning system status — 2026-12-28
+
+Existing components found:
+- Forecast scorer: `scripts/daily/forward_test.py`, `src/generative_agent/daily/forward_tester.py`; local DB `data/daily/forward_test.sqlite`; score CSV `data/daily/score_summary.csv`.
+- Portfolio ledger: `scripts/daily/record_allocation.py`, `src/generative_agent/daily/portfolio_ledger.py`; local DB `data/daily/portfolio.sqlite`; NAV `data/daily/portfolio/portfolio_nav.csv`.
+- Portfolio analyzer: `scripts/daily/analyze_portfolio.py`, `src/generative_agent/daily/portfolio_analyzer.py`; reports `data/daily/portfolio_report/`.
+
+Open blockers:
+1. Forward scorer accepts Probability Input v0 only, while current generator input is v1. Implement and test v1 scoring before claiming current v1 forecasts are scored.
+2. Current analyzer's four-leg basket uses RGBITR; owner-defined basket is MCFTR / RGBI / CNY-RUB / RUB gold, 25% each. Correct and test it before using the benchmark scorecard.
+3. No verified scheduled five-session orchestration or complete immutable agent-decision log was found. Existing scripts are a foundation, not a finished learning loop.
+4. The local SQLite stores, NAV and current Parquet dataset have not been inspected in this documentation change. Their presence and state must be checked locally.
+
+Research pseudo-RL prioritizes future research using statistical predictive quality and economic usefulness. Portfolio learning separately measures forecast accuracy and allocation results versus the four-leg reference. The active research checkpoint remains Stage 3A scale-shape unless a newer committed report or owner result supersedes it.
