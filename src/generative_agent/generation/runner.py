@@ -311,6 +311,8 @@ def run_generator(
     markdown_report = report_dir / f"{run_id}-decision.md"
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
-    json_report.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    log_only_fields = {"portfolio_metrics", "asset_distributions", "dependence_summary", "scenario_summary", "input_limitations"}
+    run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
+    json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")
     return metadata
