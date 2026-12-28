@@ -530,7 +530,7 @@ def build_report(
         "", _md_table(tests), "", "## Distribution distances", "", _md_table(distances), "",
         "Wasserstein-1 is descriptive effect-size context, not a hypothesis test.", "",
         "## Mandatory prequential evaluation (primary HL20)", "",
-        "At each origin, forecasts use only prior standardized innovations. The scale-only baseline uses the pooled archive; conditional-shape uses the current state's archive and is unavailable below 250 observations. Both are scored on common origins. Positive improvement means lower loss for conditional-shape.",
+        "At each origin, forecasts use only prior standardized innovations. The scale-only baseline uses the pooled archive; conditional-shape uses the current state's archive and is unavailable below 250 observations. Paired loss differences use common origins; calibration coverage is reported on each model's available origins. Positive improvement means lower loss for conditional-shape.",
         "", _md_table(scores), "",
         "The table above includes paired loss improvements and empirical q05/q50/q95 coverage for both forecasts. Paired uncertainty is reported for moving-block lengths 10, 20 and 40.", "",
         "The full-sample result describes conditional shape. A claim of predictive value additionally requires a chronological prequential improvement with uncertainty and no material calibration deterioration. Descriptive shape differences alone do not establish forecasting utility.", "",
