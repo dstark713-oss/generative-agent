@@ -122,7 +122,8 @@ def test_quantile_bridge_preserves_unforecasted_diagnostic_series():
     raw = moving_block_bootstrap(
         sample_panel(), 200, 20, 5, np.random.default_rng(23), chunk_size=64,
     )
-    panel = np.column_stack([raw, np.linspace(-0.01, 0.01, 20)[None, :].repeat(200, axis=0)])
+    diagnostic = np.linspace(-0.01, 0.01, 20)[None, :].repeat(200, axis=0)
+    panel = np.concatenate([raw, diagnostic[:, :, None]], axis=2)
     bridged = quantile_bridge(panel, ["a", "b", "imoex"], forecast_paths())
     assert np.array_equal(bridged[:, :, 2], panel[:, :, 2])
     assert np.isfinite(bridged).all()
