@@ -748,3 +748,19 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - Stage 0 verification: open.
 - First development WF: not started.
 - No generator code beyond the already committed Qwen-audit patches, no Probability Input schema change, no data mutation, no portfolio-policy change and no production promotion are authorized by this journal entry.
+
+
+## 2026-12-29 — Memory and documentation structure corrected
+
+**Change**
+- Moved the append-only project chronology to `docs/JOURNAL.md`; `docs/` root is reserved for this journal.
+- Moved daily technical operations guidance to `docs/operations/DAILY_OPERATIONS.md`.
+- Established `llm_memory/portfolio/CURRENT_STATE.md` as the canonical quick-read record for the owner-approved portfolio and model/test portfolio.
+- Moved the dated portfolio decision to `llm_memory/portfolio/decisions/2026-12-29.md`.
+- Moved the dated collaboration/decision learning episode to `llm_memory/learning/episodes/2026-12-29.md`.
+- Categorized the generator audit under `docs/reports/audits/`.
+
+**Governance**
+- `llm_memory/README.md` defines load order and canonical ownership.
+- Current state, historical decision rationale and chronology are separate records.
+- Older research checkpoint instructions were superseded by the owner override in `llm_memory/system/STATE.md`; no research sprint is active without new owner approval.

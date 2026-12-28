@@ -148,3 +148,16 @@ Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the compact, reconciled project
 - Reserve a chronological sealed final period for the one post-tuning WF; purge 240 source observations at the boundary. If support is insufficient, report UNRESOLVED rather than changing the split after seeing results.
 - One consolidated fine-tuning iteration is permitted for the current generator. The second WF closes that path with GO/DEAD/UNRESOLVED; no further tuning.
 - The one-JSON generator interface and frozen dataset remain unchanged.
+
+
+## Owner override — 2026-12-29 (authoritative)
+
+This section supersedes any older research-checkpoint or execution instructions above when they conflict.
+
+- Stage 4 Pass A is closed **UNRESOLVED**.
+- There is no active research sprint and no next sprint has been approved.
+- Do not proceed to Stage 4 Pass B, Stage 5, Stage 6 or Generator Validation & Model Selection unless the owner explicitly approves a new checkpoint.
+- Do not run the old `run_scale_shape.py` command from an earlier daily-operations block as an active research task.
+- No background monitoring or autonomous work is authorized. Work proceeds only when the owner starts the relevant task.
+- The frozen research dataset remains unchanged. Do not refresh it without explicit, task-specific owner authorization.
+- Portfolio current state is maintained separately in `llm_memory/portfolio/CURRENT_STATE.md`. Read that file for the owner-approved live allocation; do not infer holdings from historical generator candidates.

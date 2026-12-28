@@ -17,7 +17,7 @@ The exact activation phrase is **GO**. On GO, do not jump directly to JSON.
 7. Form an allocation recommendation with alternatives and explicit risk trade-offs. Qwen audits the final recommendation. The owner accepts or rejects it. Only accepted target weights are recorded in the ledger.
 8. Register the forecast/decision for five-session review. Do not call the cycle complete until scoring and portfolio tracking are operational or the exact blocker is recorded.
 
-GO authorizes incremental refresh only, not historical rebuild, destructive edits or source/method changes. If refresh or a tool fails, stop and report the failure rather than proceeding on stale outputs.
+GO does not by itself authorize a data refresh or research sprint. Historical rebuilds, incremental refreshes, destructive edits, source/method changes and new research checkpoints require explicit task-specific owner authorization. If an authorized command fails, stop and report the failure rather than proceeding on stale outputs.
 
 The Portfolio Agent cannot execute local commands, launch the generator on the owner's computer or submit orders. It supplies exact commands and inspects outputs the owner makes available.
 
@@ -39,11 +39,11 @@ Read the current versions on main before reasoning:
 - llm_memory/system/CHARTER.md
 - llm_memory/research/GOVERNANCE.md
 - this protocol
-- the latest relevant entries in docs/experimental_log.md
+- the latest relevant entries in docs/JOURNAL.md
 - the latest docs/reports/EDA_STATE_REPORT.md
 - the latest Generator Decision Report under docs/reports/generator/
 - the exact Probability Input JSON used by that generator run
-- relevant current portfolio/ledger state supplied by the owner or available local artifacts
+- `llm_memory/portfolio/CURRENT_STATE.md`, plus current local ledger state if the task requires NAV-level analysis
 - current, timestamped market and macro news sources
 
 Use the repository's latest committed state, not stale conversational assumptions. Recover prior owner-approved constraints and unresolved decisions. Do not ask for information already present in these sources.
