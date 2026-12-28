@@ -39,7 +39,7 @@ Read:
 
 Portfolio-specific context is not part of the default research context. Consult it only when the research question explicitly concerns portfolio policy or decision feedback.
 
-## Active research checkpoint: Stage 4 closed; next sprint not yet approved
+## Active research checkpoint: Generator Validation & Model Selection (approved plan; implementation not started)
 
 Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the current project, EDA evidence, generator boundary and research-stage history. Use `docs/experimental_log.md` as the full chronological record and follow linked methods/reports for detailed evidence.
 
@@ -48,9 +48,9 @@ Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the current project, EDA eviden
 - Stage 3A scale-versus-standardized-shape: complete, outcome unresolved. The full-sample tests established neither conditional-shape H1 nor practical equivalence. The bond-domain prequential CRPS result was exploratory, with mixed quantile-loss evidence.
 - Stage 4 Pass A: complete, verdict **UNRESOLVED**. High/extreme RGBI support was grade D; primary prequential CRPS interval crossed zero; q05 loss/calibration and continuous-rank diagnostics did not show a coherent advantage. Do not start Pass B, Stage 5 or Stage 6 on this evidence.
 - RGBI/RGBITR are related representations, never independent replications or pooled support.
-- The next research sprint must be a distinct hypothesis grounded in completed EDA and stage outcomes. Candidate directions may improve agent knowledge, produce a read-only research tool, or improve the generator model while preserving the one-Probability-Input-JSON interface. No candidate is approved until its evidence, hypothesis, comparison baseline, support requirements, stop rules and deliverable are agreed with the owner.
+- The approved next sprint is Generator Validation & Model Selection, specified in `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`. Current checkpoint: Stage 0 verification of the already patched Qwen-audit defects. Then run the first development WF audit of unconditional moving-block Monte Carlo versus the current generator supplied by a causal scale-only PIT proxy.
 
-No new JSON field, generator change, Portfolio Agent policy change, data mutation or production promotion is authorized by this status.
+The plan authorizes documentation and the defined research sequence only. Any new code changes must be separately scoped and approved at the relevant checkpoint. No Probability Input schema change, Portfolio Agent policy change, data mutation or production promotion is authorized.
 
 ## Working style and execution contract
 
@@ -95,3 +95,16 @@ Every completed research run must be eligible for later scoring against its pred
 
 
 - Final Pass A GO gate additionally requires directionally consistent continuous-rank diagnostics across the three scale specifications. Paired prequential intervals cover raw and standardized CRPS and q05/q50/q95 quantile losses at blocks 10/20/40; summary losses and coverage use common origins only.
+
+
+## Generator Validation & Model Selection — approved 2026-12-29
+
+- Method and decision gates: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Stage 0: verify the two Qwen-audit fixes already present on `main`; local tests and post-fix generator execution remain pending evidence.
+- Stage 1: development WF compares unconditional aligned moving-block Monte Carlo with the current generator using a causal, single-scenario, EWMA-HL20 scale-only proxy Probability Input.
+- Primary horizons 5/20; 60 secondary; 120/240 exploratory unless effective support permits stronger claims.
+- The proxy builder is tested separately from the generator. It must use only matured history and past-only features at each origin. The generator still receives exactly one Probability Input JSON.
+- Evaluation uses CRPS/quantile loss, randomized PIT, Berkowitz, Ljung–Box, Kupiec POF, Brier, Energy/Variogram Scores and path/stylized-fact diagnostics. Do not treat any single p-value or score as a universal pass.
+- The existing generator has one consolidated fine-tuning iteration. A second WF on a sealed chronological holdout produces GO/DEAD/UNRESOLVED. No additional tuning of that implementation after the second WF.
+- Statistical-model alternatives (ARMA-GARCH, FHS, KDE/copulas, GARCH-EVT-Vine, scenario trees/moment matching) are a separate program if the current path is closed. HMM and yield-curve work remain deferred.
+- No implementation, schema, data or production change is authorized merely by committing this plan.

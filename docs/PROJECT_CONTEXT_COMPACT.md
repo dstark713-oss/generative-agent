@@ -2,8 +2,8 @@
 
 **Purpose:** compact LLM handoff for project reasoning. This document summarizes decisions and evidence; it does not replace the append-only `docs/experimental_log.md`, approved methods, source reports or schemas. When a detailed result matters, follow the linked primary artifact.
 
-**State date:** 2026-12-28  
-**Research status:** Stage 4 Pass A closed as **UNRESOLVED**. No next sprint is approved yet.
+**State date:** 2026-12-29  
+**Research status:** Stage 4 Pass A closed as **UNRESOLVED**. Generator Validation & Model Selection design is approved; Stage 0 bug verification is the active checkpoint.
 
 ## 1. Mission and system boundary
 
@@ -161,3 +161,16 @@ No new generator input universe or production behavior is authorized by this con
 - Conditional evidence: `REGIMES_TAILS_METHOD.md`, `REGIMES_TAILS_SYNTHESIS.md`, `PIT_PANEL_METHOD.md`, `PIT_PANEL_REPORT.md`, `SCALE_SHAPE_METHOD.md`, `SCALE_SHAPE_REPORT.md`.
 - Stage 4: `STAGE4_METHOD.md`, `STAGE4_PASS_A_IMPLEMENTATION.md`, `STAGE4_PASS_A_REPORT.md`.
 - Decision history: `docs/experimental_log.md`; role context: `llm_memory/research/AGENT.md`, `llm_memory/system/STATE.md`.
+
+
+## 8. Generator Validation & Model Selection — approved plan (2026-12-29)
+
+- Active method: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Current generator remains an unvalidated engineering baseline. Qwen's two confirmed defects (chunk-specific quantile knots and unbounded outer-tail extrapolation) are patched on `main`; regression tests and a post-fix generator run remain unverified locally.
+- Research objective: validate the complete PIT proxy-builder → one Probability Input JSON → generator → realized outcomes chain against an unconditional multivariate moving-block Monte Carlo baseline.
+- Stage 0 verifies existing fixes and hard invariants. Stage 1 runs the first development WF audit. The proxy v0 is intentionally scale-only: causal EWMA HL20, past-only 756-observation reference, one neutral scenario, expanding matured horizon-return quantiles scaled around their median. No full-sample state labels or future data.
+- Primary decision horizons are 5/20; 60 secondary; 120/240 exploratory unless support is adequate. Primary generated universe is MCFTR, RGBITR, CNY/RUB and gold/RUB. Related index representations are not independent replications.
+- Metrics include marginal CRPS/quantile loss, randomized PIT, Berkowitz, Ljung–Box, Kupiec POF, Brier, joint Energy/Variogram Scores, stylized facts, pathwise drawdown and horizon/moment consistency. Each metric has a distinct diagnostic role; non-rejection alone is not proof of calibration.
+- GO requires hard invariants, >=2% primary CRPS skill with paired 95% block interval above zero, no material joint-score/calibration/path contradiction and stable support. DEAD requires affirmative evidence of material failure or practical equivalence with adequate support. Otherwise UNRESOLVED.
+- Existing generator receives exactly one consolidated fine-tuning iteration, followed by one second WF on a sealed chronological holdout. No further tuning after that WF. Alternative statistical models form a separate research program with their own validation.
+- HMM and zero-coupon yield curve remain backlog. No code beyond already committed bug fixes, no Probability Input schema change, no data mutation or production promotion is authorized by the plan.

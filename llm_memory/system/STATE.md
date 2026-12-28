@@ -1,6 +1,6 @@
 # Current State
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Project and agent architecture
 
@@ -128,7 +128,23 @@ Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the compact, reconciled project
 - Stage 3A scale-versus-standardized-shape: complete, unresolved. Neither H1 nor practical equivalence was established; bond CRPS findings remain exploratory.
 - Stage 4 Pass A: complete, **UNRESOLVED**. Owner-data report: `docs/research/STAGE4_PASS_A_REPORT.md`. The high/extreme RGBI states have grade D support; primary CRPS interval crosses zero; q05 loss/calibration and continuous-rank diagnostics do not establish utility.
 - Stage 4 Pass A does not authorize Pass B, Stage 5 or Stage 6. No approved next research sprint exists yet.
-- Any next sprint must be a distinct EDA-grounded hypothesis, with explicit baseline, point-in-time controls, support requirements, uncertainty, stop/acceptance rules and a concrete agent-knowledge/tool/model deliverable.
-- Preserve the frozen dataset. No Probability Input, generator, portfolio-policy or production changes are authorized by the current research result.
+- The approved next research sprint is Generator Validation & Model Selection; method and decision gates are in `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Active checkpoint: Stage 0 verification of the two Qwen-audit generator fixes already present on `main`. Tests and a post-fix local generator run remain unverified.
+- Next: development WF audit comparing unconditional multivariate moving-block Monte Carlo with the current generator driven by a causal, scale-only PIT proxy Probability Input. The proxy builder and generator are evaluated as separate layers.
+- The current generator has one consolidated fine-tuning iteration, then one second WF on a sealed chronological holdout. GO/DEAD/UNRESOLVED is decided from predeclared proper scores, calibration, joint dependence and path diagnostics. No further tuning after that second WF.
+- If the current path is rejected, statistical model development is a separate program with its own validation. HMM and yield-curve inputs remain deferred.
+- Preserve the frozen dataset. No Probability Input schema, portfolio-policy or production changes are authorized by this plan.
 - Current generator remains an engineering baseline using scenario-conditioned multivariate moving-block bootstrap plus a marginal quantile bridge. It is not yet a calibrated future model. The generator's only external run input remains one validated Probability Input JSON.
 - Portfolio Search/optimizer and dynamic pathwise policy evaluation remain unimplemented; current v1 evaluates owner/reasoning-supplied static candidates only.
+
+
+## Generator Validation & Model Selection — active checkpoint (2026-12-29)
+
+- Approved method: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Current main baseline at approval: `25c64720ec5c0f0429908857304073d0431b2228`.
+- Qwen audit fixes are present in code: scenario-wide quantile knots and bounded outer-tail mapping. Regression tests and a post-fix generator run are not yet verified.
+- First checkpoint is Stage 0 verification. No unrelated refactor or data refresh.
+- Stage 1 compares unconditional joint moving-block Monte Carlo with current conditional generator using a causal scale-only PIT proxy, on expanding development WF origins.
+- Reserve a chronological sealed final period for the one post-tuning WF; purge 240 source observations at the boundary. If support is insufficient, report UNRESOLVED rather than changing the split after seeing results.
+- One consolidated fine-tuning iteration is permitted for the current generator. The second WF closes that path with GO/DEAD/UNRESOLVED; no further tuning.
+- The one-JSON generator interface and frozen dataset remain unchanged.

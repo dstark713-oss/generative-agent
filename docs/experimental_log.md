@@ -718,3 +718,33 @@ Required reporting correction:
 This is a reporting requirement, not authorization to change the generator universe or production behavior. Scenario-conditioned forecasts for IMOEX and RGBI require a separately approved Probability Input and generator run. The current local saved path arrays can support standalone outputs only for the four series already generated.
 
 The prior recommendation of 25/25/25/25 was premature because it relied on portfolio aggregates without first reviewing the instrument-level evidence. Reassess allocation only after the missing instrument-level report is available.
+
+
+## 2026-12-29 — Generator Validation & Model Selection design approved
+
+**Owner decision**
+- The current generator must be validated before further reliance or feature tuning. It was assembled quickly, had not completed a walk-forward validation, and Qwen's audit identified two confirmed implementation defects.
+- The owner approved a research program to compare unconditional Monte Carlo with the current generator driven by a causal EDA-derived proxy Probability Input, audit both the input-building tool and generator, then choose between one bounded improvement of the current engine or a separate statistical-model program.
+- Fine-tuning budget clarified: exactly **one consolidated fine-tuning iteration** for the current generator. This is not a one-WF cap for the entire project. After that iteration, run the second WF and issue a final verdict for that implementation. No further tuning after the second WF.
+
+**Current implementation facts**
+- Qwen's two confirmed defects are already patched on `main`: quantile knots are estimated on the complete scenario ensemble rather than separately per path chunk; unbounded linear extrapolation beyond empirical q05/q95 is replaced by bounded mapping to target outer knots with diagnostics.
+- The patch is not yet locally verified: regression tests and a post-fix generator run remain pending. The Qwen audit also lists unresolved structural limitations; the patch is not a calibrated forecast-model release.
+
+**Approved research design**
+- Method: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Stage 0 verifies existing fixes and hard invariants without unrelated refactoring or data mutation.
+- Stage 1 uses an expanding-window development WF to compare unconditional aligned multivariate moving-block Monte Carlo against the current conditional generator.
+- The proxy builder is tested separately. Proxy v0 is deliberately minimal: past-only EWMA HL20, a past-only 756-observation reference, one neutral scenario and expanding empirical matured horizon-return quantiles scaled around their median. It is not a narrative model or a claim that EDA features are predictive.
+- The generator continues to receive exactly one Probability Input JSON. No new schema fields or secondary inputs are introduced.
+- Primary horizons are 5/20, 60 is secondary, and 120/240 are exploratory unless effective support justifies stronger inference. Primary universe is MCFTR, RGBITR, CNY/RUB and gold/RUB; related representations are not independent replications.
+- Metrics: marginal CRPS and quantile loss; randomized PIT; Berkowitz; Ljung–Box; Kupiec POF; Brier; joint Energy and Variogram Scores; stylized-fact/path diagnostics; moment and horizon aggregation consistency.
+- A 2% relative primary CRPS skill is the provisional minimum practically useful effect. GO also requires a paired 95% block-bootstrap interval above zero and no material calibration/joint/path contradiction. DEAD requires affirmative evidence of failure or practical equivalence with adequate support. Otherwise UNRESOLVED. Non-significance alone is not DEAD.
+- Chronological development/sealed split is required. Reserve the latest 20% of eligible origins for final confirmation and purge at least 240 source observations at the boundary. If the sealed segment lacks support, keep the relevant verdict UNRESOLVED.
+- If the current generator is rejected after its one permitted iteration, close that path. ARMA-GARCH, FHS, KDE/copulas, GARCH-EVT-Vine and scenario-tree/moment-matching candidates belong to a separate program with their own WF validation. HMM and yield-curve work are deferred.
+
+**Checkpoint status**
+- Research design and documentation: approved.
+- Stage 0 verification: open.
+- First development WF: not started.
+- No generator code beyond the already committed Qwen-audit patches, no Probability Input schema change, no data mutation, no portfolio-policy change and no production promotion are authorized by this journal entry.
