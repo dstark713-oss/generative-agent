@@ -14,6 +14,13 @@ class ForwardTesterTests(unittest.TestCase):
    source,store=Path(tmp)/"f.json",Path(tmp)/"scores.sqlite"; source.write_text(json.dumps(payload),encoding="utf-8")
    self.assertEqual(ingest_forecast(source,store),"f1"); payload["as_of"]="2026-01-01T00:00:00Z"; source.write_text(json.dumps(payload),encoding="utf-8")
    with self.assertRaisesRegex(ValueError,"immutable"): ingest_forecast(source,store)
+ def test_accepts_v1_contract_with_portfolio_variants(self):
+  payload=valid_payload("f_v1"); payload["contract_version"]="v1"
+  payload["portfolio_variants"]=[{"portfolio_id":"balanced","weights":{"imoex":0.7,"CASH":0.3}}]
+  with tempfile.TemporaryDirectory() as tmp:
+   source,store=Path(tmp)/"f.json",Path(tmp)/"scores.sqlite"; source.write_text(json.dumps(payload),encoding="utf-8")
+   self.assertEqual(ingest_forecast(source,store),"f_v1")
+
  def test_rejects_bad_probability_sum(self):
   payload=valid_payload("f2"); payload["scenarios"][0]["probability"]=0.8; payload["probability_checks"]["scenario_probability_sum"]=0.8
   with tempfile.TemporaryDirectory() as tmp:

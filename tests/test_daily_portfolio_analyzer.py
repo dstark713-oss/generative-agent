@@ -19,6 +19,19 @@ class PortfolioAnalyzerTests(unittest.TestCase):
    self.assertAlmostEqual(float(r.iloc[0]),0.0,places=8)
    self.assertAlmostEqual(float(r.iloc[1]),0.1,places=8)
 
+ def test_equal_weight_reference_uses_owner_defined_four_legs(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp); data=root/"data"; data.mkdir(); out=root/"out"
+   dates=["2025-01-02","2025-01-03","2025-01-06","2025-01-07"]
+   series={"mcftr":[100.,101.,102.,103.],"rgbi":[100.,100.5,101.,101.5],"cny_rub":[10.,10.1,10.2,10.3],"gold_rub":[5000.,5050.,5100.,5150.]}
+   for name,values in series.items():
+    pd.DataFrame({"begin":dates,"close":values}).to_parquet(data/f"{name}_candles.parquet",index=False)
+   pd.DataFrame({"date":dates,"nav":[100.,101.,102.,103.]}).to_csv(root/"nav.csv",index=False)
+   result=analyze_portfolio(root/"nav.csv",data,out)
+   self.assertIn("EqualWeight_4Series",result["independent_native_history_metrics"])
+   self.assertIn("EqualWeight_4Series",result["portfolio_window_comparisons"])
+   self.assertEqual(result["independent_native_history_metrics"]["EqualWeight_4Series"]["observations"],3)
+
  def test_late_starting_asset_keeps_its_own_history(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp); data=root/"data"; data.mkdir(); out=root/"out"

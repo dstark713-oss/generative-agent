@@ -73,11 +73,13 @@ def ingest_forecast(forecast_path: Path, store_path: Path) -> str:
     required = {"contract_version","forecast_id","created_at","as_of","horizons_sessions","universe","scenarios"}
     missing = required - payload.keys()
     if missing: raise ValueError(f"Forecast missing required fields: {sorted(missing)}")
-    if payload["contract_version"] != "v0": raise ValueError("Only probability_input contract v0 is supported")
-    schema_path = Path(__file__).resolve().parents[3] / "schemas/probability_input/v0.schema.json"
+    contract_version = payload["contract_version"]
+    if contract_version not in {"v0", "v1"}:
+        raise ValueError(f"Unsupported probability_input contract version: {contract_version}")
+    schema_path = Path(__file__).resolve().parents[3] / f"schemas/probability_input/{contract_version}.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(payload), key=lambda e: list(e.path))
-    if errors: raise ValueError(f"Forecast does not satisfy probability-input v0 schema: {errors[0].message}")
+    if errors: raise ValueError(f"Forecast does not satisfy probability-input {contract_version} schema: {errors[0].message}")
     probability_sum = sum(float(s["probability"]) for s in payload["scenarios"])
     if not math.isclose(probability_sum, 1.0, abs_tol=1e-6): raise ValueError(f"Scenario probabilities sum to {probability_sum}, not 1")
     if any(float(s["probability"]) < 0 for s in payload["scenarios"]): raise ValueError("Scenario probabilities cannot be negative")
