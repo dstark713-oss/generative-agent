@@ -454,40 +454,39 @@ def decide_verdict(
     ]
     adequate = bool(len(primary_support) == 4 and (primary_support.support_grade.isin(["A", "B"])).all())
     primary_eq = equivalence[equivalence.series == "rgbi"]
-    primary_crps = score_ci[(score_ci.series == "rgbi")
-                            & (score_ci.scheme == "primary_50_80_95")
-                            & (score_ci.metric == "crps_raw")]
-    utility_available = bool(len(primary_crps) and primary_crps.ci95_low.notna().any())
+    screen_crps = score_ci[(score_ci.series == "rgbi")
+                           & (score_ci.metric == "crps_raw")]
+    utility_available = bool(len(screen_crps) and screen_crps.ci95_low.notna().any())
 
     def tail_comparison_ok(require_no_advantage: bool) -> bool:
-        subset = score_summary[(score_summary.series == "rgbi")
-                               & (score_summary.scheme == "primary_50_80_95")]
+        subset = score_summary[score_summary.series == "rgbi"]
         if subset.empty:
             return False
         for spec in SCALE_SPECS:
-            rows = subset[subset.scale_spec == spec].set_index("model")
-            if not {"scale_only", "conditional_shape"}.issubset(rows.index):
-                return False
-            baseline, conditional = rows.loc["scale_only"], rows.loc["conditional_shape"]
-            for metric, nominal in (("q05", .05), ("q95", .95)):
-                base_loss = baseline[f"mean_{metric}_loss_raw"]
-                cond_loss = conditional[f"mean_{metric}_loss_raw"]
-                base_cal = abs(baseline[f"mean_{metric}_coverage"] - nominal)
-                cond_cal = abs(conditional[f"mean_{metric}_coverage"] - nominal)
-                if not np.isfinite([base_loss, cond_loss, base_cal, cond_cal]).all():
+            for scheme in SCHEMES:
+                rows = subset[(subset.scale_spec == spec) & (subset.scheme == scheme)].set_index("model")
+                if not {"scale_only", "conditional_shape"}.issubset(rows.index):
                     return False
-                if require_no_advantage:
-                    if cond_loss < base_loss or cond_cal < base_cal:
+                baseline, conditional = rows.loc["scale_only"], rows.loc["conditional_shape"]
+                for metric, nominal in (("q05", .05), ("q95", .95)):
+                    base_loss = baseline[f"mean_{metric}_loss_raw"]
+                    cond_loss = conditional[f"mean_{metric}_loss_raw"]
+                    base_cal = abs(baseline[f"mean_{metric}_coverage"] - nominal)
+                    cond_cal = abs(conditional[f"mean_{metric}_coverage"] - nominal)
+                    if not np.isfinite([base_loss, cond_loss, base_cal, cond_cal]).all():
                         return False
-                elif cond_loss > base_loss or cond_cal > base_cal:
-                    return False
+                    if require_no_advantage:
+                        if cond_loss < base_loss or cond_cal < base_cal:
+                            return False
+                    elif cond_loss > base_loss or cond_cal > base_cal:
+                        return False
         return True
 
     no_tail_advantage = tail_comparison_ok(True)
     dead = (
         len(primary_eq) > 0 and bool(primary_eq.equivalent.all())
         and adequate and utility_available
-        and not (primary_crps.ci95_low > 0).any()
+        and not (screen_crps.ci95_low > 0).any()
         and no_tail_advantage
     )
     if dead:
