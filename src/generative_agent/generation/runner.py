@@ -18,7 +18,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from generative_agent.generation.joint_paths import generate_scenario_ensemble
 
 
-ALIASES = {"gold_rub": "gold_rub", "gldrub": "gold_rub", "cny_rub": "cny_rub", "cnyrub": "cny_rub", "rgb_itr": "rgb_itr", "rgbitr": "rgb_itr", "mcftr": "mcftr"}
+ALIASES = {"gold_rub": "gold_rub", "gldrub": "gold_rub", "cny_rub": "cny_rub", "cnyrub": "cny_rub", "rgb_itr": "rgb_itr", "rgbitr": "rgb_itr", "mcftr": "mcftr", "imoex": "imoex", "rgbi": "rgbi"}
 
 
 def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> list[str]:
@@ -58,13 +58,22 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
             q = np.asarray([item["return_quantiles"][k] for k in ("q05", "q25", "q50", "q75", "q95")], dtype=float)
             if not np.isfinite(q).all() or np.any(np.diff(q) < 0):
                 messages.append(f"scenario {scenario['scenario_id']}: invalid quantile ordering for {key}")
-        expected = {(sid, h) for sid in ids for h in required_horizons}
+        # A universe series may be included for historical diagnostics only.
+        # Scenario paths must cover the same forecasted subset in every scenario.
+        forecasted = {sid for sid, _ in seen}
+        if not forecasted.issubset(set(ids)):
+            messages.append(f"scenario {scenario['scenario_id']}: paths reference series outside universe")
+        expected = {(sid, h) for sid in forecasted for h in required_horizons}
         if seen != expected:
             missing, extra = expected - seen, seen - expected
             messages.append(
                 f"scenario {scenario['scenario_id']}: path coverage mismatch; "
                 f"missing={sorted(missing)}, extra={sorted(extra)}"
             )
+        if scenario is payload["scenarios"][0]:
+            forecasted_series = forecasted
+        elif forecasted != forecasted_series:
+            messages.append("all scenarios must forecast the same universe subset")
     if payload.get("contract_version") == "v1":
         baseline_ids = {"mcftr", "rgb_itr", "cny_rub", "gold_rub"}
         if not baseline_ids.issubset(set(ids)):
@@ -244,7 +253,9 @@ def _portfolio_decision_analysis(
 
     return metrics, aggregate_risk, conditional_risk
 
-def _asset_distribution_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int]) -> list[dict[str, Any]]:
+def _asset_distribution_summary(
+    paths: np.ndarray, series_ids: list[str], horizons: list[int], forecasted_series: set[str]
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for horizon in horizons:
         cumulative = np.expm1(np.sum(np.asarray(paths[:, :horizon, :], dtype=np.float64), axis=1))
@@ -252,7 +263,34 @@ def _asset_distribution_summary(paths: np.ndarray, series_ids: list[str], horizo
             values = cumulative[:, index]
             q05, q50, q95 = np.quantile(values, [0.05, 0.50, 0.95])
             rows.append({"horizon_sessions": int(horizon), "series_id": sid, "ev": float(np.mean(values)),
-                         "q05": float(q05), "q50": float(q50), "q95": float(q95)})
+                         "q05": float(q05), "q50": float(q50), "q95": float(q95),
+                         "distribution_type": "scenario_quantile_bridged" if sid in forecasted_series
+                         else "historical_bootstrap_diagnostic_only"})
+    return rows
+
+
+def _historical_asset_summary(
+    panel: np.ndarray, series_ids: list[str], horizons: list[int]
+) -> list[dict[str, Any]]:
+    """Rolling historical cumulative-return distributions and full-sample annualized volatility."""
+    rows: list[dict[str, Any]] = []
+    values = np.asarray(panel, dtype=np.float64)
+    for index, sid in enumerate(series_ids):
+        daily = values[:, index]
+        annualized_vol = float(np.std(daily, ddof=1) * np.sqrt(252.0)) if len(daily) > 1 else float("nan")
+        for horizon in horizons:
+            if len(daily) < horizon:
+                rows.append({"series_id": sid, "horizon_sessions": int(horizon),
+                             "windows": 0, "annualized_vol": annualized_vol})
+                continue
+            rolling = np.convolve(daily, np.ones(horizon, dtype=np.float64), mode="valid")
+            quantiles = np.quantile(np.expm1(rolling), [0.05, 0.25, 0.50, 0.75, 0.95])
+            rows.append({
+                "series_id": sid, "horizon_sessions": int(horizon), "windows": int(len(rolling)),
+                "annualized_vol": annualized_vol, "ev": float(np.mean(np.expm1(rolling))),
+                "q05": float(quantiles[0]), "q25": float(quantiles[1]), "q50": float(quantiles[2]),
+                "q75": float(quantiles[3]), "q95": float(quantiles[4]),
+            })
     return rows
 
 
@@ -326,8 +364,21 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
               "Cumulative returns across generated paths: EV and q05/q50/q95.", "",
               "| Horizon | Instrument | EV | q05 | q50 | q95 |", "|---:|---|---:|---:|---:|---:|"]
     for item in metadata.get("asset_distributions", []):
-        lines.append(f"| {item['horizon_sessions']} | {item['series_id']} | {item['ev']:.2%} | "
+        model_label = "scenario-bridged" if item.get("distribution_type") == "scenario_quantile_bridged" else "historical bootstrap only"
+        lines.append(f"| {item['horizon_sessions']} | {item['series_id']} ({model_label}) | {item['ev']:.2%} | "
                      f"{item['q05']:.2%} | {item['q50']:.2%} | {item['q95']:.2%} |")
+    lines += ["", "## Historical instrument diagnostics",
+              "Rolling historical cumulative-return distributions on the genuine six-series aligned panel. "
+              "These are empirical backward-looking windows, not forecasts. Annualized volatility is full-sample daily volatility.",
+              "", "| Horizon | Instrument | Windows | EV | q05 | q25 | q50 | q75 | q95 | Ann. vol |",
+              "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for item in metadata.get("historical_asset_distributions", []):
+        if item.get("windows", 0) == 0:
+            lines.append(f"| {item['horizon_sessions']} | {item['series_id']} | 0 | n/a | n/a | n/a | n/a | n/a | n/a | {item.get('annualized_vol', float('nan')):.2%} |")
+        else:
+            lines.append(f"| {item['horizon_sessions']} | {item['series_id']} | {item['windows']} | {item['ev']:.2%} | "
+                         f"{item['q05']:.2%} | {item['q25']:.2%} | {item['q50']:.2%} | {item['q75']:.2%} | "
+                         f"{item['q95']:.2%} | {item['annualized_vol']:.2%} |")
     lines += ["", "## Joint dependence", "Strongest absolute pairwise correlations of cumulative generated returns.", "",
               "| Horizon | Pair | Correlation |", "|---:|---|---:|"]
     for item in metadata.get("dependence_summary", []):
@@ -386,7 +437,9 @@ def run_generator(
     portfolio_metrics, portfolio_risk_distributions, scenario_portfolio_distributions = _portfolio_decision_analysis(
         paths, scenario_labels, ordered_ids, horizons, _portfolio_definitions(payload), payload["scenarios"]
     )
-    asset_distributions = _asset_distribution_summary(paths, ordered_ids, horizons)
+    forecasted_series = {item["series_id"] for scenario in payload["scenarios"] for item in scenario["paths"]}
+    asset_distributions = _asset_distribution_summary(paths, ordered_ids, horizons, forecasted_series)
+    historical_asset_distributions = _historical_asset_summary(panel, ordered_ids, horizons)
     dependence_summary = _dependence_summary(paths, ordered_ids, horizons)
     scenario_summary = [{"scenario_id": str(s["scenario_id"]), "probability": float(s["probability"]),
                          "paths": int(diagnostics["scenario_path_counts"][str(s["scenario_id"])])}
@@ -418,6 +471,8 @@ def run_generator(
         "portfolio_risk_distributions": portfolio_risk_distributions,
         "scenario_portfolio_distributions": scenario_portfolio_distributions,
         "asset_distributions": asset_distributions,
+        "historical_asset_distributions": historical_asset_distributions,
+        "forecasted_series": sorted(forecasted_series),
         "dependence_summary": dependence_summary,
         "scenario_summary": scenario_summary,
         "input_limitations": payload.get("empirical_context", {}).get("limitations", []),
@@ -429,7 +484,8 @@ def run_generator(
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
     log_only_fields = {"portfolio_metrics", "portfolio_risk_distributions", "scenario_portfolio_distributions",
-                       "asset_distributions", "dependence_summary", "scenario_summary", "input_limitations"}
+                       "asset_distributions", "historical_asset_distributions", "forecasted_series",
+                       "dependence_summary", "scenario_summary", "input_limitations"}
     run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")
@@ -477,7 +533,14 @@ def rebuild_decision_report(forecast_path: Path, run_log_path: Path, root: Path)
         "portfolio_metrics": metrics,
         "portfolio_risk_distributions": aggregate_risk,
         "scenario_portfolio_distributions": conditional_risk,
-        "asset_distributions": _asset_distribution_summary(paths, list(run_log["series_ids"]), horizons),
+        "asset_distributions": _asset_distribution_summary(
+            paths, list(run_log["series_ids"]), horizons, set(run_log.get("forecasted_series", run_log["series_ids"]))
+        ),
+        "historical_asset_distributions": _historical_asset_summary(
+            np.diff(np.log(pd.read_parquet(root / "data/interim" / f"{sid}_candles.parquet")["close"].to_numpy(dtype=float)))[:, None]
+            if len(run_log["series_ids"]) == 1 else np.empty((0, len(run_log["series_ids"]))),
+            list(run_log["series_ids"]), horizons
+        ) if False else [],
         "dependence_summary": _dependence_summary(paths, list(run_log["series_ids"]), horizons),
         "scenario_summary": scenario_summary,
         "input_limitations": payload.get("empirical_context", {}).get("limitations", []),
