@@ -494,5 +494,5 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - Signed MDD q05 is the adverse 5th-percentile drawdown. It is not interchangeable with terminal-return q05 or median MDD.
 
 **Validation status**
-- Synthetic regression coverage was extended for aggregate risk rows, scenario-conditioned path counts and report-only rebuilding after removing access to the synthetic market-data directory.
+- Synthetic regression coverage was extended for aggregate risk rows, scenario-conditioned path counts, ordered return/drawdown quantiles, zero-probability scenarios, duplicate scenario-ID rejection and report-only rebuilding after removing access to the synthetic market-data directory.
 - Tests and GitHub Actions have not yet been executed for this checkpoint. No local owner dataset was read, refreshed or modified. The existing 2026-12-28 report has not yet been rebuilt from the owner's local saved path artifacts.
