@@ -87,9 +87,18 @@ def build_portfolio_ledger(store: Path,data_dir: Path,output_dir: Path)->dict[st
             if not eligible.empty: last_prices[sid]=float(eligible.iloc[-1]); last_dates[sid]=eligible.index[-1]
         stale={sid:int((date-last_dates[sid]).days) for sid in units if sid in last_dates}
         if len(stale)!=len(units): raise ValueError(f"Cannot value held assets on {date.date()}: no prior close")
-        flow=flow_map.get(date,0.0); cash+=flow
+        flow=flow_map.get(date,0.0)
         nav=cash+sum(q*last_prices[sid] for sid,q in units.items())
-        if i==0: nav=capital+flow; cash=nav
+        if i==0:
+            nav=capital
+            cash=capital
+        if flow:
+            adjusted_nav=nav+flow
+            if nav<=0 or adjusted_nav<=0: raise ValueError(f"Cash flow would make NAV non-positive on {date.date()}")
+            scale=adjusted_nav/nav
+            units={sid:quantity*scale for sid,quantity in units.items()}
+            cash*=scale
+            nav=adjusted_nav
         applied=[]
         for eid,target in event_map.get(date,[]):
             nav=cash+sum(q*last_prices[sid] for sid,q in units.items())
