@@ -85,7 +85,7 @@ GO authorizes incremental refresh only. It does not authorize historical rebuild
 
 ## Generator launch
 
-After the owner approves the probability matrix, the Portfolio Agent writes and validates an immutable JSON under `workbench/probability_inputs/`. The owner launches:
+After the owner approves the probability matrix, the Portfolio Agent writes and validates an immutable JSON under `workbench/probability_inputs/`. The v1 generator universe contains six mandatory instrument series: IMOEX, MCFTR, RGBI, RGBITR, CNY/RUB and Gold/RUB. IMOEX and RGBI are included in the aligned historical panel and receive rolling historical return/volatility diagnostics. Until their own scenario quantile checkpoints are supplied, they are explicitly marked historical-bootstrap diagnostics only and must not be interpreted as scenario-conditioned forecasts. Scenario quantile bridging applies only to series with explicit input quantiles. The report retains portfolio-level outcomes and adds per-instrument historical and generated distribution sections.
 
 ```powershell
 python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json
