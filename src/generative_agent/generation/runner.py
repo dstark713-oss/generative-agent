@@ -429,3 +429,56 @@ def run_generator(
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")
     return metadata
+
+
+def rebuild_decision_report(forecast_path: Path, run_log_path: Path, root: Path) -> dict[str, Any]:
+    """Rebuild decision evidence from saved paths without reading market data or regenerating paths."""
+    payload_bytes = forecast_path.read_bytes()
+    payload = json.loads(payload_bytes)
+    run_log = json.loads(run_log_path.read_text(encoding="utf-8"))
+    digest = hashlib.sha256(payload_bytes).hexdigest()
+    if digest != run_log.get("input_sha256"):
+        raise ValueError("forecast JSON hash does not match the saved generator run")
+    if payload.get("forecast_id") != run_log.get("forecast_id"):
+        raise ValueError("forecast_id does not match the saved generator run")
+    if payload.get("contract_version") != run_log.get("contract_version"):
+        raise ValueError("contract_version does not match the saved generator run")
+
+    path_file = root / run_log["path_file"]
+    labels_file = root / run_log["scenario_labels_file"]
+    if not path_file.exists() or not labels_file.exists():
+        raise FileNotFoundError("saved joint_paths.npy or scenario_labels.npy is missing")
+    paths = np.load(path_file, mmap_mode="r", allow_pickle=False)
+    scenario_labels = np.load(labels_file, mmap_mode="r", allow_pickle=False)
+    expected_shape = tuple(int(value) for value in run_log["path_shape"])
+    if paths.shape != expected_shape or scenario_labels.shape != (expected_shape[0],):
+        raise ValueError("saved path artifacts do not match the shape recorded in run_log.json")
+
+    horizons = [int(value) for value in payload["horizons_sessions"]]
+    definitions = _portfolio_definitions(payload)
+    metrics, aggregate_risk, conditional_risk = _portfolio_decision_analysis(
+        paths, scenario_labels, list(run_log["series_ids"]), horizons, definitions, payload["scenarios"]
+    )
+    scenario_summary = [
+        {
+            "scenario_id": str(item["scenario_id"]),
+            "probability": float(item["probability"]),
+            "paths": int(run_log["scenario_path_counts"][str(item["scenario_id"])]),
+        }
+        for item in payload["scenarios"]
+    ]
+    metadata = dict(run_log)
+    metadata.update({
+        "portfolio_metrics": metrics,
+        "portfolio_risk_distributions": aggregate_risk,
+        "scenario_portfolio_distributions": conditional_risk,
+        "asset_distributions": _asset_distribution_summary(paths, list(run_log["series_ids"]), horizons),
+        "dependence_summary": _dependence_summary(paths, list(run_log["series_ids"]), horizons),
+        "scenario_summary": scenario_summary,
+        "input_limitations": payload.get("empirical_context", {}).get("limitations", []),
+    })
+    report_path = root / run_log["report_file"]
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(_markdown_report(metadata), encoding="utf-8")
+    metadata["report_file"] = str(report_path.relative_to(root))
+    return metadata
