@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-BENCHMARK_FILES={"MCFTR":"mcftr_candles.parquet","RGBI":"rgbi_candles.parquet","GLDRUB_TOM":"gold_rub_candles.parquet","CNYRUB_TOM":"cny_rub_candles.parquet"}
+BENCHMARK_FILES={"MCFTR":"mcftr_candles.parquet","RGBITR":"rgb_itr_candles.parquet","GLDRUB_TOM":"gold_rub_candles.parquet","CNYRUB_TOM":"cny_rub_candles.parquet"}
 
 def _read_price_levels(path:Path)->pd.Series:
     frame=pd.read_parquet(path); col="begin" if "begin" in frame else "date"
@@ -79,7 +79,7 @@ def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->di
         paired_levels=pd.concat([portfolio_index,benchmark_levels[label]],axis=1,join="inner").dropna()
         paired=paired_levels.pct_change().dropna()
         comparison[label]=({"status":"comparable","overlap_observations":len(paired),"portfolio":_metrics(paired.iloc[:,0]),"benchmark":_metrics(paired.iloc[:,1])} if len(paired)>=2 else {"status":"insufficient_overlap","overlap_observations":len(paired)})
-    legs=("MCFTR","RGBI","CNYRUB_TOM","GLDRUB_TOM")
+    legs=("MCFTR","RGBITR","CNYRUB_TOM","GLDRUB_TOM")
     if all(k in benchmark_levels for k in legs):
         common_levels=pd.concat([benchmark_levels[k] for k in legs],axis=1,join="inner").dropna()
         common_returns=common_levels.pct_change().dropna()
@@ -102,7 +102,7 @@ def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->di
             for sid,age in ages.items():
                 max_stale[sid]=max(max_stale.get(sid,0),int(age))
                 if int(age)>0: stale_counts[sid]=stale_counts.get(sid,0)+1
-    summary={"annualization_sessions":252,"risk_free_rate":0,"stale_price_diagnostics":{"stale_observations_by_asset":stale_counts,"max_stale_age_days_by_asset":max_stale},"independent_native_history_metrics":independent,"portfolio_window_comparisons":comparison,"equal_weight_convention":"25% each in MCFTR, RGBI, CNY/RUB and RUB gold; daily rebalanced on dates common to all four constituents","missing_data_policy":"native histories remain independent; pairwise comparisons intersect only portfolio and one benchmark; no fill or interpolation","portfolio_nav_source":str(portfolio_nav_path)}
+    summary={"annualization_sessions":252,"risk_free_rate":0,"stale_price_diagnostics":{"stale_observations_by_asset":stale_counts,"max_stale_age_days_by_asset":max_stale},"independent_native_history_metrics":independent,"portfolio_window_comparisons":comparison,"equal_weight_convention":"25% each in MCFTR, RGBITR, CNY/RUB and RUB gold; daily rebalanced on dates common to all four constituents","missing_data_policy":"native histories remain independent; pairwise comparisons intersect only portfolio and one benchmark; no fill or interpolation","portfolio_nav_source":str(portfolio_nav_path)}
     output_dir.mkdir(parents=True,exist_ok=True)
     (output_dir/"portfolio_report.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
     fig,ax=plt.subplots(figsize=(12,6)); portfolio_index.plot(ax=ax,label="Portfolio")

@@ -18,9 +18,9 @@ Review every five trading sessions. Score matured five-session forecasts against
 
 ## Portfolio Agent: economic allocation performance
 
-Record each owner-accepted allocation as an immutable dated event. Reconstruct NAV from prices and record cash flows separately. Track CAGR, Sharpe (rf=0, sqrt(252)), MDD, total return, volatility and relative performance against the owner's reference basket: 25% MCFTR, 25% RGBI, 25% CNY/RUB, 25% RUB gold. Compare on the common observation window and disclose sample length, stale prices and missing legs.
+Record each owner-accepted allocation as an immutable dated event. Reconstruct NAV from prices and record cash flows separately. Track CAGR, Sharpe (rf=0, sqrt(252)), MDD, total return, volatility and relative performance against the owner's reference basket: 25% MCFTR, 25% RGBITR, 25% CNY/RUB, 25% RUB gold. Compare on the common observation window and disclose sample length, stale prices and missing legs.
 
-Do not silently substitute RGBITR for RGBI. The basket is a reference baseline, not a claim that the series are directly tradable. Preserve benchmark versions if the owner later changes its definition.
+Use RGBITR as the specified bond-index leg of this reference basket. The basket is a reference baseline, not a claim that the series are directly tradable. Preserve benchmark versions if the owner later changes its definition.
 
 ## Attribution and Qwen
 
@@ -42,5 +42,5 @@ Runtime DBs and raw data stay local-only. Commit compact scorecards and review n
 
 Open blockers found in code:
 1. `scripts/daily/forward_test.py` / `forward_tester.py` accept Probability Input v0 only, while current generator input is v1. Implement and test v1 scoring before claiming current forecasts are scored.
-2. `portfolio_analyzer.py` builds the four-leg reference using RGBITR, while the owner specified RGBI. Correct and test the benchmark before treating it as the requested scorecard.
+2. `The four-leg reference must use RGBITR (not RGBI); this correction is now reflected in the analyzer and focused test.
 3. No verified scheduled five-session orchestration or complete immutable agent-decision log was found. Existing scripts are a foundation, not a finished learning loop.

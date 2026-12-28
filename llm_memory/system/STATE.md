@@ -109,7 +109,7 @@ Existing components found:
 
 Open blockers:
 1. v1 forward-scoring support was committed in `af246300`; a v1 ingestion test was added. Tests have not yet been executed in the owner's local environment.
-2. The four-leg benchmark was changed to MCFTR / RGBI / CNY-RUB / RUB gold in `af246300`; a dedicated test was added. Tests have not yet been executed locally.
+2. The four-leg benchmark is MCFTR / RGBITR / CNY-RUB / RUB gold, 25% each. The accidental RGBI substitution was corrected in the follow-up benchmark fix; focused test execution remains pending locally.
 3. No verified scheduled five-session orchestration or complete immutable agent-decision log exists yet. The scoring and ledger components still need operational integration.
 4. The local SQLite stores, NAV and current Parquet dataset have not been inspected. Their presence and state must be checked locally.
 

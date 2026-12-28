@@ -23,7 +23,7 @@ class PortfolioAnalyzerTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp); data=root/"data"; data.mkdir(); out=root/"out"
    dates=["2025-01-02","2025-01-03","2025-01-06","2025-01-07"]
-   series={"mcftr":[100.,101.,102.,103.],"rgbi":[100.,100.5,101.,101.5],"cny_rub":[10.,10.1,10.2,10.3],"gold_rub":[5000.,5050.,5100.,5150.]}
+   series={"mcftr":[100.,101.,102.,103.],"rgb_itr":[100.,100.5,101.,101.5],"cny_rub":[10.,10.1,10.2,10.3],"gold_rub":[5000.,5050.,5100.,5150.]}
    for name,values in series.items():
     pd.DataFrame({"begin":dates,"close":values}).to_parquet(data/f"{name}_candles.parquet",index=False)
    pd.DataFrame({"date":dates,"nav":[100.,101.,102.,103.]}).to_csv(root/"nav.csv",index=False)

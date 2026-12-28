@@ -69,4 +69,4 @@ The detailed reasoning architecture remains an owner-approved design task. It mu
 
 ## Learning loop
 
-Preserve the Portfolio Agent's independent pre-generation view and approved probability contract as immutable vintages. Review forecast accuracy at five-session checkpoints and realized allocation performance against the owner's 25%-each MCFTR/RGBI/CNY-RUB/RUB-gold reference basket. Keep prediction quality and allocation quality as separate scorecards. See `llm_memory/learning/LEARNING_SYSTEM.md`.
+Preserve the Portfolio Agent's independent pre-generation view and approved probability contract as immutable vintages. Review forecast accuracy at five-session checkpoints and realized allocation performance against the owner's 25%-each MCFTR/RGBITR/CNY-RUB/RUB-gold reference basket. Keep prediction quality and allocation quality as separate scorecards. See `llm_memory/learning/LEARNING_SYSTEM.md`.
