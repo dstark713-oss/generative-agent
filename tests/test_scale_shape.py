@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import pandas as pd
 
 from generative_agent.research.scale_shape import (
-    _bootstrap_shape, _crps_sorted, causal_states, holm_adjust,
+    _analyze_task, _bootstrap_shape, _crps_sorted, causal_states, holm_adjust,
     moving_block_indices, prepare_series, quantile_loss,
 )
 
@@ -58,3 +60,27 @@ def test_holm_and_separate_bootstrap_shape_contrasts_are_deterministic():
     np.testing.assert_allclose(point_a, point_b, equal_nan=True)
     np.testing.assert_allclose(boot_a, boot_b, equal_nan=True)
     assert boot_a.shape == (40, 2, 4)
+
+
+
+def test_sequential_and_parallel_task_results_are_identical():
+    rng = np.random.default_rng(99)
+    returns = rng.normal(0.0, 0.01, 180)
+    frame = pd.DataFrame({"log_return": returns})
+    config = {
+        "minimum_prior_scale_observations": 20,
+        "minimum_prequential_archive": 20,
+        "minimum_state_archive": 5,
+        "bootstrap_replicates": 24,
+        "random_seed": 1234,
+    }
+    tasks = [("series_a", frame, "ewma_hl20"), ("series_b", frame, "ewma_hl60")]
+    sequential = [_analyze_task(*task, config) for task in tasks]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        parallel = list(pool.map(lambda task: _analyze_task(*task, config), tasks))
+    for left, right in zip(sequential, parallel):
+        np.testing.assert_allclose(
+            pd.DataFrame(left["tests"]).select_dtypes(include=[np.number]).to_numpy(),
+            pd.DataFrame(right["tests"]).select_dtypes(include=[np.number]).to_numpy(),
+            equal_nan=True,
+        )
