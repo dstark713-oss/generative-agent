@@ -82,7 +82,7 @@ The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuil
 
 ## Stage 3A — Scale versus standardized shape
 
-**Status:** v0.2 method specification and first implementation committed on 2026-12-28. No owner-data result exists yet.
+**Status:** v0.2 method, implementation and owner-data report reviewed; Stage 3A is complete.
 
 - Method: docs/research/SCALE_SHAPE_METHOD.md.
 - Engine: src/generative_agent/research/scale_shape.py.
@@ -96,8 +96,9 @@ The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuil
 - Computation uses NumPy vectors/arrays; Numba is not used. Independent (series, scale_spec) tasks are threaded with a hard maximum of four workers. Each task has isolated inputs and deterministic RNG; aggregation and report writing happen in the main thread in stable task order.
 - Output: docs/research/SCALE_SHAPE_REPORT.md. Raw data and runtime arrays/CSVs remain local-only. The frozen dataset is read-only.
 - Six focused synthetic tests cover causal thresholds, target alignment, block preservation, CRPS/quantile scoring, deterministic Holm/bootstrap and sequential-versus-parallel equality. The owner reported 6 passed with 10 warnings. Warning review concluded that the warnings are consistent with empty/all-NaN bootstrap slices in small synthetic fixtures; they were not patched. No CI pass is claimed; the repository workflow is manual-dispatch only.
-- Current owner-side checkpoint: the frozen-data `python scripts/research/run_scale_shape.py` execution is in progress. The generated `docs/research/SCALE_SHAPE_REPORT.md` has not yet been received/committed. Do not mark Stage 3A complete or begin Stage 3B until the report is reviewed and the gate is explicitly closed.
-- Stage 3B remains gated on Stage 3A evidence. This is not a strategy backtest; PBO is not calculated.
+- Owner-side frozen-data execution and report review are complete. Full-sample H0/H1 inference is unresolved; the bond-domain prequential CRPS observation is exploratory, not production evidence.
+- Stage 3A is not the terminal research stage. The approved next sequence is Stage 4 robustness/effective support, Stage 5 daily-process baseline and Stage 6 aggregation closure/path validation. Stage 6 tests direct generator relevance by comparing generated and empirical multi-horizon distributions/path statistics.
+- Stage 3A is not a strategy backtest; PBO is not calculated.
 
 
 ## Learning system status — 2026-12-28
