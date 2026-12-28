@@ -42,15 +42,26 @@ def _forecast_distribution(payload: dict[str, Any], series_id: str, horizon: int
     samples, weights = [], []
     for scenario in payload["scenarios"]:
         probability = float(scenario["probability"])
-        for path in scenario["paths"]:
-            if path["series_id"] != series_id or int(path["horizon_sessions"]) != horizon: continue
+        matching = [
+            path for path in scenario["paths"]
+            if path["series_id"] == series_id and int(path["horizon_sessions"]) == horizon
+        ]
+        if not matching:
+            raise ValueError(
+                f"Scenario {scenario['scenario_id']} has no distribution for "
+                f"{series_id}, horizon={horizon}"
+            )
+        path_weight = probability / len(matching)
+        for path in matching:
             quantiles = path["return_quantiles"]
             values = [float(quantiles[f"q{int(level*100):02d}"]) for level in QUANTILE_LEVELS]
-            if values != sorted(values): raise ValueError(f"{series_id}/{horizon}: quantiles are not ordered")
-            samples.extend(values); weights.extend([probability/len(QUANTILE_LEVELS)]*len(values))
-    if not samples: raise ValueError(f"Forecast has no distribution for {series_id}, horizon={horizon}")
+            if values != sorted(values):
+                raise ValueError(f"{series_id}/{horizon}: quantiles are not ordered")
+            samples.extend(values)
+            weights.extend([path_weight / len(QUANTILE_LEVELS)] * len(values))
+    if not samples:
+        raise ValueError(f"Forecast has no distribution for {series_id}, horizon={horizon}")
     return samples, weights
-
 def initialize_store(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as con:
