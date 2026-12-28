@@ -460,3 +460,13 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - The baseline's four series are required in v1's universe. Their runtime file mapping must match the repository's local market-data naming.
 - Daily rebalancing is an explicit interim accounting convention for comparing supplied candidates, not a final portfolio-management policy.
 - Synthetic tests validate mechanics only. No local market dataset was run and no walk-forward evidence is claimed.
+
+
+## 2026-12-28 — Decision Report implementation checkpoint
+
+- Implementation is on main across commits b6e55c5, a28f846, e0e63da and f8ddb5e.
+- Probability Input v0 remains unchanged; v1 is now the working contract for candidate portfolio evaluation.
+- The Markdown Decision Report contains portfolio outcomes, generated asset distributions, strongest pairwise dependence, scenario mixture and concise support/limitations. Technical execution fields are isolated in local run_log.json.
+- The runner evaluates supplied candidate portfolios plus the fixed 25% MCFTR/RGBITR/CNYRUB/GLDRUB baseline. It does not search for weights or select a portfolio.
+- Synthetic tests were added/updated, but GitHub Actions has not been run for this checkpoint. The workflow is manual-dispatch only; no test-pass claim is made here.
+- No local market dataset, walk-forward experiment or real forecast was run. The v1 example remains illustrative placeholder input.
