@@ -536,3 +536,27 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - Stage 2 must report warm-up, per-series valid row counts, target availability by horizon, missingness, elapsed-calendar-gap distribution and first eligible timestamp. The frozen dataset is read-only; no refresh or broad re-audit.
 - H0 versus H1 scale-versus-shape identification is Stage 3, not completed by EDA_1D. It starts only after the PIT panel and target alignment have been specified and checked.
 - The next owner-review deliverable is the bounded PIT panel specification (row clock, target horizons, forward alignment, gap handling and feature formulas). No Stage 2 implementation is authorized merely by the Stage 1 completion record.
+
+
+## 2026-12-28 — Stage 2 PIT Panel implementation checkpoint
+
+**Implementation**
+- Added `src/generative_agent/research/pit_panel.py` and CLI entry point `scripts/research/run_pit_panel.py`.
+- Added `config/research/pit_panel.yaml` with trailing RV windows 5/20/60/240, fixed non-overlapping diagnostics 5/20, fixed EWMA variance half-lives 5/20/60/120 with five-half-life warm-up, and forward horizons 1/5/20/60/120/240.
+- Added `docs/research/PIT_PANEL_METHOD.md` and synthetic tests in `tests/test_pit_panel.py`.
+- Predictors retain each series' native observation timestamps. No global common-date join, interpolation or calendar resampling is performed.
+- Predictors use returns through and including timestamp t only. Future outcomes use exactly the next h observations, t+1 through t+h, and are written to a separate long-form targets file.
+- Forward return is the sum of future log returns; forward RV is the RMS of those same future returns. Target end timestamp and actual elapsed calendar days are retained.
+- Trailing RV is RMS of trailing one-step returns, not annualized. Non-overlapping RV diagnostics are populated only at complete fixed-block endpoints. EWMA is fixed, non-trained and withheld for five half-lives.
+- Per-series audit reports feature valid counts, missing shares, first eligible timestamps, target coverage by horizon and elapsed-calendar-gap distribution.
+- Runtime outputs are local-only under `data/processed/pit_panel/`; no market data or generated CSV was added to Git.
+
+**Validation status**
+- Synthetic regression tests were authored for strict forward alignment, exact target windows, predictor causality under future-data perturbation, complete non-overlapping blocks, native per-series clocks and horizon validation.
+- Tests have not yet been executed. GitHub Actions was not dispatched; no CI pass is claimed.
+- The owner's frozen local Parquet dataset was not read or modified by this implementation. The full panel has not yet been generated from local data.
+
+**Next execution gate**
+- Run `python -m pytest tests/test_pit_panel.py -q` locally. Resolve any synthetic-test failure before touching the local data.
+- After tests pass, run `python scripts/research/run_pit_panel.py` against the existing frozen Parquet dataset, inspect the generated report and audit, and commit only `docs/research/PIT_PANEL_REPORT.md`. Keep CSVs local.
+- Stage 3 H0/H1 identification remains not started and must use the validated panel and target alignment.
