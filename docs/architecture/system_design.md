@@ -33,7 +33,7 @@ No vintage is overwritten after outcomes become known. Every result is traceable
 7. Calibration & Learning: compare forecast and generation distributions to realized outcomes; attribute errors by layer.
 8. Governance & Orchestration: versioning, provenance, approvals and run reproducibility.
 
-The LLM may synthesize and challenge evidence, but numerical probabilities and path properties must be supported by empirical or validated model outputs. Python/statistical components provide reproducible constraints.
+The reasoning layer may synthesize and challenge evidence, including reports from optional research tools. The Joint Future Generator accepts exactly one external run input: a validated Probability Input JSON authored by the reasoning layer. Research reports and state snapshots are not additional generator inputs. Numerical probabilities and path properties must be supported by empirical or validated model outputs. Python/statistical components provide reproducible constraints.
 
 ## 4. End-to-end lifecycle
 
@@ -83,6 +83,8 @@ A good allocation outcome does not prove a calibrated forecast; a calibrated for
 - No broker connection, orders or live trading.
 - All repository work defaults to main; no branches/worktrees/PRs without owner approval.
 
-## 10. Generator design reference
+## 10. Generator and research-tool references
 
-See generator_design.md. It specifies scenario-conditioned joint resampling, a forecast-conditioned distribution bridge, common-path portfolio search, mandatory Decision Report and acceptance gates. Generator implementation is not part of this design update.
+See [generator_design.md](generator_design.md) for the approved v0.1 generator specification, including the JSON-only external interface, scenario-conditioned joint resampling, forecast-conditioned distribution bridge, common-path portfolio search, mandatory Decision Report and runtime/memory acceptance gates.
+
+Research tools are optional reasoning instruments. Their human-readable reports are stored under `docs/reports/`; they do not feed the generator directly. Working forecast JSON vintages are stored under `workbench/probability_inputs/`.
