@@ -38,7 +38,7 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Forward horizons: 1/5/20/60/120/240 subsequent source observations. Targets include cumulative log return, forward RMS volatility, target-end timestamp and actual elapsed calendar days. Observation horizons are not calendar-day horizons.
 - Runtime outputs are local-only under `data/processed/pit_panel/`: predictors.csv, targets.csv and audit.csv. The committed human-readable report is `docs/research/PIT_PANEL_REPORT.md`, to be generated after local tests and data run.
 - Stage 2 gate closed: the owner ran the synthetic tests and the local panel workflow, then pushed the generated Markdown report. Under the agreed working convention, absence of a reported test error means the synthetic tests passed. The report covers all six configured series through 2026-12-25/26. CSVs remain local-only.
-- Stage 3A — Scale-versus-shape identification: design approved and recorded below; implementation not started.
+- Stage 3A — Scale-versus-shape identification: v0.2 method specification and implementation committed; owner-side synthetic test and frozen-data run remain pending.
 - The frozen dataset was not refreshed or modified for EDA_1D. Keep each series' native observation timestamps; do not force a global common-date intersection for the marginal PIT panel.
 - The committed EDA_1D Markdown report does not expose yearly summaries, extreme-observation rows or tail-event counts; corresponding local CSV outputs described in the method were not verified in this repository review.
 
@@ -68,109 +68,21 @@ The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuil
 - The assistant cannot inspect or mutate the owner's local Parquet dataset or run local Windows commands. No claim is made that the local dataset was read, refreshed or validated by this update.
 
 
-## Stage 3A — Scale versus standardized shape: approved method
+## Stage 3A — Scale versus standardized shape
 
-**Status:** design approved on 2026-12-28. No Stage 3A code or result exists yet. This is a conditional-statistics experiment, not a trained ML model.
+**Status:** v0.2 method specification and first implementation committed on 2026-12-28. No owner-data result exists yet.
 
-### Research question and hypotheses
-
-For each series, determine whether changes in the one-step return distribution are explained by conditional scale alone or whether the standardized innovation shape also changes across scale states.
-
-- H0 (scale-only): after causal location/scale normalization, the standardized innovation distribution is invariant across low, normal and high scale states.
-- H1 (shape dependence): standardized innovation distributions differ across scale states after normalization.
-- A failure to reject a difference test is not evidence for H0. H0 receives support only where equivalence intervals fall inside the predeclared practical margins. Otherwise the result is H1 evidence or inconclusive.
-
-Use the complete available history for primary descriptive and inferential analysis. Do not split it into train/validation/test, and do not call the daily evaluation a conventional walk-forward training scheme.
-
-### Universe and observation clock
-
-Use the six existing series: IMOEX, MCFTR, GOLD/RUB, CNY/RUB, RGBI and RGBITR. Preserve each native observation clock. A one-step observation is the close-to-close return between consecutive available source observations; it is not guaranteed to be one calendar day. No global date intersection, interpolation, resampling or dataset refresh.
-
-Primary target is the next available one-step return. At origin t, every predictor, scale estimate and state assignment must use information available through t only; the outcome is r[t+1]. The current return r[t+1] must never enter its own denominator or state assignment.
-
-### Location and scale normalization
-
-Primary scale estimator: zero-mean EWMA variance proxy with half-life 20 source observations, calculated through t:
-- lambda = exp(log(0.5) / 20)
-- v_t = lambda * v_(t-1) + (1-lambda) * r_t^2
-- sigma_t = sqrt(v_t)
-- z_(t+1) = r_(t+1) / sigma_t
-
-This is explicitly a zero-mean EWMA variance proxy, not a claim that conditional mean is known to be zero or that the estimator is a fully centered variance model.
-
-Robustness estimators:
-- EWMA half-life 60, same zero-mean recursion.
-- trailing RV240, calculated through t.
-
-Location sensitivity: repeat the primary analysis with a causal trailing 240-observation mean mu_t; use z_(t+1) = (r_(t+1)-mu_t)/sigma_t. The mean is estimated only from returns available through t. The zero-mean result remains primary.
-
-### Scale states
-
-Assign low/normal/high states from the scale estimate available at t. For each series independently, calculate expanding 1/3 and 2/3 quantile cutoffs using only prior scale observations. Require at least 756 prior scale observations before assigning a state. The observation at t may be classified against thresholds calculated from observations strictly before t; it must not enter its own thresholds. Record state counts and actual cutoffs. Do not pool instruments.
-
-### Shape statistics and primary test family
-
-Compare standardized z distributions across low, normal and high states on the full eligible sample.
-
-Primary shape family, per series and primary HL20 scale:
-- skewness;
-- excess kurtosis;
-- q05 and q95 standardized quantiles.
-
-Report state-wise sample count, mean, median, q01/q05/q50/q95/q99, skewness, excess kurtosis and tail probabilities P(z < -2), P(z > 2), P(z < -3), P(z > 3). Also report Wasserstein-1 distances between state distributions as effect-size diagnostics, not as a substitute for inferential tests.
-
-Practical equivalence margins for primary pairwise low-vs-normal and high-vs-normal contrasts:
-- skewness difference: ±0.20;
-- excess-kurtosis difference: ±0.50;
-- q05 and q95 differences: ±0.10 standardized-return units.
-
-These are operational research tolerances, not universal constants. Report raw differences and confidence intervals alongside equivalence outcomes. Low-vs-high is reported as a secondary contrast to avoid counting the same state comparisons as independent discoveries.
-
-### Dependence-aware uncertainty and multiplicity
-
-Use moving-block bootstrap over the chronological sequence of (z, state) pairs, preserving local serial dependence and state clustering. Primary block length is 20 source observations; repeat at 10 and 40 as sensitivity. Use 5,000 replicates and a fixed, documented random seed. Resample chronological blocks, then recompute state-conditional statistics and contrasts. Do not independently shuffle observations or bootstrap each state as if observations were iid.
-
-Apply Holm step-down correction at family-wise alpha 0.05 to the predeclared primary family of 6 series × 4 metrics × 2 contrasts (low-normal and high-normal), separately for each scale specification. Report raw and adjusted p-values. HL60, RV240, location sensitivity, additional tail metrics and low-high contrasts are robustness/diagnostic families and must be clearly separated; do not silently merge them into the primary family or promote an exploratory result to primary after seeing it.
-
-For H0 support, use bootstrap confidence intervals / two one-sided equivalence logic and require the relevant interval to lie fully within the stated practical margin. A non-significant difference test alone does not establish equivalence. If bootstrap uncertainty is too wide, label the result inconclusive.
-
-### Mandatory point-in-time daily backtest
-
-The daily backtest is a prequential evaluation of a fixed conditional-statistics procedure, not model training and not a train/validation/test split.
-
-For each series, proceed chronologically. At each origin t:
-1. Compute sigma_t and scale state from data available through t only.
-2. Build the reference distribution from standardized innovations that had already become observable strictly before t. Keep each historical innovation attached to the scale state assigned at its own origin using only information then available.
-3. Produce two one-step predictive distributions for r[t+1]: (a) scale-only baseline using the pooled historical standardized innovations; (b) conditional-shape version using the historical standardized innovations from the current scale state. Transform standardized distributions by the current sigma_t (and causal mu_t in the location sensitivity).
-4. Freeze both predictive distributions before observing r[t+1]. After the next source observation arrives, score both forecasts and append the newly observed standardized innovation to the historical archive for subsequent origins.
-
-Use an initial archive of at least 756 prior eligible standardized innovations before scoring. If a state-specific archive has fewer than 250 observations, do not fabricate a conditional distribution: mark that state forecast unavailable and score only the pooled baseline for that origin. Report coverage and the number of scored observations separately for each model and state.
-
-Primary daily scoring:
-- CRPS for the full one-step predictive distribution, using empirical-distribution CRPS (no density smoothing required).
-- Quantile loss at 5%, 50% and 95%.
-- Calibration / exceedance diagnostics for predicted q05/q50/q95 and tail probabilities.
-- Paired per-origin score differences between conditional-shape and scale-only forecasts, with moving-block bootstrap confidence intervals (block lengths 20 primary; 10/40 sensitivity).
-- Report score differences overall and by scale state, plus per-series results. Positive improvement must mean lower loss for the conditional-shape procedure.
-
-The daily backtest uses the complete chronology after the initial archive. It is not a hyperparameter-selection exercise. No retrospective state labels, full-sample thresholds or future observations may enter a forecast. This prequential evaluation is distinct from the full-sample primary descriptive/inferential analysis.
-
-### PBO and strategy-selection boundary
-
-Probability of Backtest Overfitting (PBO) is not a correction for statistical multiple testing and is not applied to H0/H1 distribution tests. It becomes relevant only if a later economic backtest compares multiple candidate strategies/configurations and selects a winner. In that case, define the candidate universe before evaluation and use a dependence-aware combinatorially symmetric cross-validation design with purging/embargo where overlapping labels or holding periods require it. Report PBO as selection-risk evidence, not as a replacement for chronological evaluation or Holm correction. Do not calculate PBO for a single fixed conditional-statistics procedure.
-
-### Interpretation and Stage 3B gate
-
-- Differences disappear and equivalence is demonstrated: evidence supports scale-only H0 within the stated margins and available sample.
-- Differences remain after normalization, survive Holm correction and are consistent under scale/location sensitivities: evidence supports conditional shape dependence (H1) for the affected series/states.
-- Differences are unstable, underpowered or dependent on one specification: inconclusive.
-- Effects in one series are instrument-specific; similar effects across multiple series may indicate a broader shared pattern, but do not assume commonality.
-- Report era/period breakdowns as diagnostics of stability and degradation, not as a reason to discard older observations or to redefine the primary sample.
-
-Stage 3B (lagged tail events, asymmetry, cross-market states and macro/event conditioning) is considered only after Stage 3A results justify additional conditional structure. No Stage 3B implementation is authorized by this design.
-
-### Deliverables and implementation boundary
-
-Stage 3A implementation must produce a reproducible report with full-sample state/shape statistics, bootstrap uncertainty, Holm-adjusted results, daily prequential backtest scores, coverage, diagnostics and limitations. Use the existing research report structure and paths where practical; do not create redundant status files or commit raw data/CSV runtime artifacts. Synthetic tests must cover causal alignment, expanding-threshold leakage, bootstrap block preservation, empirical CRPS/quantile scoring, archive warm-up and deterministic output. The frozen dataset remains read-only.
-
-No Stage 3A implementation, code or documentation beyond this approved project-state record is authorized unless the owner explicitly asks to implement it.
+- Method: docs/research/SCALE_SHAPE_METHOD.md.
+- Engine: src/generative_agent/research/scale_shape.py.
+- Runner/config/tests: scripts/research/run_scale_shape.py, config/research/scale_shape.yaml, tests/test_scale_shape.py.
+- The full eligible sample is used for descriptive and inferential shape analysis. No train/validation/test split. A separate mandatory chronological prequential pass is required before claiming predictive value.
+- Universe: IMOEX, MCFTR, GOLD/RUB, CNY/RUB, RGBI, RGBITR on native source-observation clocks.
+- Primary scale: zero-mean EWMA HL20. Robustness: EWMA HL60 and trailing RV240. Location sensitivity: causal trailing mean 240 with HL20.
+- State labels use expanding per-series 1/3 and 2/3 scale quantiles computed strictly from prior observations; 756 prior scale estimates are required.
+- Full-sample statistics include state-wise distribution summaries, primary low-normal/high-normal contrasts, secondary low-high contrasts, Wasserstein-1 distances, moving-block bootstrap (5,000; block 20, sensitivities 10/40), difference-test Holm and a separate TOST Holm family. Equivalence margins: skewness ±0.20, excess kurtosis ±0.50, q05/q95 ±0.10.
+- Prequential HL20 uses the 756 prior pooled standardized innovations for its baseline. Innovations before causal state labels exist may enter the pooled archive, but are never retrospectively assigned to a state. Conditional forecasts require at least 250 prior innovations in the current state's archive. CRPS, q05/q50/q95 quantile loss, calibration coverage and paired block-bootstrap improvements are reported.
+- Computation uses NumPy vectors/arrays; Numba is not used. Independent (series, scale_spec) tasks are threaded with a hard maximum of four workers. Each task has isolated inputs and deterministic RNG; aggregation and report writing happen in the main thread in stable task order.
+- Output: docs/research/SCALE_SHAPE_REPORT.md. Raw data and runtime arrays/CSVs remain local-only. The frozen dataset is read-only.
+- Six focused synthetic tests cover causal thresholds, target alignment, block preservation, CRPS/quantile scoring, deterministic Holm/bootstrap and sequential-versus-parallel equality. They have been authored but have not been executed in this environment. No CI pass is claimed; the repository workflow is manual-dispatch only.
+- Run locally: python -m pytest tests/test_scale_shape.py -q, then python scripts/research/run_scale_shape.py. Under the agreed convention, no reported test error means the synthetic tests passed.
+- Stage 3B remains gated on Stage 3A evidence. This is not a strategy backtest; PBO is not calculated.
