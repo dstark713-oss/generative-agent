@@ -343,21 +343,46 @@ def prequential_backtest(
     summary: list[dict[str, Any]] = []
     for metric, values in paired.items():
         x = np.asarray(values, dtype=np.float64)
-        lo, hi = _mean_block_ci(x, 20, bootstrap_reps, seed + len(summary) * 101)
+        cis = {}
+        for block in (10, 20, 40):
+            lo, hi = _mean_block_ci(x, block, bootstrap_reps, seed + block * 17 + len(summary) * 101)
+            cis[f"ci95_low_b{block}"] = lo
+            cis[f"ci95_high_b{block}"] = hi
         summary.append({
             "group": "overall", "metric": metric, "n_paired": int(x.size),
             "mean_improvement": float(np.mean(x)) if x.size else float("nan"),
-            "ci95_low": lo, "ci95_high": hi,
+            **cis,
         })
         for state, name in enumerate(STATE_NAMES):
             sx = np.asarray(paired_state.get((state, metric), []), dtype=np.float64)
-            slo, shi = _mean_block_ci(sx, 20, bootstrap_reps, seed + 1000 + state * 31 + len(summary))
+            scis = {}
+            for block in (10, 20, 40):
+                slo, shi = _mean_block_ci(
+                    sx, block, bootstrap_reps,
+                    seed + 1000 + state * 31 + block * 17 + len(summary),
+                )
+                scis[f"ci95_low_b{block}"] = slo
+                scis[f"ci95_high_b{block}"] = shi
             summary.append({
                 "group": name, "metric": metric, "n_paired": int(sx.size),
                 "mean_improvement": float(np.mean(sx)) if sx.size else float("nan"),
-                "ci95_low": slo, "ci95_high": shi,
+                **scis,
             })
-    return rows, summary
+    # Calibration is reported as empirical exceedance coverage, not folded into a loss.
+    for group_name, group_rows in [("overall", rows)] + [
+        (name, [row for row in rows if row["state"] == name]) for name in STATE_NAMES
+    ]:
+        for model in ("scale_only", "conditional_shape"):
+            for hit, target_coverage in (("hit05", .05), ("hit50", .50), ("hit95", .95)):
+                values = [row[f"{model}_{hit}"] for row in group_rows if f"{model}_{hit}" in row]
+                summary.append({
+                    "group": group_name, "metric": f"{model}_{hit}",
+                    "n_paired": len(values),
+                    "observed_coverage": float(np.mean(values)) if values else float("nan"),
+                    "target_coverage": target_coverage,
+                    "coverage_error": float(np.mean(values) - target_coverage) if values else float("nan"),
+                })
+    return [], summary
 
 
 def _analyze_task(
