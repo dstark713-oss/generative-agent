@@ -10,5 +10,6 @@ minimum_prior_scale_observations: 756
 minimum_prequential_archive: 756
 minimum_state_archive: 250
 bootstrap_replicates: 5000
+bootstrap_block_lengths: [20, 10, 40]
 random_seed: 20261228
 max_workers: 4
