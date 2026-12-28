@@ -29,6 +29,8 @@ def test_standardized_target_uses_next_return_and_origin_scale_only():
     i = 1
     expected = frame.log_return.iloc[i + 1] / prepared["sigma"][i]
     assert np.isclose(prepared["z"][i], expected)
+    assert prepared["states"][0] == -1
+    assert np.isfinite(prepared["z"][0])  # pooled archive exists before causal states do
     changed = frame.copy()
     changed.loc[3, "log_return"] = 99.0
     altered = prepare_series(changed, "ewma_hl20", min_prior=1)
@@ -59,7 +61,7 @@ def test_holm_and_separate_bootstrap_shape_contrasts_are_deterministic():
     point_b, boot_b = _bootstrap_shape(z, states, 40, 3, 123)
     np.testing.assert_allclose(point_a, point_b, equal_nan=True)
     np.testing.assert_allclose(boot_a, boot_b, equal_nan=True)
-    assert boot_a.shape == (40, 2, 4)
+    assert boot_a.shape == (40, 3, 4)
 
 
 
