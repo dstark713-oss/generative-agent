@@ -106,6 +106,7 @@ def build_portfolio_ledger(store: Path,data_dir: Path,output_dir: Path)->dict[st
             units,cash=new_units,new_cash; applied.append(eid)
             rebalances.append({"date":date.date().isoformat(),"event_id":eid,"weights":target,"nav_at_rebalance":nav})
         nav=cash+sum(q*last_prices[sid] for sid,q in units.items())
+        stale={sid:int((date-last_dates[sid]).days) for sid in units if sid in last_dates}
         values={sid:q*last_prices[sid] for sid,q in units.items()}
         weights={sid:v/nav for sid,v in values.items()} if nav else {}
         weights[CASH]=cash/nav if nav else 0.0
