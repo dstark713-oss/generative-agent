@@ -126,3 +126,14 @@ Research pseudo-RL prioritizes future research using statistical predictive qual
 - Pass A: three causal threshold schemes, EWMA HL20/HL60 and RV240, continuous rank bins, stress/tail episode support and prequential pooled-vs-conditional scoring (raw-return and standardized diagnostics).
 - The owner runs synthetic tests and the local frozen-data experiment. The dataset remains read-only; raw/runtime data are not committed.
 - No Stage 5/6 implementation, Probability Input change, generator change or Portfolio Agent policy change is authorized yet.
+
+
+## Stage 4 Pass A — implementation status (2026-12-28)
+
+- Owner-approved method: `docs/research/STAGE4_METHOD.md`.
+- Pass A code/config/CLI/tests are committed: `src/generative_agent/research/stage4.py`, `config/research/stage4.yaml`, `scripts/research/run_stage4.py`, `tests/test_stage4.py`.
+- Implementation note: `docs/research/STAGE4_PASS_A_IMPLEMENTATION.md`.
+- The code analyzes canonical frozen-universe IDs `rgbi` and `rgb_itr` separately. No evidence/support pooling.
+- Eight focused synthetic tests are authored but not yet owner-executed. The local Parquet run and `docs/research/STAGE4_PASS_A_REPORT.md` are pending.
+- Owner commands: `python -m pytest tests/test_stage4.py -q`; then `python scripts/research/run_stage4.py`.
+- Frozen dataset remains read-only. No Stage 5/6 code, Probability Input/generator change or Portfolio Agent policy change.

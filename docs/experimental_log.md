@@ -638,3 +638,28 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 **Implementation sequence**
 - Commit this design and journal entry before code.
 - Implement only the fast Pass A screen, its focused synthetic tests, CLI/config and report. The owner runs tests and the local frozen-data command. Raw data and runtime outputs remain local-only.
+
+
+## 2026-12-28 — Stage 4 Pass A implementation committed
+
+**Implementation**
+- Added `src/generative_agent/research/stage4.py`, CLI `scripts/research/run_stage4.py`, config `config/research/stage4.yaml`, and focused tests `tests/test_stage4.py`.
+- Added implementation note `docs/research/STAGE4_PASS_A_IMPLEMENTATION.md`.
+- The runner reuses the established frozen-data EDA loader and native-observation return construction. It reads the configured local Parquet histories but does not refresh, rewrite or repair them.
+- Canonical configured series IDs are `rgbi` (primary RGBI) and `rgb_itr` (RGBITR representation check). They are analyzed separately; evidence/support is never pooled.
+- Pass A runs the approved three fixed scale specifications × three causal threshold schemes for each bond series. It reports state and rank-decile distribution/tail summaries, high-vs-normal and extreme-vs-normal contrasts, 20-observation stress episodes, declustered tail events, non-overlapping block support and support grades.
+- The prequential empirical forecast comparison uses prior-only pooled and state-specific archives, common forecast origins, raw-return and standardized CRPS/quantile-loss diagnostics, q05/q50/q95 coverage, and paired block-bootstrap intervals at 10/20/40 observations (1,000 replicates).
+- RGBI shape-equivalence screening uses 90% moving-block intervals at block 20 (1,000 replicates) for both primary contrasts across all screened scale/threshold combinations. DEAD is an intersection-union gate: every required interval must fit inside its practical margin, support must be A/B, and prequential CRPS/tail-loss/calibration diagnostics must show no conditional-shape advantage. Non-significance alone cannot produce DEAD.
+- GO TO PASS B requires coherent q05/q95 contrast direction across all screened cells, A/B support, a positive primary RGBI/HL20/primary-threshold raw-return CRPS interval at block 20, and no q05/q95 loss or coverage deterioration. All other outcomes remain UNRESOLVED.
+- Eight focused synthetic tests cover causal ranks/states, next-return alignment, episode cooldown, contiguous block sampling, support grades, four-state contrasts, deterministic equivalence bootstrap and prequential archive/scoring behavior.
+
+**Validation status**
+- Code and synthetic tests are committed. They have **not** been executed in the owner's local environment; no test-pass claim is made.
+- The owner's frozen Parquet dataset has not been accessed or run by the assistant. No Stage 4 report has been generated from local data.
+- Next owner-side commands:
+  - `python -m pytest tests/test_stage4.py -q`
+  - `python scripts/research/run_stage4.py`
+- Expected committed artifact after owner review: `docs/research/STAGE4_PASS_A_REPORT.md`. Runtime/raw data remains local-only.
+
+**Boundary**
+- Pass A implementation does not authorize Stage 5/6 code, generator/Probability Input changes, portfolio policy changes or production promotion.

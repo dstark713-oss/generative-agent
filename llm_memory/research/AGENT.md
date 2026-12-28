@@ -97,3 +97,18 @@ Every completed research run must be eligible for later scoring against its pred
 - Pass A uses 1,000 paired moving-block bootstrap replicates at lengths 10/20/40. Full robustness and uncertainty work is deferred to Pass B.
 - Verdicts: DEAD only with affirmative equivalence and adequate support; GO TO PASS B only with coherent robustness, no material forecast-score deterioration and at least grade B support; otherwise UNRESOLVED.
 - No data refresh/mutation, new agent, generator input, JSON field, generator change, portfolio policy or production release.
+
+
+### Stage 4 Pass A implementation checkpoint — 2026-12-28
+
+- Pass A engine, CLI, config and eight focused synthetic tests are committed:
+  - `src/generative_agent/research/stage4.py`
+  - `scripts/research/run_stage4.py`
+  - `config/research/stage4.yaml`
+  - `tests/test_stage4.py`
+- Implementation note: `docs/research/STAGE4_PASS_A_IMPLEMENTATION.md`.
+- The runner uses canonical universe IDs `rgbi` and `rgb_itr`, separately; it reuses the frozen-data EDA loader and does not mutate data.
+- The Pass A report is generated at `docs/research/STAGE4_PASS_A_REPORT.md` after the owner runs the local command.
+- Synthetic tests and the local-data run are pending owner execution. Do not claim they passed or that the Stage 4 report exists until the owner supplies/pushes it.
+- Next commands: `python -m pytest tests/test_stage4.py -q`, then `python scripts/research/run_stage4.py`.
+- No Stage 5/6 implementation or production/generator/portfolio change is authorized by this checkpoint.
