@@ -12,6 +12,8 @@ Research reports, EDA outputs, market-state snapshots, feature panels, narrative
 
 The generator resolves its operational data and configuration internally. The JSON represents the reasoning layer's forecast, not a bundle of raw data or every research artifact used to form that forecast.
 
+EDA State Tool reports and other research-tool outputs are read by the reasoning layer as evidence. They are not generator inputs, are not embedded as separate payloads, and do not extend this contract. The reasoning layer may use their findings when authoring the forecast JSON, but the generator receives exactly that JSON and nothing else from the assistant.
+
 ## v0 semantics
 
 - Returns are cumulative log returns over the stated session horizon.

@@ -9,11 +9,13 @@ The generator is not a research agent, market-analysis agent or standalone Monte
 
 The generator has exactly one external run input: **one validated Probability Input JSON**. It does not accept EDA reports, research artifacts, state snapshots, feature panels, narrative documents or separately supplied research contracts. Research tools inform the reasoning layer; the reasoning layer may use their reports to construct the Probability Input JSON. Research does not create new generator interfaces.
 
-The generator resolves its operational resources internally from versioned repository configuration and the existing local runtime data store: instrument histories/calendars, investability metadata, portfolio state, objectives, constraints and compute settings. These are not additional caller-supplied run inputs. Missing or stale internal resources are reported and can block or degrade a run.
+The generator resolves operational resources internally from versioned repository configuration and local runtime stores. Instrument histories and calendars are runtime resources, not caller-supplied inputs. Portfolio state, investability metadata, owner objectives and constraints are also internal resources; their absence blocks portfolio selection rather than creating a second external interface. Compute settings are versioned internal configuration. None of these resources is supplied as a second payload alongside the Probability Input JSON.
 
 The learning loop is:
 
 Research evidence and market observation → reasoning → one Probability Input JSON → joint path generation → portfolio decision → realized future → calibration and error attribution → improved reasoning/generation.
+
+The reasoning layer may read committed reports under `docs/reports/`, including EDA State Tool output. Those reports are evidence for the assistant's reasoning only. They are never opened, parsed or passed by the generator as runtime inputs. The assistant's single forecast JSON is the boundary between reasoning and generation.
 
 Forecast quality and decision quality are measured separately.
 
@@ -142,7 +144,11 @@ No objective metric such as CAGR or MDD is used as a forecasting label. A materi
 8. Decision Report is complete and machine/human readable.
 9. Calibration can trace each realized outcome to its exact forecast and generation vintage.
 
-## 8. Implementation policy
+## 8. Implementation status
+
+The first executable generation runner validates the v0 JSON, enforces the forecast `as_of` cutoff on internal price history, constructs joint returns only on actual common source dates, and writes chunked/memory-budgeted path arrays plus run metadata. It does not yet implement portfolio search or resolve the owner's internal objective/constraint set. Its current decision status is therefore always `ABSTAIN`; generated paths must not be presented as an allocation recommendation. The full portfolio-search and Decision Report acceptance gates below remain open.
+
+## 9. Implementation policy
 
 Use NumPy for bulk array operations. Numba is an optional acceleration dependency for profiled kernels, not a blanket requirement or substitute for vectorization. Benchmark before and after compilation; avoid JIT overhead on small jobs. Use deterministic seeds, bounded loops, chunked path batches and preflight memory estimates. Tests must cover numerical correctness, reproducibility, memory-budget enforcement and runtime scaling on synthetic data.
 

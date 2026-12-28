@@ -27,7 +27,6 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 ## Research tools and report paths
 
 - Research tools are optional reasoning instruments. Each research result is assessed separately for whether it justifies a reusable tool.
-- EDA State Tool v0.1 is implemented as a read-only descriptive report generator. It does not emit a generator input or forecast probabilities.
 - Human-readable reports required by the reasoning layer live under `docs/reports/` and are committed to GitHub.
 - Working Probability Input JSON vintages live under `workbench/probability_inputs/`.
 - Schemas and reusable examples live under `schemas/` and `examples/`.
