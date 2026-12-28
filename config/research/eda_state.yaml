@@ -1,0 +1,9 @@
+version: 1
+universe_path: config/instruments/universe.yaml
+data_dir: data/interim
+rv_windows: [20, 60, 240]
+return_windows: [5, 20, 60, 240]
+annualization_factor: 252
+dependence_window: 60
+minimum_reference_observations: 60
+minimum_pair_observations: 40
