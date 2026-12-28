@@ -406,9 +406,17 @@ def _analyze_task(
         group_values[state] = values
         stats_rows.append({
             "series": series, "scale_spec": spec, "state": name, "n": int(values.size),
-            "mean_scale_cutoff_low_median": float(np.nanmedian(lower[states == state]))
+            "scale_cutoff_low_first": float(lower[states == state][np.flatnonzero(np.isfinite(lower[states == state]))[0]])
             if np.any(np.isfinite(lower[states == state])) else float("nan"),
-            "mean_scale_cutoff_high_median": float(np.nanmedian(upper[states == state]))
+            "scale_cutoff_low_median": float(np.nanmedian(lower[states == state]))
+            if np.any(np.isfinite(lower[states == state])) else float("nan"),
+            "scale_cutoff_low_last": float(lower[states == state][np.flatnonzero(np.isfinite(lower[states == state]))[-1]])
+            if np.any(np.isfinite(lower[states == state])) else float("nan"),
+            "scale_cutoff_high_first": float(upper[states == state][np.flatnonzero(np.isfinite(upper[states == state]))[0]])
+            if np.any(np.isfinite(upper[states == state])) else float("nan"),
+            "scale_cutoff_high_median": float(np.nanmedian(upper[states == state]))
+            if np.any(np.isfinite(upper[states == state])) else float("nan"),
+            "scale_cutoff_high_last": float(upper[states == state][np.flatnonzero(np.isfinite(upper[states == state]))[-1]])
             if np.any(np.isfinite(upper[states == state])) else float("nan"),
             **shape_statistics(values),
         })
@@ -434,8 +442,9 @@ def _analyze_task(
             )
             p = _bootstrap_pvalue(samples, observed)
             margin = MARGINS[metric]
-            p_lower = (1 + np.sum(valid <= -margin)) / (valid.size + 1) if valid.size else np.nan
-            p_upper = (1 + np.sum(valid >= margin)) / (valid.size + 1) if valid.size else np.nan
+            errors = valid - observed
+            p_lower = (1 + np.sum(errors >= observed + margin)) / (valid.size + 1) if valid.size else np.nan
+            p_upper = (1 + np.sum(errors <= observed - margin)) / (valid.size + 1) if valid.size else np.nan
             tost_p = max(float(p_lower), float(p_upper)) if valid.size and contrast_idx < 2 else np.nan
             ci90 = np.quantile(valid, [.05, .95]) if valid.size else (np.nan, np.nan)
             tests.append({
