@@ -434,7 +434,7 @@ def analyze_combination(
 
 def decide_verdict(
     equivalence: pd.DataFrame, contrasts: pd.DataFrame, support: pd.DataFrame,
-    score_ci: pd.DataFrame,
+    score_ci: pd.DataFrame, score_summary: pd.DataFrame,
 ) -> tuple[str, str]:
     primary_support = support[
         (support.series == "RGBI") & (support.scale_spec == "ewma_hl20")
@@ -446,20 +446,46 @@ def decide_verdict(
                             & (score_ci.scheme == "primary_50_80_95")
                             & (score_ci.metric == "crps_raw")]
     utility_available = bool(len(primary_crps) and primary_crps.ci95_low.notna().any())
+
+    def tail_comparison_ok(require_no_advantage: bool) -> bool:
+        subset = score_summary[(score_summary.series == "RGBI")
+                               & (score_summary.scheme == "primary_50_80_95")]
+        if subset.empty:
+            return False
+        for spec in SCALE_SPECS:
+            rows = subset[subset.scale_spec == spec].set_index("model")
+            if not {"scale_only", "conditional_shape"}.issubset(rows.index):
+                return False
+            baseline, conditional = rows.loc["scale_only"], rows.loc["conditional_shape"]
+            for metric, nominal in (("q05", .05), ("q95", .95)):
+                base_loss = baseline[f"mean_{metric}_loss_raw"]
+                cond_loss = conditional[f"mean_{metric}_loss_raw"]
+                base_cal = abs(baseline[f"mean_{metric}_coverage"] - nominal)
+                cond_cal = abs(conditional[f"mean_{metric}_coverage"] - nominal)
+                if not np.isfinite([base_loss, cond_loss, base_cal, cond_cal]).all():
+                    return False
+                if require_no_advantage:
+                    if cond_loss < base_loss or cond_cal < base_cal:
+                        return False
+                elif cond_loss > base_loss or cond_cal > base_cal:
+                    return False
+        return True
+
+    no_tail_advantage = tail_comparison_ok(True)
     dead = (
         len(primary_eq) > 0 and bool(primary_eq.equivalent.all())
         and adequate and utility_available
         and not (primary_crps.ci95_low > 0).any()
+        and no_tail_advantage
     )
     if dead:
-        return "DEAD", "All predeclared primary contrasts fit inside the practical-equivalence margins under the screened specifications; effective support is A/B and no positive raw-return CRPS interval is established."
-    # GO is deliberately hard: coherent sign across all scale/threshold cells plus positive primary raw CRPS.
-    qcols = ["q05", "q95"]
+        return "DEAD", "All screened RGBI shape contrasts are practically equivalent, support is A/B, and neither paired CRPS nor tail quantile-loss/coverage diagnostics show an advantage for conditional shape."
+    # GO is deliberately hard: coherent sign across all scale/threshold cells plus primary score utility and no tail deterioration.
     primary = contrasts[contrasts.series == "RGBI"]
     coherent = True
     for contrast_name in ("high-normal", "extreme-normal"):
         subset = primary[primary.contrast == contrast_name]
-        for metric in qcols:
+        for metric in ("q05", "q95"):
             values = subset[metric].dropna().to_numpy()
             if len(values) != len(SCALE_SPECS) * len(SCHEMES) or not (np.all(values > 0) or np.all(values < 0)):
                 coherent = False
@@ -467,8 +493,9 @@ def decide_verdict(
                   & (score_ci.scheme == "primary_50_80_95")
                   & (score_ci.metric == "crps_raw") & (score_ci.block_length == 20)]
     score_positive = bool(len(ci) == 1 and ci.iloc[0].ci95_low > 0)
-    if adequate and coherent and score_positive:
-        return "GO TO PASS B", "Effect direction is coherent across all screened scales and threshold schemes, primary support is A/B, and the primary raw-return CRPS block interval is positive. This is a basis for Pass B, not model acceptance."
+    no_tail_deterioration = tail_comparison_ok(False)
+    if adequate and coherent and score_positive and no_tail_deterioration:
+        return "GO TO PASS B", "Effect direction is coherent across all screened scales and threshold schemes, primary support is A/B, the primary raw-return CRPS interval is positive, and tail quantile loss/coverage do not deteriorate. This is a basis for Pass B, not model acceptance."
     return "UNRESOLVED", "Pass A did not establish the strict DEAD equivalence gate or the strict GO robustness/utility gate. Do not interpret non-significance or weak support as evidence of no effect."
 
 
@@ -492,6 +519,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
     }
     verdict, rationale = decide_verdict(
         frames["equivalence"], frames["contrasts"], frames["support"], frames["score_ci"],
+        frames["score_summary"],
     )
     lines = [
         "# Stage 4 — Pass A: fast robustness and effective-support screen", "",
