@@ -1,9 +1,0 @@
-version: 1
-universe_path: config/instruments/universe.yaml
-data_dir: data/interim
-output_dir: data/processed/pit_panel
-rv_windows: [5, 20, 60, 240]
-nonoverlap_block_sizes: [5, 20]
-ewma_half_lives: [5, 20, 60, 120]
-ewma_warmup_half_lives: 5
-target_horizons: [1, 5, 20, 60, 120, 240]

@@ -1,4 +1,6 @@
-# Daily Allocation Decision Protocol
+# Portfolio Agent — Daily Allocation Decision Protocol
+
+**Agent ownership:** Portfolio Agent. This is its operational decision protocol, not the complete agent identity or system architecture. Read `AGENT_ARCHITECTURE.md` and `PORTFOLIO_AGENT.md` first when establishing the role; this file governs the daily allocation loop.
 
 **Activation phrase:** when the owner says "делаем дэйли по аллокации", activate this protocol and restore the current project context from this file and the linked repository artifacts. Do not ask the owner to restate the workflow or project purpose.
 
@@ -13,6 +15,9 @@ No broker connection, order submission or autonomous capital movement is permitt
 ## Context restoration at activation
 
 Read the current versions on main before reasoning:
+- llm_memory/AGENT_ARCHITECTURE.md
+- llm_memory/PORTFOLIO_AGENT.md
+- llm_memory/INTER_AGENT_CONTRACT.md
 - llm_memory/CURRENT_STATE.md
 - llm_memory/ROLE_AND_RULES.md
 - llm_memory/RESEARCH_GOVERNANCE.md

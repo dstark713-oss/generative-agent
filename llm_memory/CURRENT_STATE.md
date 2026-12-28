@@ -2,9 +2,21 @@
 
 Updated: 2026-12-28
 
+## Project and agent architecture
+
+The project uses two persistent reasoning roles with separate operational memories: Research Agent and Portfolio Agent. They share one repository, common system rules and versioned evidence, but have different responsibilities and success criteria. This is a logical separation of agent configurations and memory, not yet two independently deployed runtimes or autonomous processes.
+
+- Architecture index: `llm_memory/AGENT_ARCHITECTURE.md`.
+- Research role: `llm_memory/RESEARCH_AGENT.md`.
+- Portfolio role: `llm_memory/PORTFOLIO_AGENT.md`.
+- Handoff contract: `llm_memory/INTER_AGENT_CONTRACT.md`.
+- Shared system charter: `llm_memory/ROLE_AND_RULES.md`.
+
+The Research Agent produces and validates evidence and model releases. The Portfolio Agent consumes only explicitly accepted evidence and makes owner-facing allocation proposals under `llm_memory/DAILY_ALLOCATION_DECISION.md`. Neither role can execute trades or change owner constraints.
+
 ## Project role
 
-Generative Agent's primary function is to learn to calibrate joint future-path generation and use those generated futures to make defensible portfolio-allocation decisions. Research and model experiments support that objective; they are not the product or end goal.
+Generative Agent's system-level objective is to calibrate coherent joint future-path generation and use those generated futures to support defensible portfolio-allocation decisions. Research produces evidence; portfolio reasoning applies accepted evidence. Neither role may silently assume the other's responsibilities.
 
 ## Generator boundary and status
 
@@ -38,7 +50,7 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Forward horizons: 1/5/20/60/120/240 subsequent source observations. Targets include cumulative log return, forward RMS volatility, target-end timestamp and actual elapsed calendar days. Observation horizons are not calendar-day horizons.
 - Runtime outputs are local-only under `data/processed/pit_panel/`: predictors.csv, targets.csv and audit.csv. The committed human-readable report is `docs/research/PIT_PANEL_REPORT.md`, to be generated after local tests and data run.
 - Stage 2 gate closed: the owner ran the synthetic tests and the local panel workflow, then pushed the generated Markdown report. Under the agreed working convention, absence of a reported test error means the synthetic tests passed. The report covers all six configured series through 2026-12-25/26. CSVs remain local-only.
-- Stage 3A — Scale-versus-shape identification: v0.2 method specification and implementation committed; owner-side synthetic test and frozen-data run remain pending.
+- Stage 3A — Scale-versus-shape identification: v0.2 method specification and implementation committed. Owner reported `python -m pytest tests/test_scale_shape.py -q`: 6 passed, 10 warnings. The warnings were reviewed as arising from empty/all-NaN synthetic bootstrap slices; no code change was made because the missing-state outputs remain unavailable rather than being treated as zero. Owner-side `run_scale_shape.py` execution on the frozen local dataset is currently in progress; no real-data report/result has been received yet.
 - The frozen dataset was not refreshed or modified for EDA_1D. Keep each series' native observation timestamps; do not force a global common-date intersection for the marginal PIT panel.
 - The committed EDA_1D Markdown report does not expose yearly summaries, extreme-observation rows or tail-event counts; corresponding local CSV outputs described in the method were not verified in this repository review.
 
@@ -52,7 +64,7 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 
 ## Daily portfolio workflow
 
-The phrase "делаем дэйли по аллокации" activates llm_memory/DAILY_ALLOCATION_DECISION.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
+This workflow belongs to the Portfolio Agent. The phrase "делаем дэйли по аллокации" activates llm_memory/DAILY_ALLOCATION_DECISION.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
 
 The allocation ledger remains separate recordkeeping. First allocation event requires initial capital and currency. Later events require only date and target weights summing to one. The ledger database, NAV and reports are local-only under data/daily/. Cash flows are recorded separately. Stale price marks are explicitly exposed with age; missing initial prices fail closed.
 
@@ -83,6 +95,6 @@ The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuil
 - Prequential HL20 uses the 756 prior pooled standardized innovations for its baseline. Innovations before causal state labels exist may enter the pooled archive, but are never retrospectively assigned to a state. Conditional forecasts require at least 250 prior innovations in the current state's archive. CRPS, q05/q50/q95 quantile loss, calibration coverage and paired block-bootstrap improvements are reported.
 - Computation uses NumPy vectors/arrays; Numba is not used. Independent (series, scale_spec) tasks are threaded with a hard maximum of four workers. Each task has isolated inputs and deterministic RNG; aggregation and report writing happen in the main thread in stable task order.
 - Output: docs/research/SCALE_SHAPE_REPORT.md. Raw data and runtime arrays/CSVs remain local-only. The frozen dataset is read-only.
-- Six focused synthetic tests cover causal thresholds, target alignment, block preservation, CRPS/quantile scoring, deterministic Holm/bootstrap and sequential-versus-parallel equality. They have been authored but have not been executed in this environment. No CI pass is claimed; the repository workflow is manual-dispatch only.
-- Run locally: python -m pytest tests/test_scale_shape.py -q, then python scripts/research/run_scale_shape.py. Under the agreed convention, no reported test error means the synthetic tests passed.
+- Six focused synthetic tests cover causal thresholds, target alignment, block preservation, CRPS/quantile scoring, deterministic Holm/bootstrap and sequential-versus-parallel equality. The owner reported 6 passed with 10 warnings. Warning review concluded that the warnings are consistent with empty/all-NaN bootstrap slices in small synthetic fixtures; they were not patched. No CI pass is claimed; the repository workflow is manual-dispatch only.
+- Current owner-side checkpoint: the frozen-data `python scripts/research/run_scale_shape.py` execution is in progress. The generated `docs/research/SCALE_SHAPE_REPORT.md` has not yet been received/committed. Do not mark Stage 3A complete or begin Stage 3B until the report is reviewed and the gate is explicitly closed.
 - Stage 3B remains gated on Stage 3A evidence. This is not a strategy backtest; PBO is not calculated.
