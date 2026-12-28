@@ -1,0 +1,782 @@
+{
+  "contract_version": "v1",
+  "forecast_id": "daily-20261228-russia",
+  "created_at": "2026-12-28T08:53:17.210Z",
+  "as_of": "2026-12-26T23:59:00Z",
+  "base_currency": "RUB",
+  "horizons_sessions": [
+    5,
+    20,
+    60,
+    120,
+    240
+  ],
+  "universe": [
+    {
+      "series_id": "mcftr",
+      "role": "equity_total_return_index"
+    },
+    {
+      "series_id": "rgb_itr",
+      "role": "government_bond_total_return_index"
+    },
+    {
+      "series_id": "cny_rub",
+      "role": "cny_rub_fx_reference"
+    },
+    {
+      "series_id": "gold_rub",
+      "role": "gold_rub_reference"
+    }
+  ],
+  "methodology": {
+    "forecast_method": "Subjective scenario-conditioned forecast synthesis by the reasoning agent, informed by the 2026-12-28 EDA State Report and current macro/market news. Each return_quantiles value is a cumulative log-return quantile at the stated horizon; these are judgmental forecast inputs, not empirically calibrated probabilities.",
+    "evidence_sources": [
+      "EDA_STATE_REPORT.md; run timestamp 2026-12-28T08:46:23.230251Z; data cutoff 2026-12-26",
+      "Bank of Russia monetary-policy statement dated 2026-12-18",
+      "Bank of Russia government bond yield curve dated 2026-12-25",
+      "KSE Institute Russia Chartbook dated 2026-12-22",
+      "Reuters Russia oil-and-gas revenue outlook dated 2026-12-23",
+      "Reuters global gold and US dollar market reports dated 2026-12-28"
+    ],
+    "uncertainty": {
+      "aleatory": "Within-scenario variation represented by the forecast return quantile ranges and sampled joint historical blocks.",
+      "epistemic": "Scenario definitions, scenario weights and future marginal quantiles are judgmental; evidence may be incomplete, geopolitical and policy regimes may change, and the quantile bridge may distort historical cross-asset dependence."
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "sticky_inflation",
+      "description": "Инфляция остаётся устойчивой, Банк России сохраняет жёсткие денежные условия дольше ожидаемого; высокие ставки поддерживают carry облигаций, но ограничивают переоценку акций. Давление на нефтегазовые доходы и бюджет сохраняет риск для рубля; динамика золота в рублях зависит от сочетания мировой цены золота и курса.",
+      "probability": 0.5,
+      "paths": [
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.045,
+            "q25": -0.018,
+            "q50": -0.004,
+            "q75": 0.012,
+            "q95": 0.045
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.055,
+            "q50": -0.018,
+            "q75": 0.025,
+            "q95": 0.095
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.2,
+            "q25": -0.1,
+            "q50": -0.04,
+            "q75": 0.04,
+            "q95": 0.16
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.28,
+            "q25": -0.16,
+            "q50": -0.075,
+            "q75": 0.055,
+            "q95": 0.23
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.38,
+            "q25": -0.23,
+            "q50": -0.12,
+            "q75": 0.08,
+            "q95": 0.33
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.012,
+            "q25": -0.003,
+            "q50": 0.002,
+            "q75": 0.008,
+            "q95": 0.018
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.035,
+            "q25": -0.008,
+            "q50": 0.012,
+            "q75": 0.03,
+            "q95": 0.06
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.065,
+            "q25": 0.002,
+            "q50": 0.035,
+            "q75": 0.065,
+            "q95": 0.12
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.1,
+            "q25": 0.018,
+            "q50": 0.065,
+            "q75": 0.115,
+            "q95": 0.2
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.15,
+            "q25": 0.045,
+            "q50": 0.11,
+            "q75": 0.19,
+            "q95": 0.31
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.018,
+            "q25": -0.006,
+            "q50": 0.001,
+            "q75": 0.012,
+            "q95": 0.035
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.045,
+            "q25": -0.015,
+            "q50": 0.008,
+            "q75": 0.035,
+            "q95": 0.09
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.09,
+            "q25": -0.03,
+            "q50": 0.025,
+            "q75": 0.075,
+            "q95": 0.18
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.14,
+            "q25": -0.05,
+            "q50": 0.05,
+            "q75": 0.13,
+            "q95": 0.3
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.21,
+            "q25": -0.08,
+            "q50": 0.09,
+            "q75": 0.21,
+            "q95": 0.48
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.03,
+            "q25": -0.012,
+            "q50": 0.001,
+            "q75": 0.018,
+            "q95": 0.05
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.075,
+            "q25": -0.03,
+            "q50": 0.006,
+            "q75": 0.05,
+            "q95": 0.13
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.14,
+            "q25": -0.06,
+            "q50": 0.02,
+            "q75": 0.105,
+            "q95": 0.25
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.21,
+            "q25": -0.095,
+            "q50": 0.045,
+            "q75": 0.18,
+            "q95": 0.39
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.31,
+            "q25": -0.14,
+            "q50": 0.085,
+            "q75": 0.28,
+            "q95": 0.58
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "disinflation",
+      "description": "Инфляционное давление устойчиво ослабевает, ожидания снижения ключевой ставки укрепляются, доходности ОФЗ постепенно снижаются. Это поддерживает переоценку облигаций и восстановление акций; рубль может постепенно терять часть процентной поддержки, без обязательного резкого ослабления.",
+      "probability": 0.3,
+      "paths": [
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.04,
+            "q25": -0.012,
+            "q50": 0.006,
+            "q75": 0.025,
+            "q95": 0.065
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.085,
+            "q25": -0.015,
+            "q50": 0.035,
+            "q75": 0.085,
+            "q95": 0.18
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.14,
+            "q25": 0,
+            "q50": 0.09,
+            "q75": 0.19,
+            "q95": 0.38
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.2,
+            "q25": 0.04,
+            "q50": 0.17,
+            "q75": 0.32,
+            "q95": 0.62
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.28,
+            "q25": 0.1,
+            "q50": 0.28,
+            "q75": 0.5,
+            "q95": 0.95
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.01,
+            "q25": -0.002,
+            "q50": 0.004,
+            "q75": 0.01,
+            "q95": 0.025
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.025,
+            "q25": 0.005,
+            "q50": 0.02,
+            "q75": 0.04,
+            "q95": 0.075
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.05,
+            "q25": 0.02,
+            "q50": 0.06,
+            "q75": 0.1,
+            "q95": 0.16
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.08,
+            "q25": 0.05,
+            "q50": 0.11,
+            "q75": 0.18,
+            "q95": 0.27
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": 0.09,
+            "q50": 0.18,
+            "q75": 0.29,
+            "q95": 0.42
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.018,
+            "q25": -0.005,
+            "q50": 0.002,
+            "q75": 0.014,
+            "q95": 0.04
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.045,
+            "q25": -0.012,
+            "q50": 0.01,
+            "q75": 0.04,
+            "q95": 0.1
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.08,
+            "q25": -0.02,
+            "q50": 0.03,
+            "q75": 0.09,
+            "q95": 0.2
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": -0.03,
+            "q50": 0.06,
+            "q75": 0.15,
+            "q95": 0.32
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.18,
+            "q25": -0.045,
+            "q50": 0.11,
+            "q75": 0.24,
+            "q95": 0.5
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.03,
+            "q25": -0.01,
+            "q50": 0.003,
+            "q75": 0.02,
+            "q95": 0.055
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.07,
+            "q25": -0.025,
+            "q50": 0.015,
+            "q75": 0.06,
+            "q95": 0.14
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.13,
+            "q25": -0.045,
+            "q50": 0.045,
+            "q75": 0.13,
+            "q95": 0.27
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.19,
+            "q25": -0.07,
+            "q50": 0.085,
+            "q75": 0.22,
+            "q95": 0.43
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.28,
+            "q25": -0.11,
+            "q50": 0.15,
+            "q75": 0.35,
+            "q95": 0.65
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "external_shock",
+      "description": "Негативный внешний или геополитический шок усиливает волатильность, ухудшает ожидания по российским экспортным доходам и повышает давление на рубль. Акции испытывают сильное снижение; облигации могут сначала просесть из-за инфляционных и бюджетных рисков, тогда как валютная и золотая экспозиции получают относительную поддержку.",
+      "probability": 0.2,
+      "paths": [
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.09,
+            "q25": -0.04,
+            "q50": -0.012,
+            "q75": 0.018,
+            "q95": 0.07
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.22,
+            "q25": -0.11,
+            "q50": -0.045,
+            "q75": 0.04,
+            "q95": 0.16
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.38,
+            "q25": -0.22,
+            "q50": -0.11,
+            "q75": 0.04,
+            "q95": 0.28
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.5,
+            "q25": -0.32,
+            "q50": -0.18,
+            "q75": 0.04,
+            "q95": 0.4
+          }
+        },
+        {
+          "series_id": "mcftr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.62,
+            "q25": -0.43,
+            "q50": -0.25,
+            "q75": 0.06,
+            "q95": 0.55
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.025,
+            "q25": -0.01,
+            "q50": -0.002,
+            "q75": 0.006,
+            "q95": 0.025
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.075,
+            "q25": -0.03,
+            "q50": -0.008,
+            "q75": 0.02,
+            "q95": 0.07
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.14,
+            "q25": -0.065,
+            "q50": -0.015,
+            "q75": 0.055,
+            "q95": 0.15
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.19,
+            "q25": -0.09,
+            "q50": 0,
+            "q75": 0.1,
+            "q95": 0.25
+          }
+        },
+        {
+          "series_id": "rgb_itr",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.23,
+            "q25": -0.11,
+            "q50": 0.035,
+            "q75": 0.17,
+            "q95": 0.38
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.02,
+            "q25": -0.005,
+            "q50": 0.008,
+            "q75": 0.025,
+            "q95": 0.06
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.035,
+            "q25": 0.005,
+            "q50": 0.03,
+            "q75": 0.07,
+            "q95": 0.15
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.06,
+            "q25": 0.025,
+            "q50": 0.075,
+            "q75": 0.14,
+            "q95": 0.28
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.08,
+            "q25": 0.06,
+            "q50": 0.14,
+            "q75": 0.23,
+            "q95": 0.43
+          }
+        },
+        {
+          "series_id": "cny_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.1,
+            "q25": 0.1,
+            "q50": 0.23,
+            "q75": 0.35,
+            "q95": 0.65
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 5,
+          "return_quantiles": {
+            "q05": -0.035,
+            "q25": -0.012,
+            "q50": 0.008,
+            "q75": 0.03,
+            "q95": 0.08
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 20,
+          "return_quantiles": {
+            "q05": -0.07,
+            "q25": -0.02,
+            "q50": 0.03,
+            "q75": 0.08,
+            "q95": 0.18
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 60,
+          "return_quantiles": {
+            "q05": -0.12,
+            "q25": 0,
+            "q50": 0.075,
+            "q75": 0.16,
+            "q95": 0.34
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 120,
+          "return_quantiles": {
+            "q05": -0.17,
+            "q25": 0.04,
+            "q50": 0.14,
+            "q75": 0.27,
+            "q95": 0.52
+          }
+        },
+        {
+          "series_id": "gold_rub",
+          "horizon_sessions": 240,
+          "return_quantiles": {
+            "q05": -0.23,
+            "q25": 0.09,
+            "q50": 0.23,
+            "q75": 0.42,
+            "q95": 0.78
+          }
+        }
+      ]
+    }
+  ],
+  "empirical_context": {
+    "source_run_id": "eda-state-2026-12-28T084623Z",
+    "data_cutoff": "2026-12-26T23:59:00Z",
+    "limitations": [
+      "Scenario probabilities 50% / 30% / 20% were explicitly approved for this test; they are subjective scenario weights, not calibrated event frequencies.",
+      "All scenario-conditioned return quantiles are judgmental estimates for this test and have not been calibrated by forward outcomes.",
+      "EDA percentiles and historical distribution statistics are descriptive context, not future probabilities.",
+      "The generator's scenario-conditioned moving-block bootstrap with quantile bridge is an engineering baseline; the bridge can distort cross-asset dependence.",
+      "Portfolio candidates are fully invested instrument-only comparisons. Cash and SBMM are deliberately outside the generator and remain exclusively at the meta-level final risk decision.",
+      "Portfolio metrics use the implementation's interim daily constant-weight rebalancing convention; this is not an approved final portfolio policy."
+    ]
+  },
+  "probability_checks": {
+    "scenario_probability_sum": 1,
+    "notes": [
+      "sticky_inflation = 0.50; disinflation = 0.30; external_shock = 0.20.",
+      "Probabilities are approved subjective scenario weights for the test run.",
+      "Each scenario contains all four instruments at all five required horizons."
+    ]
+  },
+  "portfolio_variants": [
+    {
+      "portfolio_id": "defensive",
+      "name": "Defensive",
+      "weights": {
+        "mcftr": 0.15,
+        "rgb_itr": 0.55,
+        "cny_rub": 0.15,
+        "gold_rub": 0.15
+      }
+    },
+    {
+      "portfolio_id": "balanced",
+      "name": "Balanced",
+      "weights": {
+        "mcftr": 0.3,
+        "rgb_itr": 0.35,
+        "cny_rub": 0.2,
+        "gold_rub": 0.15
+      }
+    },
+    {
+      "portfolio_id": "growth",
+      "name": "Growth",
+      "weights": {
+        "mcftr": 0.55,
+        "rgb_itr": 0.2,
+        "cny_rub": 0.15,
+        "gold_rub": 0.1
+      }
+    }
+  ]
+}
