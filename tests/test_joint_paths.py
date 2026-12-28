@@ -40,6 +40,8 @@ def test_scenario_count_allocation_is_exact_and_validated():
     counts = allocate_scenario_counts(np.array([0.6, 0.3, 0.1]), 101)
     assert counts.sum() == 101
     assert counts.tolist() == [61, 30, 10]
+    with_zero = allocate_scenario_counts(np.array([0.6, 0.3, 0.1, 0.0]), 101)
+    assert with_zero.tolist() == [61, 30, 10, 0]
     with pytest.raises(ValueError, match="sum"):
         allocate_scenario_counts(np.array([0.6, 0.3]), 100)
 
