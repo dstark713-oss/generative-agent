@@ -6,6 +6,14 @@ Updated: 2026-12-28
 
 Generative Agent's primary function is to learn to calibrate joint future-path generation and use those generated futures to make defensible portfolio-allocation decisions. Research and model experiments support that objective; they are not the product or end goal.
 
+## Generator boundary and status
+
+- Joint Future Generator Design v0.1 is approved for implementation.
+- Its only external run input is one validated Probability Input JSON authored by the reasoning layer.
+- EDA reports, research outputs, state snapshots and feature panels are not generator inputs and do not create new generator contracts.
+- Operational resources (local instrument histories/calendars, portfolio state, objectives, constraints and compute settings) are resolved internally from versioned configuration and local runtime stores.
+- Generator implementation is in progress; it must use bounded/vectorized computation, optional Numba for profiled kernels, chunked path batches and preflight memory checks.
+
 ## Implemented foundation
 
 - Repository bootstrap, MOEX data-ingestion foundation and six initial independent daily series.
@@ -14,7 +22,16 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Daily portfolio allocation-event ledger: owner supplies dated target weights; local code reconstructs holdings and NAV from prices.
 - Portfolio benchmark analysis preserves native history per instrument and uses pairwise portfolio/benchmark overlap.
 - Incremental MOEX refresh exists as an explicit command. It is not coupled to daily ledger or calibration workflows.
-- Joint Future Generator design v0.1 defines conditional joint path generation, portfolio search, mandatory Decision Report and calibration/error attribution. Generator implementation has not started.
+- Joint Future Generator design v0.1 defines conditional joint path generation, portfolio search, mandatory Decision Report, calibration/error attribution and compute/memory constraints.
+
+## Research tools and report paths
+
+- Research tools are optional reasoning instruments. Each research result is assessed separately for whether it justifies a reusable tool.
+- EDA State Tool v0.1 is implemented as a read-only descriptive report generator. It does not emit a generator input or forecast probabilities.
+- Human-readable reports required by the reasoning layer live under `docs/reports/` and are committed to GitHub.
+- Working Probability Input JSON vintages live under `workbench/probability_inputs/`.
+- Schemas and reusable examples live under `schemas/` and `examples/`.
+- Large path arrays, raw data, caches, temporary tables and runtime databases stay local-only under ignored runtime paths.
 
 ## Daily portfolio workflow
 
@@ -24,14 +41,9 @@ First allocation event requires initial capital and currency. Later events requi
 
 The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuild or re-audit it merely because a new hypothesis or daily operation is introduced. A genuinely new source/instrument or confirmed material defect requires a narrowly scoped impact assessment and explicit owner authorization before any data mutation.
 
-## Remaining local verification
+## Testing and execution boundary
 
-1. Pull main.
-2. Install development dependencies and run python -m pytest -q.
-3. Initialize the portfolio ledger with initial capital on the first allocation event.
-4. Supply dated weights; run the ledger builder and portfolio report against the existing local Parquet series.
-5. No generator execution is possible until the generator implementation passes the design acceptance gates and is separately authorized.
-
-## Execution boundary
-
-Repository code and documentation can be authored and CI can test synthetic fixtures. The assistant cannot inspect or mutate the owner's local Parquet dataset or run local Windows commands. No claim is made that the local dataset was read, refreshed or validated by this update.
+- Fast synthetic smoke tests are the first gate before any long local-data run.
+- The full GitHub Actions test workflow is manual-dispatch only; it is not triggered on every push.
+- CI tests synthetic fixtures and is not evidence that the owner's local Parquet dataset was tested.
+- The assistant cannot inspect or mutate the owner's local Parquet dataset or run local Windows commands. No claim is made that the local dataset was read, refreshed or validated by this update.
