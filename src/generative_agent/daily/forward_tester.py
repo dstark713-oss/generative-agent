@@ -1,6 +1,7 @@
 """Immutable forecast-vintage ingestion and walk-forward scoring."""
 from __future__ import annotations
 import json, math, sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 import numpy as np
@@ -8,6 +9,16 @@ import pandas as pd
 from jsonschema import Draft202012Validator, FormatChecker
 
 QUANTILE_LEVELS = (0.05, 0.25, 0.50, 0.75, 0.95)
+
+@contextmanager
+def _connect(path: Path):
+    """Open a SQLite connection and always close it after the transaction."""
+    con = sqlite3.connect(path)
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
 
 def _canonical_json(payload: dict[str, Any]) -> str:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -64,7 +75,7 @@ def _forecast_distribution(payload: dict[str, Any], series_id: str, horizon: int
     return samples, weights
 def initialize_store(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as con:
+    with _connect(path) as con:
         con.execute("""CREATE TABLE IF NOT EXISTS forecasts (forecast_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, as_of TEXT NOT NULL, payload_json TEXT NOT NULL, ingested_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
         con.execute("""CREATE TABLE IF NOT EXISTS scores (forecast_id TEXT NOT NULL, series_id TEXT NOT NULL, horizon_sessions INTEGER NOT NULL, origin_date TEXT NOT NULL, target_date TEXT NOT NULL, actual_log_return REAL NOT NULL, crps REAL NOT NULL, median_error REAL NOT NULL, p05 REAL NOT NULL, p95 REAL NOT NULL, interval_90_covered INTEGER NOT NULL, scored_at_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (forecast_id,series_id,horizon_sessions), FOREIGN KEY (forecast_id) REFERENCES forecasts(forecast_id))""")
 
@@ -93,7 +104,7 @@ def ingest_forecast(forecast_path: Path, store_path: Path) -> str:
             values = [float(q[key]) for key in ("q05","q25","q50","q75","q95")]
             if values != sorted(values): raise ValueError(f"Unordered quantiles for {path['series_id']}/{path['horizon_sessions']}")
     initialize_store(store_path); serialized = _canonical_json(payload)
-    with sqlite3.connect(store_path) as con:
+    with _connect(store_path) as con:
         prior = con.execute("SELECT payload_json FROM forecasts WHERE forecast_id=?", (payload["forecast_id"],)).fetchone()
         if prior and prior[0] != serialized: raise ValueError("forecast_id already exists with different content; vintages are immutable")
         con.execute("INSERT OR IGNORE INTO forecasts(forecast_id,created_at,as_of,payload_json) VALUES(?,?,?,?)", (payload["forecast_id"],payload["created_at"],payload["as_of"],serialized))
@@ -101,7 +112,7 @@ def ingest_forecast(forecast_path: Path, store_path: Path) -> str:
 
 def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]]:
     initialize_store(store_path)
-    with sqlite3.connect(store_path) as con: rows = con.execute("SELECT forecast_id,as_of,payload_json FROM forecasts ORDER BY created_at").fetchall()
+    with _connect(store_path) as con: rows = con.execute("SELECT forecast_id,as_of,payload_json FROM forecasts ORDER BY created_at").fetchall()
     results, cache = [], {}
     for forecast_id, as_of, raw in rows:
         payload = json.loads(raw); cutoff = pd.Timestamp(as_of)
@@ -130,12 +141,12 @@ def score_due_forecasts(store_path: Path, data_dir: Path) -> list[dict[str, Any]
                 p05, p50, p95 = (_weighted_quantile(vals,wts,q) for q in (0.05,0.50,0.95))
                 score = _crps_ensemble(samples, weights, actual)
                 record = (forecast_id,series_id,horizon,origin_date.date().isoformat(),target_date.date().isoformat(),actual,score,p50-actual,p05,p95,int(p05<=actual<=p95))
-                with sqlite3.connect(store_path) as con:
+                with _connect(store_path) as con:
                     cur = con.execute("""INSERT OR IGNORE INTO scores(forecast_id,series_id,horizon_sessions,origin_date,target_date,actual_log_return,crps,median_error,p05,p95,interval_90_covered) VALUES(?,?,?,?,?,?,?,?,?,?,?)""", record)
                 if cur.rowcount: results.append({"forecast_id":forecast_id,"series_id":series_id,"horizon_sessions":horizon,"origin_date":record[3],"target_date":record[4],"actual_log_return":actual,"crps":score,"median_error":p50-actual,"interval_90_covered":bool(record[10])})
     return results
 
 def export_score_summary(store_path: Path, output_path: Path) -> None:
-    with sqlite3.connect(store_path) as con:
+    with _connect(store_path) as con:
         frame = pd.read_sql_query("""SELECT series_id,horizon_sessions,COUNT(*) n,AVG(crps) mean_crps,AVG(median_error) mean_median_error,AVG(interval_90_covered) coverage_90 FROM scores GROUP BY series_id,horizon_sessions ORDER BY series_id,horizon_sessions""", con)
     output_path.parent.mkdir(parents=True, exist_ok=True); frame.to_csv(output_path,index=False)
