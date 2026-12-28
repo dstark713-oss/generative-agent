@@ -98,3 +98,18 @@ def test_joint_ensemble_preserves_scenario_counts_and_is_reproducible():
     assert np.array_equal(first, second)
     assert np.array_equal(labels, labels2)
     assert diagnostics["scenario_path_counts"] == {"base": 700, "stress": 300}
+
+
+def test_quantile_bridge_rejects_degenerate_raw_distribution():
+    from generative_agent.generation.joint_paths import quantile_bridge
+
+    paths = np.zeros((100, 10, 1), dtype=np.float32)
+    forecasts = [{
+        "series_id": "a",
+        "horizon_sessions": 10,
+        "return_quantiles": {
+            "q05": -0.1, "q25": -0.05, "q50": 0.0, "q75": 0.05, "q95": 0.1,
+        },
+    }]
+    with pytest.raises(ValueError, match="degenerate"):
+        quantile_bridge(paths, ["a"], forecasts)
