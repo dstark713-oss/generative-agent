@@ -74,6 +74,7 @@ def test_sequential_and_parallel_task_results_are_identical():
         "minimum_prequential_archive": 20,
         "minimum_state_archive": 5,
         "bootstrap_replicates": 24,
+        "bootstrap_block_lengths": [20],
         "random_seed": 1234,
     }
     tasks = [("series_a", frame, "ewma_hl20"), ("series_b", frame, "ewma_hl60")]
