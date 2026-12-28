@@ -55,12 +55,10 @@ If an essential local-only item (current holdings, cash, ledger state, saved pat
 ### 1. Define the decision, not the document sequence
 
 Start by identifying the actual decision to be made today:
-- maintain current exposure;
-- add, reduce or rotate a position;
-- wait for confirmation;
-- stage an entry or exit;
-- keep a position conditional on future evidence;
-- abstain because a necessary risk or data condition is unresolved.
+- propose target weights and an immediate action;
+- propose staged or conditional entries/exits with observable triggers;
+- propose a partial or full rotation/reduction;
+- separately advise the owner to retain current weights if that is the agent's view, without using it as the agent's decision.
 
 Separate the decision date from forecast horizons. A 120- or 240-session thesis does not automatically imply an entry today.
 
@@ -171,9 +169,9 @@ Important implementation boundary: the current generator candidate evaluator mea
 ### 8. Produce an actionable decision proposal
 
 The final daily decision must state, in plain language:
-1. Decision today: hold / add / reduce / rotate / wait / abstain.
-2. Target structure: weights or ranges and the intended total exposure.
-3. Timing plan: immediate tranche and future conditional tranches.
+1. Agent proposal today: explicit target weights or ranges, intended total exposure and immediate action.
+2. Timing plan: immediate tranche and future conditional tranches.
+3. Owner-facing retention advice: state separately whether the owner should retain the current structure, and why.
 4. Triggers: exact observable conditions and what action each condition activates.
 5. Risk budget: relevant portfolio tail metrics, applicable limit and remaining headroom.
 6. Scenario map: what happens to the plan in each material scenario.
