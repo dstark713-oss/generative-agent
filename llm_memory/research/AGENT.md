@@ -39,38 +39,38 @@ Read:
 
 Portfolio-specific context is not part of the default research context. Consult it only when the research question explicitly concerns portfolio policy or decision feedback.
 
-## Active research checkpoint: Stage 3A
+## Active research checkpoint: Stage 3A completed; approved process research continues
 
-**Current stage:** Scale-versus-standardized-shape identification, method v0.2.
+**Completed experiment:** Scale-versus-standardized-shape identification, method v0.2.
 
 - Specification: `docs/research/SCALE_SHAPE_METHOD.md`.
 - Engine: `src/generative_agent/research/scale_shape.py`.
-- Runner: `scripts/research/run_scale_shape.py`.
-- Config: `config/research/scale_shape.yaml`.
-- Tests: `tests/test_scale_shape.py`.
-- Expected report: `docs/research/SCALE_SHAPE_REPORT.md`.
+- Runner/config/tests: `scripts/research/run_scale_shape.py`, `config/research/scale_shape.yaml`, `tests/test_scale_shape.py`.
+- Report: `docs/research/SCALE_SHAPE_REPORT.md`.
+- Full append-only decision record: `docs/experimental_log.md`, entry dated 2026-12-28.
 
-### Completed
+### Stage 3A result
 
-- Stage 0 research design approved.
-- Stage 1 EDA_1D completed and report committed.
-- Stage 2 PIT Panel implementation, synthetic validation and owner-data run completed; report committed.
-- Stage 3A v0.2 specification and implementation committed.
-- Owner reported the focused synthetic test suite as **6 passed, 10 warnings**. The warnings were reviewed as empty/all-NaN synthetic bootstrap slices; no code change was made because unavailable state slices remain missing. This is not a real-data result.
+- Owner-data execution and report review are complete. This supersedes older context saying the local run/report was still pending.
+- Focused synthetic tests: owner reported 6 passed, 10 warnings. Warnings were reviewed as empty/all-NaN synthetic bootstrap slices; no patch was warranted.
+- Full-sample primary inference: 0/144 Holm-adjusted difference tests rejected at HL20/block20; no primary TOST equivalence result passed. Neither conditional-shape H1 nor practical equivalence/H0 is established.
+- Mandatory prequential evaluation was part of Stage 3A, not an optional later add-on. It compared pooled scale-only and state-conditional empirical distributions chronologically using CRPS, q05/q50/q95 quantile loss and coverage.
+- RGBI and RGBITR show positive CRPS improvement with block-bootstrap intervals above zero at blocks 10/20/40. Quantile-loss results are mixed, and the intervals were not multiplicity-adjusted across instruments/scores. Treat this as exploratory bond-domain evidence. RGBI/RGBITR are related bond-index variants, not independent replications.
+- Do not require the effect to generalize to equities, FX or gold. The hypothesis may be asset-class-specific.
+- No Probability Input schema, generator implementation, production analytics or Portfolio Agent policy has been changed. No research release is accepted for Portfolio Agent use.
 
-### In progress
+### Next approved research sequence
 
-The owner is currently running the Stage 3A scale-shape workflow against the frozen local dataset. No real-data report/result has yet been received or reviewed. Treat the run as **in progress**, not completed.
+Stage 3A is not the end of the approved research plan. Continue through the existing sequence, subject to owner approval at each design/implementation gate:
 
-### Next gate
+1. **Stage 4 — Robustness and effective support.** Evaluate per-instrument/domain findings across the already approved alternative past-only volatility thresholds and measurement methods, continuous ranks, independent-block/episode support and tail-event counts. Do not impose cross-asset universality; do not count RGBI/RGBITR as independent confirmations.
+2. **Stage 5 — Daily-process baseline.** Only after conditional empirical structure is understood, define a coherent point-in-time daily increment process. Keep location, scale and innovation shape distinct.
+3. **Stage 6 — Aggregation closure and path validation.** Generate daily paths and aggregate the same paths to 5/20/60/240 observations. Compare empirical and simulated horizon distributions and path statistics under uncertainty. This is the direct generator-relevance gate: conditional shape must add value against a simpler scale-only process, not merely improve one-step CRPS.
+4. **Portfolio/agent economic attribution** is downstream of a versioned candidate release and explicit owner acceptance. Score forecast and allocation effects separately; do not use portfolio outcomes as circular validation of the research method.
 
-1. Receive the owner-generated report and any execution errors.
-2. Inspect sample counts, state occupancy, bootstrap valid counts, inference/equivalence results and prequential coverage/score results.
-3. Distinguish full-sample conditional-shape evidence from chronological predictive utility.
-4. Decide whether Stage 3A passes, fails or requires a narrowly scoped correction.
-5. Keep Stage 3B blocked until Stage 3A evidence has been reviewed and the owner agrees to close the gate.
+No new agent, Distributional Risk Layer, JSON field or generator-side research input is implied. Research methods remain in the Research Agent/modeling process and their forecast outputs use the existing Probability Input contract unless evidence demonstrates a contract gap.
 
-No frozen data mutation, broad re-audit or unrelated experiment is authorized by this checkpoint.
+No frozen data mutation, unapproved method change or production promotion is authorized by this checkpoint.
 
 ## Working style and execution contract
 
