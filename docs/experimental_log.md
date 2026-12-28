@@ -669,3 +669,32 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - The automatic GO gate also requires directionally consistent continuous-rank diagnostics across all three scale specifications. These include rank association with standardized cubic innovations and left/right tail indicators, plus decile-rank trends in q05/q95.
 - Paired prequential block intervals cover raw-return and standardized CRPS plus q05/q50/q95 quantile losses, using the same sampled source blocks across score columns. The report also shows common-origin score and coverage aggregates.
 - The eight synthetic tests cover causal state/rank construction, next-return alignment, stress-episode cooldown, contiguous block sampling, support grades, four-state contrasts, deterministic equivalence bootstrap and prequential archive/scoring behavior.
+
+
+## Stage 4 Pass A — owner-data result and decision (2026-12-28)
+
+**Execution**
+- The owner ran the Pass A experiment on the frozen local dataset and committed `docs/research/STAGE4_PASS_A_REPORT.md`.
+- This result supersedes the earlier implementation checkpoint above that described the report and local run as pending. The earlier entry is retained as a historical record.
+- Verdict: **UNRESOLVED**.
+
+**Evidence**
+- Primary comparison: RGBI, EWMA HL20, primary past-only expanding P50/P80/P95 state scheme.
+- High-volatility versus normal-volatility observations show distribution-shape differences: skewness difference −5.113 (90% interval [−7.204, −0.433]); excess-kurtosis difference +65.536 ([+1.611, +95.919]); q05 difference +0.301 ([+0.011, +0.624]); q95 difference −0.197 ([−0.400, −0.003]).
+- Effective support is inadequate in the regimes that matter most: high state has 15 stress episodes (grade D); extreme state has 3 (grade D). Low/normal support is grade A. Largest-episode concentration is 24.4% for high and 50.0% for extreme.
+- Prequential pooled-versus-conditional primary raw-return CRPS improvement is +3.8361e−7, with 95% paired block interval [−9.0039e−6, +9.5788e−6], crossing zero. Standardized CRPS interval also crosses zero.
+- q05 quantile loss deteriorates in the primary comparison; q95 coverage moves from 0.95071 to 0.94142. Continuous-rank diagnostics are not directionally consistent across scale specifications.
+- RGBI and RGBITR remain related representations; their support and evidence are not pooled or counted as independent replications.
+
+**Interpretation**
+- The shape contrasts are descriptive/inferential evidence of differences in the primary sample, but the high/extreme regimes have weak independent episode support and the prequential forecast-utility gate is not passed.
+- The result is **not DEAD**: practical equivalence has not been established with adequate support.
+- The result is **not GO TO PASS B**: support is grade D in high/extreme states, the primary CRPS interval crosses zero, rank diagnostics are inconsistent, and quantile/tail calibration does not show a coherent advantage.
+- UNRESOLVED means neither useful conditional-shape value nor practical equivalence has been demonstrated. It is not evidence that the effect is absent.
+
+**Decision**
+- Close Stage 4 Pass A as **UNRESOLVED**.
+- Do not advance to Pass B, Stage 5 or Stage 6 on the current evidence. Any new experiment requires a separately justified hypothesis and explicit scope approval.
+- Preserve the frozen dataset. No refresh, repair or broad re-audit.
+- No Probability Input contract, generator, Portfolio Agent policy or production behavior is changed.
+- Full numerical tables, robustness cells and diagnostics are in `docs/research/STAGE4_PASS_A_REPORT.md`.
