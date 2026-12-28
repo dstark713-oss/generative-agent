@@ -90,6 +90,12 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert "MDD q05 / q50 / q95" in report
     assert len(result["portfolio_risk_distributions"]) == 3 * 2
     assert len(result["scenario_portfolio_distributions"]) == 3 * 2 * 2
+    for item in result["portfolio_risk_distributions"]:
+        assert item["return_q05"] <= item["return_q50"] <= item["return_q95"]
+        assert item["mdd_q05"] <= item["mdd_q50"] <= item["mdd_q95"]
+    for item in result["scenario_portfolio_distributions"]:
+        assert item["return_q05"] <= item["return_q50"] <= item["return_q95"]
+        assert item["mdd_q05"] <= item["mdd_q50"] <= item["mdd_q95"]
     scenario_counts = {
         (item["scenario_id"], item["portfolio_id"], item["horizon_sessions"]): item["paths"]
         for item in result["scenario_portfolio_distributions"]
@@ -103,5 +109,7 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     shutil.rmtree(data_dir)
     rebuilt = rebuild_decision_report(forecast, log_path, tmp_path)
     assert rebuilt["report_file"] == result["report_file"]
+    assert rebuilt["portfolio_risk_distributions"] == result["portfolio_risk_distributions"]
+    assert rebuilt["scenario_portfolio_distributions"] == result["scenario_portfolio_distributions"]
     rebuilt_report = report_path.read_text(encoding="utf-8")
     assert "## Scenario-conditioned portfolio distributions" in rebuilt_report
