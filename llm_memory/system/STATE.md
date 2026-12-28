@@ -119,24 +119,16 @@ Open blockers:
 Research pseudo-RL prioritizes future research using statistical predictive quality and economic usefulness. Portfolio learning separately measures forecast accuracy and allocation results versus the four-leg reference. Stage 3A is complete. The next research checkpoint is Stage 4 robustness/effective-support design under the already approved research sequence; its detailed method and implementation scope must be agreed before execution. Stages 5 and 6 remain subsequent gates, with Stage 6 providing direct generator/path-closure evidence.
 
 
-## Stage 4 — current checkpoint (2026-12-28)
+## Current research checkpoint — 2026-12-28
 
-- Stage 3A is complete. Stage 4 v0.1 method is owner-approved and recorded in `docs/research/STAGE4_METHOD.md` and the append-only `docs/experimental_log.md`.
-- Authorized work is Pass A implementation only: fast bond-domain robustness/effective-support screen, RGBI primary and RGBITR representation check. No cross-asset universality requirement.
-- Pass A: three causal threshold schemes, EWMA HL20/HL60 and RV240, continuous rank bins, stress/tail episode support and prequential pooled-vs-conditional scoring (raw-return and standardized diagnostics).
-- The owner runs synthetic tests and the local frozen-data experiment. The dataset remains read-only; raw/runtime data are not committed.
-- No Stage 5/6 implementation, Probability Input change, generator change or Portfolio Agent policy change is authorized yet.
+Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the compact, reconciled project and research context. The append-only chronology remains in `docs/experimental_log.md`.
 
-
-## Stage 4 Pass A — implementation status (2026-12-28)
-
-- Owner-approved method: `docs/research/STAGE4_METHOD.md`.
-- Pass A code/config/CLI/tests are committed: `src/generative_agent/research/stage4.py`, `config/research/stage4.yaml`, `scripts/research/run_stage4.py`, `tests/test_stage4.py`.
-- Implementation note: `docs/research/STAGE4_PASS_A_IMPLEMENTATION.md`.
-- The code analyzes canonical frozen-universe IDs `rgbi` and `rgb_itr` separately. No evidence/support pooling.
-- Eight focused synthetic tests are authored but not yet owner-executed. The local Parquet run and `docs/research/STAGE4_PASS_A_REPORT.md` are pending.
-- Owner commands: `python -m pytest tests/test_stage4.py -q`; then `python scripts/research/run_stage4.py`.
-- Frozen dataset remains read-only. No Stage 5/6 code, Probability Input/generator change or Portfolio Agent policy change.
-
-
-- The Pass A GO decision also requires directionally consistent continuous-rank diagnostics; paired block intervals include CRPS and q05/q50/q95 quantile losses in raw-return and standardized units. These are implementation details of the approved gate, not a change to the Probability Input or generator.
+- Stage 1 EDA_1D: complete.
+- Stage 2 PIT Panel: complete.
+- Stage 3A scale-versus-standardized-shape: complete, unresolved. Neither H1 nor practical equivalence was established; bond CRPS findings remain exploratory.
+- Stage 4 Pass A: complete, **UNRESOLVED**. Owner-data report: `docs/research/STAGE4_PASS_A_REPORT.md`. The high/extreme RGBI states have grade D support; primary CRPS interval crosses zero; q05 loss/calibration and continuous-rank diagnostics do not establish utility.
+- Stage 4 Pass A does not authorize Pass B, Stage 5 or Stage 6. No approved next research sprint exists yet.
+- Any next sprint must be a distinct EDA-grounded hypothesis, with explicit baseline, point-in-time controls, support requirements, uncertainty, stop/acceptance rules and a concrete agent-knowledge/tool/model deliverable.
+- Preserve the frozen dataset. No Probability Input, generator, portfolio-policy or production changes are authorized by the current research result.
+- Current generator remains an engineering baseline using scenario-conditioned multivariate moving-block bootstrap plus a marginal quantile bridge. It is not yet a calibrated future model. The generator's only external run input remains one validated Probability Input JSON.
+- Portfolio Search/optimizer and dynamic pathwise policy evaluation remain unimplemented; current v1 evaluates owner/reasoning-supplied static candidates only.
