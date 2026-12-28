@@ -39,38 +39,18 @@ Read:
 
 Portfolio-specific context is not part of the default research context. Consult it only when the research question explicitly concerns portfolio policy or decision feedback.
 
-## Active research checkpoint: Stage 3A completed; approved process research continues
+## Active research checkpoint: Stage 4 closed; next sprint not yet approved
 
-**Completed experiment:** Scale-versus-standardized-shape identification, method v0.2.
+Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the current project, EDA evidence, generator boundary and research-stage history. Use `docs/experimental_log.md` as the full chronological record and follow linked methods/reports for detailed evidence.
 
-- Specification: `docs/research/SCALE_SHAPE_METHOD.md`.
-- Engine: `src/generative_agent/research/scale_shape.py`.
-- Runner/config/tests: `scripts/research/run_scale_shape.py`, `config/research/scale_shape.yaml`, `tests/test_scale_shape.py`.
-- Report: `docs/research/SCALE_SHAPE_REPORT.md`.
-- Full append-only decision record: `docs/experimental_log.md`, entry dated 2026-12-28.
+- Stage 1 EDA_1D: complete.
+- Stage 2 PIT Panel: complete.
+- Stage 3A scale-versus-standardized-shape: complete, outcome unresolved. The full-sample tests established neither conditional-shape H1 nor practical equivalence. The bond-domain prequential CRPS result was exploratory, with mixed quantile-loss evidence.
+- Stage 4 Pass A: complete, verdict **UNRESOLVED**. High/extreme RGBI support was grade D; primary prequential CRPS interval crossed zero; q05 loss/calibration and continuous-rank diagnostics did not show a coherent advantage. Do not start Pass B, Stage 5 or Stage 6 on this evidence.
+- RGBI/RGBITR are related representations, never independent replications or pooled support.
+- The next research sprint must be a distinct hypothesis grounded in completed EDA and stage outcomes. Candidate directions may improve agent knowledge, produce a read-only research tool, or improve the generator model while preserving the one-Probability-Input-JSON interface. No candidate is approved until its evidence, hypothesis, comparison baseline, support requirements, stop rules and deliverable are agreed with the owner.
 
-### Stage 3A result
-
-- Owner-data execution and report review are complete. This supersedes older context saying the local run/report was still pending.
-- Focused synthetic tests: owner reported 6 passed, 10 warnings. Warnings were reviewed as empty/all-NaN synthetic bootstrap slices; no patch was warranted.
-- Full-sample primary inference: 0/144 Holm-adjusted difference tests rejected at HL20/block20; no primary TOST equivalence result passed. Neither conditional-shape H1 nor practical equivalence/H0 is established.
-- Mandatory prequential evaluation was part of Stage 3A, not an optional later add-on. It compared pooled scale-only and state-conditional empirical distributions chronologically using CRPS, q05/q50/q95 quantile loss and coverage.
-- RGBI and RGBITR show positive CRPS improvement with block-bootstrap intervals above zero at blocks 10/20/40. Quantile-loss results are mixed, and the intervals were not multiplicity-adjusted across instruments/scores. Treat this as exploratory bond-domain evidence. RGBI/RGBITR are related bond-index variants, not independent replications.
-- Do not require the effect to generalize to equities, FX or gold. The hypothesis may be asset-class-specific.
-- No Probability Input schema, generator implementation, production analytics or Portfolio Agent policy has been changed. No research release is accepted for Portfolio Agent use.
-
-### Next approved research sequence
-
-Stage 3A is not the end of the approved research plan. Continue through the existing sequence, subject to owner approval at each design/implementation gate:
-
-1. **Stage 4 — Robustness and effective support.** Evaluate per-instrument/domain findings across the already approved alternative past-only volatility thresholds and measurement methods, continuous ranks, independent-block/episode support and tail-event counts. Do not impose cross-asset universality; do not count RGBI/RGBITR as independent confirmations.
-2. **Stage 5 — Daily-process baseline.** Only after conditional empirical structure is understood, define a coherent point-in-time daily increment process. Keep location, scale and innovation shape distinct.
-3. **Stage 6 — Aggregation closure and path validation.** Generate daily paths and aggregate the same paths to 5/20/60/240 observations. Compare empirical and simulated horizon distributions and path statistics under uncertainty. This is the direct generator-relevance gate: conditional shape must add value against a simpler scale-only process, not merely improve one-step CRPS.
-4. **Portfolio/agent economic attribution** is downstream of a versioned candidate release and explicit owner acceptance. Score forecast and allocation effects separately; do not use portfolio outcomes as circular validation of the research method.
-
-No new agent, Distributional Risk Layer, JSON field or generator-side research input is implied. Research methods remain in the Research Agent/modeling process and their forecast outputs use the existing Probability Input contract unless evidence demonstrates a contract gap.
-
-No frozen data mutation, unapproved method change or production promotion is authorized by this checkpoint.
+No new JSON field, generator change, Portfolio Agent policy change, data mutation or production promotion is authorized by this status.
 
 ## Working style and execution contract
 
