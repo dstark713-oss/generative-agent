@@ -484,7 +484,7 @@ def run_generator(
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
     log_only_fields = {"portfolio_metrics", "portfolio_risk_distributions", "scenario_portfolio_distributions",
-                       "asset_distributions", "forecasted_series",
+                       "asset_distributions",
                        "dependence_summary", "scenario_summary", "input_limitations"}
     run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
