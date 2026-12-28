@@ -14,8 +14,8 @@ QUANTILE_KEYS = ("q05", "q25", "q50", "q75", "q95")
 def allocate_scenario_counts(probabilities: np.ndarray, n_paths: int) -> np.ndarray:
     """Largest-remainder allocation; exact total and deterministic for given probabilities."""
     probs = np.asarray(probabilities, dtype=np.float64)
-    if probs.ndim != 1 or probs.size == 0 or n_paths < probs.size:
-        raise ValueError("n_paths must be at least the number of scenarios")
+    if probs.ndim != 1 or probs.size == 0 or n_paths < np.count_nonzero(probs > 0):
+        raise ValueError("n_paths must be at least the number of positive-probability scenarios")
     if not np.all(np.isfinite(probs)) or np.any(probs < 0):
         raise ValueError("scenario probabilities must be finite and non-negative")
     total = float(probs.sum())
@@ -27,8 +27,8 @@ def allocate_scenario_counts(probabilities: np.ndarray, n_paths: int) -> np.ndar
     if remainder:
         order = np.argsort(-(exact - counts), kind="stable")
         counts[order[:remainder]] += 1
-    if np.any(counts == 0):
-        raise ValueError("path budget assigns zero paths to a scenario; increase n_paths")
+    if np.any((counts == 0) & (probs > 0)):
+        raise ValueError("path budget assigns zero paths to a positive-probability scenario; increase n_paths")
     return counts
 
 
