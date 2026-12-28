@@ -133,11 +133,35 @@ def _portfolio_definitions(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return definitions
 
 
-def _portfolio_decision_metrics(paths: np.ndarray, series_ids: list[str], horizons: list[int],
-                                definitions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Evaluate supplied portfolios on common paths using daily constant-weight rebalancing."""
+def _portfolio_decision_analysis(
+    paths: np.ndarray,
+    scenario_labels: np.ndarray,
+    series_ids: list[str],
+    horizons: list[int],
+    definitions: list[dict[str, Any]],
+    scenarios: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Evaluate static candidates and their aggregate/scenario-conditional path risks."""
+    labels = np.asarray(scenario_labels)
+    if labels.shape != (paths.shape[0],):
+        raise ValueError("scenario_labels must contain exactly one label per generated path")
+    scenario_probabilities = {str(item["scenario_id"]): float(item["probability"]) for item in scenarios}
+    expected_scenarios = set(scenario_probabilities)
+    observed_scenarios = set(str(value) for value in np.unique(labels))
+    if observed_scenarios != expected_scenarios:
+        raise ValueError(
+            f"scenario labels mismatch: expected {sorted(expected_scenarios)}, "
+            f"observed {sorted(observed_scenarios)}"
+        )
+
     index = {sid: i for i, sid in enumerate(series_ids)}
-    results: list[dict[str, Any]] = []
+    metrics: list[dict[str, Any]] = []
+    aggregate_risk: list[dict[str, Any]] = []
+    conditional_risk: list[dict[str, Any]] = []
+    return_levels = (0.05, 0.25, 0.50, 0.75, 0.95)
+    drawdown_levels = (0.05, 0.50, 0.95)
+    volatility_levels = (0.50, 0.95)
+
     for definition in definitions:
         weights = np.zeros(len(series_ids), dtype=np.float64)
         for sid, weight in definition["weights"].items():
@@ -146,20 +170,74 @@ def _portfolio_decision_metrics(paths: np.ndarray, series_ids: list[str], horizo
         for asset_index, weight in enumerate(weights):
             if weight:
                 daily += weight * np.expm1(np.asarray(paths[:, :, asset_index], dtype=np.float64))
-        if np.any(daily <= -1.0):
-            raise ValueError(f"portfolio {definition['portfolio_id']} has a non-positive daily NAV path")
-        nav = np.cumprod(1.0 + daily, axis=1)
-        for horizon in horizons:
-            values = nav[:, :horizon]
-            terminal = values[:, -1] - 1.0
-            peaks = np.maximum.accumulate(np.concatenate([np.ones((nav.shape[0], 1)), values], axis=1), axis=1)[:, 1:]
-            max_dd = np.min(values / peaks - 1.0, axis=1)
-            vol = np.std(daily[:, :horizon], axis=1, ddof=1) * np.sqrt(252.0)
-            results.append({"horizon_sessions": int(horizon), "portfolio_id": str(definition["portfolio_id"]),
-                            "profit": float(np.median(terminal)), "dd": float(np.median(max_dd)),
-                            "vol": float(np.median(vol)), "ev": float(np.mean(terminal))})
-    return results
+        if np.any(daily <= -1.0) or not np.isfinite(daily).all():
+            raise ValueError(f"portfolio {definition['portfolio_id']} has invalid daily returns")
 
+        nav = np.cumprod(1.0 + daily, axis=1)
+        if not np.isfinite(nav).all() or np.any(nav <= 0):
+            raise ValueError(f"portfolio {definition['portfolio_id']} has invalid NAV paths")
+        running_peak = np.maximum.accumulate(np.maximum(nav, 1.0), axis=1)
+        drawdowns = nav / running_peak - 1.0
+        portfolio_id = str(definition["portfolio_id"])
+
+        for horizon in horizons:
+            terminal = nav[:, horizon - 1] - 1.0
+            path_mdd = np.min(drawdowns[:, :horizon], axis=1)
+            realized_vol = np.std(daily[:, :horizon], axis=1, ddof=1) * np.sqrt(252.0)
+
+            ret_q = np.quantile(terminal, return_levels)
+            dd_q = np.quantile(path_mdd, drawdown_levels)
+            vol_q = np.quantile(realized_vol, volatility_levels)
+            metrics.append({
+                "horizon_sessions": int(horizon),
+                "portfolio_id": portfolio_id,
+                "profit": float(ret_q[2]),
+                "dd": float(dd_q[1]),
+                "vol": float(vol_q[0]),
+                "ev": float(np.mean(terminal)),
+            })
+            aggregate_risk.append({
+                "horizon_sessions": int(horizon),
+                "portfolio_id": portfolio_id,
+                "paths": int(len(terminal)),
+                "ev": float(np.mean(terminal)),
+                "return_q05": float(ret_q[0]),
+                "return_q25": float(ret_q[1]),
+                "return_q50": float(ret_q[2]),
+                "return_q75": float(ret_q[3]),
+                "return_q95": float(ret_q[4]),
+                "mdd_q05": float(dd_q[0]),
+                "mdd_q50": float(dd_q[1]),
+                "mdd_q95": float(dd_q[2]),
+                "vol_q50": float(vol_q[0]),
+                "vol_q95": float(vol_q[1]),
+            })
+
+            for scenario_id in scenario_probabilities:
+                mask = labels == scenario_id
+                count = int(np.count_nonzero(mask))
+                if count == 0:
+                    raise ValueError(f"scenario {scenario_id} has no generated paths")
+                scenario_terminal = terminal[mask]
+                scenario_mdd = path_mdd[mask]
+                scenario_ret_q = np.quantile(scenario_terminal, (0.05, 0.50, 0.95))
+                scenario_dd_q = np.quantile(scenario_mdd, drawdown_levels)
+                conditional_risk.append({
+                    "horizon_sessions": int(horizon),
+                    "scenario_id": scenario_id,
+                    "scenario_probability": scenario_probabilities[scenario_id],
+                    "portfolio_id": portfolio_id,
+                    "paths": count,
+                    "ev": float(np.mean(scenario_terminal)),
+                    "return_q05": float(scenario_ret_q[0]),
+                    "return_q50": float(scenario_ret_q[1]),
+                    "return_q95": float(scenario_ret_q[2]),
+                    "mdd_q05": float(scenario_dd_q[0]),
+                    "mdd_q50": float(scenario_dd_q[1]),
+                    "mdd_q95": float(scenario_dd_q[2]),
+                })
+
+    return metrics, aggregate_risk, conditional_risk
 
 def _asset_distribution_summary(paths: np.ndarray, series_ids: list[str], horizons: list[int]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
@@ -199,9 +277,9 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
              f"**Base currency:** {metadata['base_currency']}  ",
              f"**Generated paths:** {metadata['n_paths']:,} through {metadata['horizon']} sessions", "",
              "## Portfolio outcomes",
-             "Profit = median terminal return; DD = median pathwise maximum drawdown; "
-             "Vol = median annualized realized daily volatility; EV = mean terminal return. "
-             "Weights are maintained through daily rebalancing.", "",
+             "Profit = median terminal cumulative return; DD = median pathwise maximum drawdown; "
+             "Vol = median annualized realized daily volatility; EV = mean terminal cumulative return. "
+             "Weights use the interim daily-rebalanced convention.", "",
              "| Horizon | Portfolio | Profit | DD | Vol | EV |", "|---:|---|---:|---:|---:|---:|"]
     metrics = metadata.get("portfolio_metrics", [])
     if metrics:
@@ -210,6 +288,35 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
                          f"{item['dd']:.2%} | {item['vol']:.2%} | {item['ev']:.2%} |")
     else:
         lines += ["| — | — | — | — | — | — |", "", "No portfolio candidates supplied. Use Probability Input v1."]
+
+    lines += ["", "## Portfolio path-risk distributions",
+              "Terminal cumulative-return quantiles and pathwise maximum-drawdown quantiles across the full scenario mixture. "
+              "MDD quantiles are signed: q05 is the adverse 5th-percentile drawdown. "
+              "Vol is annualized realized daily volatility.", "",
+              "| Horizon | Portfolio | Paths | EV | Return q05 / q50 / q95 | MDD q05 / q50 / q95 | Vol q50 / q95 |",
+              "|---:|---|---:|---:|---:|---:|---:|"]
+    for item in metadata.get("portfolio_risk_distributions", []):
+        lines.append(
+            f"| {item['horizon_sessions']} | {item['portfolio_id']} | {item['paths']:,} | {item['ev']:.2%} | "
+            f"{item['return_q05']:.2%} / {item['return_q50']:.2%} / {item['return_q95']:.2%} | "
+            f"{item['mdd_q05']:.2%} / {item['mdd_q50']:.2%} / {item['mdd_q95']:.2%} | "
+            f"{item['vol_q50']:.2%} / {item['vol_q95']:.2%} |"
+        )
+
+    lines += ["", "## Scenario-conditioned portfolio distributions",
+              "Each row is conditional on paths assigned to that scenario. Scenario probability is shown for context; "
+              "quantiles are conditional, not probability-weighted across scenarios. "
+              "MDD quantiles are signed, so a more negative q05 indicates a worse drawdown tail.", "",
+              "| Horizon | Scenario | Prob. | Portfolio | Paths | EV | Return q05 / q50 / q95 | MDD q05 / q50 / q95 |",
+              "|---:|---|---:|---|---:|---:|---:|---:|"]
+    for item in metadata.get("scenario_portfolio_distributions", []):
+        lines.append(
+            f"| {item['horizon_sessions']} | {item['scenario_id']} | {item['scenario_probability']:.1%} | "
+            f"{item['portfolio_id']} | {item['paths']:,} | {item['ev']:.2%} | "
+            f"{item['return_q05']:.2%} / {item['return_q50']:.2%} / {item['return_q95']:.2%} | "
+            f"{item['mdd_q05']:.2%} / {item['mdd_q50']:.2%} / {item['mdd_q95']:.2%} |"
+        )
+
     lines += ["", "## Generated asset distributions",
               "Cumulative returns across generated paths: EV and q05/q50/q95.", "",
               "| Horizon | Instrument | EV | q05 | q50 | q95 |", "|---:|---|---:|---:|---:|---:|"]
@@ -227,12 +334,13 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
     lines += ["", "## Support and limitations", "",
               f"- Joint historical support: {coverage.get('joint_aligned_observations', 'n/a')} aligned observations through {coverage.get('data_cutoff', 'n/a')}.",
               "- Scenario-conditioned multivariate moving-block bootstrap with marginal quantile bridge is an engineering baseline, not a validated model of future dynamics.",
-              "- The quantile bridge may distort dependence; displayed correlations describe generated paths, not guaranteed future relationships."]
+              "- The quantile bridge may distort dependence; displayed correlations describe generated paths, not guaranteed future relationships.",
+              "- Portfolio quantiles and drawdowns are calculated pathwise from the generated joint paths under the interim daily-rebalanced accounting convention.",
+              "- Scenario-conditioned statistics describe the generated conditional ensembles; they do not establish that scenario probabilities or conditional distributions are calibrated."]
     for limitation in metadata.get("input_limitations", []):
         lines.append(f"- Input limitation: {limitation}")
     lines += ["", "This report is decision evidence, not an automatic allocation recommendation.", ""]
     return "\n".join(lines)
-
 
 def run_generator(
     forecast_path: Path,
@@ -270,7 +378,9 @@ def run_generator(
     labels_file = output_dir / "scenario_labels.npy"
     np.save(labels_file, scenario_labels, allow_pickle=False)
     horizons = [int(value) for value in payload["horizons_sessions"]]
-    portfolio_metrics = _portfolio_decision_metrics(paths, ordered_ids, horizons, _portfolio_definitions(payload))
+    portfolio_metrics, portfolio_risk_distributions, scenario_portfolio_distributions = _portfolio_decision_analysis(
+        paths, scenario_labels, ordered_ids, horizons, _portfolio_definitions(payload), payload["scenarios"]
+    )
     asset_distributions = _asset_distribution_summary(paths, ordered_ids, horizons)
     dependence_summary = _dependence_summary(paths, ordered_ids, horizons)
     scenario_summary = [{"scenario_id": str(s["scenario_id"]), "probability": float(s["probability"]),
@@ -300,6 +410,8 @@ def run_generator(
         "scenario_labels_file": str(labels_file.relative_to(root)),
         "decision_status": "PENDING_AGENT_DECISION" if contract_version == "v1" else "PORTFOLIO_INPUT_NOT_AVAILABLE",
         "portfolio_metrics": portfolio_metrics,
+        "portfolio_risk_distributions": portfolio_risk_distributions,
+        "scenario_portfolio_distributions": scenario_portfolio_distributions,
         "asset_distributions": asset_distributions,
         "dependence_summary": dependence_summary,
         "scenario_summary": scenario_summary,
@@ -311,7 +423,8 @@ def run_generator(
     markdown_report = report_dir / f"{run_id}-decision.md"
     metadata["run_log_file"] = str(json_report.relative_to(root))
     metadata["report_file"] = str(markdown_report.relative_to(root))
-    log_only_fields = {"portfolio_metrics", "asset_distributions", "dependence_summary", "scenario_summary", "input_limitations"}
+    log_only_fields = {"portfolio_metrics", "portfolio_risk_distributions", "scenario_portfolio_distributions",
+                       "asset_distributions", "dependence_summary", "scenario_summary", "input_limitations"}
     run_log = {key: value for key, value in metadata.items() if key not in log_only_fields}
     json_report.write_text(json.dumps(run_log, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")
