@@ -64,7 +64,8 @@ Expansion sequence: US Nasdaq and S&P 500 aggregates, then selected Russian equi
 - `data/raw/`, `data/interim/`, `data/processed/` — local-only datasets.
 - `docs/data_audit/` — audit reports and data decisions.
 - `docs/research/` — research notes and experiment reports.
-- [System design](docs/architecture/system_design.md) — purpose, architecture, lifecycle, uncertainty, calibration and open design decisions.\n- [Architecture diagrams](docs/architecture/diagrams.md) — editable Mermaid system and process diagrams.\n- [Experimental journal](docs/experimental_log.md) — chronological record of experiments, data decisions and unresolved issues.
+- [System design](docs/architecture/system_design.md) — purpose, architecture, lifecycle, uncertainty and calibration.
+- [Joint Future Generator design](docs/architecture/generator_design.md) — path generation, portfolio search, Decision Report and calibration acceptance gates.\n- [Architecture diagrams](docs/architecture/diagrams.md) — editable Mermaid system and process diagrams.\n- [Experimental journal](docs/experimental_log.md) — chronological record of experiments, data decisions and unresolved issues.
 - `src/generative_agent/` — reusable ingestion, audit and modelling code.
 - `scripts/` — command-line entry points.
 - [Daily operations](docs/DAILY_OPERATIONS.md) — forecast forward testing, portfolio benchmarking and explicit data refresh commands.

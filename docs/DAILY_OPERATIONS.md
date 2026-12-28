@@ -19,7 +19,12 @@ The first event requires initial capital and base currency. Subsequent events ne
     python scripts/daily/record_allocation.py --date 2026-12-29 --weights '{"MCFTR":0.45,"GLDRUB_TOM":0.25,"CASH":0.30}'
     python scripts/daily/analyze_portfolio.py
 
-The ledger database, NAV, event log and reports are local-only under data/daily/. Cash flows are separate SQLite events and are not investment returns. Return calculations adjust NAV for external flows.
+The ledger database, NAV, event log and reports are local-only under data/daily/. Cash flows are separate SQLite events and are not investment returns. Return calculations adjust NAV for external flows. Record a deposit or withdrawal with:
+
+    python scripts/daily/record_cash_flow.py --date 2026-12-30 --amount 10000 --note "deposit"
+    python scripts/daily/record_cash_flow.py --date 2026-12-30 --amount -5000 --note "withdrawal"
+
+Flows are applied pro rata to existing holdings at that valuation date, preserving pre-flow portfolio weights. A non-positive NAV is rejected.
 
 Valuation dates are the union of native observation dates for assets held over time plus allocation and cash-flow event dates. Each asset retains its own source history. If a held asset has no new close on a valuation date, the last available close is used only as a marked stale price; stale age and stale asset IDs are written to every NAV row. No interpolation or silent missing-data repair occurs. If an asset has no price at or before first acquisition, valuation fails closed.
 
