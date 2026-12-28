@@ -92,6 +92,10 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert report_path.exists() and log_path.exists()
     report = report_path.read_text(encoding="utf-8")
     assert "# Generator Decision Report" in report
+    assert "## IMOEX and RGBI: visible diagnostic output" in report
+    assert report.index("## IMOEX and RGBI: visible diagnostic output") < report.index("## Portfolio outcomes")
+    assert "| 20 | imoex |" in report and "| 20 | rgbi |" in report
+    assert "scenario labels do not turn these rows into scenario forecasts" in report
     assert "baseline_25" in report and "gold_tilt" in report
     assert "## Portfolio path-risk distributions" in report
     assert "## Scenario-conditioned portfolio distributions" in report

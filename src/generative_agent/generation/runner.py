@@ -347,7 +347,38 @@ def _markdown_report(metadata: dict[str, Any]) -> str:
              f"**As of:** {metadata['as_of']}  ",
              f"**Base currency:** {metadata['base_currency']}  ",
              f"**Generated paths:** {metadata['n_paths']:,} through {metadata['horizon']} sessions", "",
-             "## Portfolio outcomes",
+             "## IMOEX and RGBI: visible diagnostic output",
+             "Both instruments are included in every generated joint path. This section makes their output explicit. Their paths use the historical multivariate bootstrap without scenario quantile bridging; the scenario labels do not turn these rows into scenario forecasts.",
+             "",
+             "| Horizon | Instrument | Generated EV | Generated q05 | Generated q50 | Generated q95 | Historical windows | Historical q05 | Historical q50 | Historical q95 | Historical ann. vol |",
+             "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    generated_by_key = {
+        (str(item["series_id"]), int(item["horizon_sessions"])): item
+        for item in metadata.get("asset_distributions", [])
+    }
+    historical_by_key = {
+        (str(item["series_id"]), int(item["horizon_sessions"])): item
+        for item in metadata.get("historical_asset_distributions", [])
+    }
+    diagnostic_horizons = sorted({
+        int(item["horizon_sessions"])
+        for item in metadata.get("asset_distributions", [])
+        if str(item["series_id"]) in {"imoex", "rgbi"}
+    })
+    for horizon in diagnostic_horizons:
+        for series_id in ("imoex", "rgbi"):
+            generated = generated_by_key.get((series_id, horizon), {})
+            historical = historical_by_key.get((series_id, horizon), {})
+            def pct(value: Any) -> str:
+                return f"{float(value):.2%}" if value is not None else "n/a"
+            lines.append(
+                f"| {horizon} | {series_id} | {pct(generated.get('ev'))} | "
+                f"{pct(generated.get('q05'))} | {pct(generated.get('q50'))} | {pct(generated.get('q95'))} | "
+                f"{historical.get('windows', 0)} | {pct(historical.get('q05'))} | "
+                f"{pct(historical.get('q50'))} | {pct(historical.get('q95'))} | "
+                f"{pct(historical.get('annualized_vol'))} |"
+            )
+    lines += ["", "## Portfolio outcomes",
              "Profit = median terminal cumulative return; DD = median pathwise maximum drawdown; "
              "Vol = median annualized realized daily volatility; EV = mean terminal cumulative return. "
              "Weights use the interim daily-rebalanced convention.", "",

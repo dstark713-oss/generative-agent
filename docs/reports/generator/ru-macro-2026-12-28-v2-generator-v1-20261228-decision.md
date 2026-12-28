@@ -5,6 +5,22 @@
 **Base currency:** RUB  
 **Generated paths:** 20,000 through 240 sessions
 
+## IMOEX and RGBI: visible diagnostic output
+Both instruments are included in every generated joint path. This section makes their output explicit. Their paths use the historical multivariate bootstrap without scenario quantile bridging; the scenario labels do not turn these rows into scenario forecasts.
+
+| Horizon | Instrument | Generated EV | Generated q05 | Generated q50 | Generated q95 | Historical windows | Historical q05 | Historical q50 | Historical q95 | Historical ann. vol |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | imoex | 0.06% | -4.80% | 0.25% | 4.76% | 2461 | -4.78% | 0.26% | 4.73% | 25.55% |
+| 5 | rgbi | -0.04% | -1.68% | -0.03% | 1.62% | 2461 | -1.62% | -0.03% | 1.62% | 8.11% |
+| 20 | imoex | 0.27% | -10.49% | 0.56% | 10.42% | 2446 | -10.11% | 0.96% | 9.17% | 25.55% |
+| 20 | rgbi | -0.12% | -3.60% | -0.10% | 3.62% | 2446 | -3.97% | -0.08% | 3.88% | 8.11% |
+| 60 | imoex | 0.74% | -18.46% | 0.88% | 19.57% | 2406 | -18.11% | 2.53% | 17.20% | 25.55% |
+| 60 | rgbi | -0.33% | -7.25% | -0.26% | 6.75% | 2406 | -6.83% | -0.23% | 7.21% | 8.11% |
+| 120 | imoex | 1.84% | -25.24% | 1.37% | 30.41% | 2346 | -29.32% | 3.95% | 24.84% | 25.55% |
+| 120 | rgbi | -0.65% | -11.27% | -0.59% | 9.53% | 2346 | -11.27% | -0.99% | 8.83% | 8.11% |
+| 240 | imoex | 3.56% | -33.86% | 1.79% | 46.84% | 2226 | -41.86% | 6.51% | 43.78% | 25.55% |
+| 240 | rgbi | -1.39% | -16.51% | -1.33% | 12.96% | 2226 | -15.63% | -3.65% | 13.16% | 8.11% |
+
 ## Portfolio outcomes
 Profit = median terminal cumulative return; DD = median pathwise maximum drawdown; Vol = median annualized realized daily volatility; EV = mean terminal cumulative return. Weights use the interim daily-rebalanced convention.
 
