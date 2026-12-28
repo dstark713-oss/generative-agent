@@ -24,7 +24,7 @@ Primary contrasts are low-normal and high-normal. Metrics: skewness, excess kurt
 
 Use moving-block bootstrap on the already computed chronological (z, state) pairs. State labels are carried with their observations; do not reclassify resampled values or shuffle states independently. Primary block length 20; sensitivities 10/40; 5,000 replicates; seed 20261228.
 
-For each scale specification, apply Holm at alpha .05 to its 6 series × 4 metrics × 2 primary contrasts. Difference testing and equivalence are separate families: TOST uses its own Holm correction over the same primary family. A non-significant difference is not equivalence. Low-high remains secondary and is not included in either primary correction family. HL60, RV240 and location sensitivity are robustness specifications, not opportunities to promote exploratory findings.
+For each scale specification and each bootstrap block length, apply Holm at alpha .05 to its 6 series × 4 metrics × 2 primary contrasts. Difference testing and equivalence are separate families: TOST uses its own Holm correction over the same primary family. A non-significant difference is not equivalence. Low-high remains secondary and is not included in either primary correction family. HL60, RV240 and location sensitivity are robustness specifications, not opportunities to promote exploratory findings.
 
 ## Mandatory prequential evaluation
 
