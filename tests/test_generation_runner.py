@@ -79,7 +79,7 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     paths = np.load(tmp_path / result["path_file"], mmap_mode="r")
     labels = np.load(tmp_path / result["scenario_labels_file"], allow_pickle=False)
     assert paths.shape == (120, 20, 6) and paths.dtype == np.float32 and np.isfinite(paths).all()
-    assert result["forecasted_series"] == list(BASELINE_IDS)
+    assert result["forecasted_series"] == sorted(BASELINE_IDS)
     assert len(result["historical_asset_distributions"]) == 6 * 2
     assert len(result["scenario_asset_distributions"]) == 2 * 2 * 4
     assert {row["series_id"] for row in result["scenario_asset_distributions"]} == set(BASELINE_IDS)
