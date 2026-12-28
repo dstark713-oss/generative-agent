@@ -170,8 +170,9 @@ def support_rows(
             "largest_stress_episode_share": largest_share if state in (2, 3) else float("nan"),
         }
         if state in (2, 3):
-            episode_count = len(episodes)
-            row["support_units"] = min(int(blocks.size), episode_count) if episode_count else 0
+            state_episode_count = int(np.unique(episode_ids[mask & (episode_ids >= 0)]).size)
+            row["stress_episode_count"] = state_episode_count
+            row["support_units"] = min(int(blocks.size), state_episode_count)
             row["support_grade"] = _support_grade(row["support_units"])
         rows.append(row)
     episode_summary = {
@@ -407,7 +408,10 @@ def analyze_combination(
         row.update({"series": series, "scale_spec": spec, "scheme": scheme})
     score_summary = []
     for model in ("scale_only", "conditional_shape"):
-        model_rows = [row for row in score_rows if f"{model}_crps_raw" in row]
+        model_rows = [
+            row for row in score_rows
+            if "conditional_shape_crps_raw" in row and f"{model}_crps_raw" in row
+        ]
         if not model_rows:
             continue
         summary = {"series": series, "scale_spec": spec, "scheme": scheme,
