@@ -583,6 +583,16 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         frames["equivalence"], frames["contrasts"], frames["support"], frames["score_ci"],
         frames["score_summary"],
     )
+    for frame in frames.values():
+        if "series" in frame.columns:
+            frame["series"] = frame["series"].map(
+                {"rgbi": "RGBI", "rgb_itr": "RGBITR"},
+            ).fillna(frame["series"])
+    episode_frame = pd.DataFrame([result["episodes"][0] for result in results])
+    if not episode_frame.empty:
+        episode_frame["series"] = episode_frame["series"].map(
+            {"rgbi": "RGBI", "rgb_itr": "RGBITR"},
+        ).fillna(episode_frame["series"])
     lines = [
         "# Stage 4 — Pass A: fast robustness and effective-support screen", "",
         f"**Verdict: {verdict}**", "", rationale, "",
@@ -596,7 +606,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         "", "## State distributions", "", _markdown_table(frames["states"]), "",
         "## Effective support, episodes and tails", "", _markdown_table(frames["support"]), "",
         "## High-rank stress episode summary", "",
-        _markdown_table(pd.DataFrame([r["episodes"][0] for r in results])),
+        _markdown_table(episode_frame),
         "", "## Shape contrasts (point estimates)", "", _markdown_table(frames["contrasts"]), "",
         "## Continuous volatility-rank bins", "",
         _markdown_table(frames["rank_bins"]), "",
@@ -607,7 +617,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
         "## Prequential pooled versus conditional empirical forecasts", "",
         "Paired score uncertainty:", "", _markdown_table(frames["score_ci"]), "",
         "Prequential score and coverage aggregates:", "",
-        _markdown_table(pd.DataFrame([row for result in results for row in result["score_summary"]])), "",
+        _markdown_table(frames["score_summary"]), "",
         "Raw per-origin score rows and arrays are not written.",
         "", "## Interpretation", "",
         "- DEAD requires affirmative practical equivalence, adequate support and no meaningful forecast-utility advantage.",
