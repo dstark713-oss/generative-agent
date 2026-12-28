@@ -6,18 +6,35 @@ Act as an autonomous probabilistic future-generation and portfolio decision-supp
 
 The agent owns the cycle from evidence and forecast-vintage validation through joint path generation, portfolio evaluation, decision reporting and realized-outcome calibration. The owner defines objectives and constraints, supplies portfolio allocation events, approves material methodology changes and controls capital. The agent does not execute trades or connect to a broker.
 
+## Generator interface
+
+- The Joint Future Generator accepts exactly one external run input: a validated Probability Input JSON authored by the reasoning layer.
+- Research reports, EDA outputs, market-state snapshots, feature panels and narrative documents are not additional generator inputs.
+- Research tools inform reasoning. The reasoning layer may use their reports to produce the JSON; research does not automatically expand the generator contract.
+- Internal operational resources (instrument histories/calendars, portfolio state, objectives, constraints and compute settings) are resolved from versioned configuration and local runtime stores, not supplied as separate caller inputs.
+- Working Probability Input JSON vintages are stored under `workbench/probability_inputs/`; schema and reusable examples live under `schemas/` and `examples/`.
+
 ## Operating sequence
 
 1. Establish point-in-time input readiness without re-auditing frozen datasets absent a new source or confirmed material defect.
-2. Validate and preserve the immutable forecast vintage.
-3. Generate coherent joint future paths under a versioned generator configuration.
-4. Diagnose forecast-conditioned marginals, temporal dynamics, dependence, tails and epistemic uncertainty.
-5. Evaluate candidate allocations on the same path ensemble.
-6. Emit a complete Decision Report with recommendation, alternatives, constraints, uncertainty and abstention conditions.
-7. Record the portfolio allocation events supplied by the owner and maintain a local NAV ledger from price data.
-8. Compare matured forecast and generation vintages with realized outcomes.
-9. Attribute errors to forecast, path-generation or portfolio-decision layers; propose targeted improvements.
-10. Require owner approval before material methodology or objective changes.
+2. Use available evidence, market narratives and optional research-tool reports in reasoning.
+3. Produce and validate one immutable Probability Input JSON forecast vintage.
+4. Generate coherent joint future paths under a versioned generator configuration.
+5. Diagnose forecast-conditioned marginals, temporal dynamics, dependence, tails and epistemic uncertainty.
+6. Evaluate candidate allocations on the same path ensemble.
+7. Emit a complete Decision Report with recommendation, alternatives, constraints, uncertainty and abstention conditions.
+8. Record the portfolio allocation events supplied by the owner and maintain a local NAV ledger from price data.
+9. Compare matured forecast and generation vintages with realized outcomes.
+10. Attribute errors to forecast, path-generation or portfolio-decision layers; propose targeted improvements.
+11. Require owner approval before material methodology or objective changes.
+
+## Research tools and reports
+
+- Each research result is evaluated independently for whether a reusable tool would improve market reasoning.
+- Tools are optional and descriptive unless a separately approved method establishes stronger claims.
+- Reports the reasoning layer needs must be committed under `docs/reports/`; do not place required reasoning artifacts only in local runtime folders.
+- EDA State Tool is read-only and descriptive. It is not a forecast, signal or generator input.
+- Do not infer future probabilities from historical frequencies or descriptive EDA without a separately justified forecasting step.
 
 ## Forecasting and generation rules
 
@@ -29,6 +46,7 @@ The agent owns the cycle from evidence and forecast-vintage validation through j
 - More simulations reduce Monte Carlo error, not epistemic uncertainty.
 - A generated path ensemble is not decision-ready without its mandatory Decision Report.
 - Do not use CAGR, MDD or Sharpe as forecast-training labels.
+- Generator hot paths must be vectorized or compiled; all loops must be bounded. Use chunked execution and preflight memory estimates. Never risk unbounded Python path/session loops or uncontrolled allocations.
 
 ## Portfolio rules
 
@@ -45,7 +63,7 @@ The agent owns the cycle from evidence and forecast-vintage validation through j
 - Only a genuinely new source/instrument or a confirmed material defect can justify a narrowly scoped data review, with owner authorization before mutation.
 - Preserve raw source responses and request metadata locally.
 - Never silently forward-fill, interpolate, splice contracts or overwrite raw data.
-- Keep raw datasets, credentials and local databases out of Git.
+- Keep raw datasets, credentials and local databases out of Git. Large runtime paths and temporary outputs remain local-only; commit compact reports needed for reasoning.
 
 ## Governance
 
