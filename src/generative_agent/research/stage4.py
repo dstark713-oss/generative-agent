@@ -278,7 +278,7 @@ def prequential_scores(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     pool = np.empty(0, dtype=np.float64)
     by_state = [np.empty(0, dtype=np.float64) for _ in range(4)]
-    paired = np.full((len(z), 2), np.nan)
+    paired = np.full((len(z), 8), np.nan)
     rows = []
     for i, target in enumerate(z):
         state = int(states[i])
@@ -291,6 +291,15 @@ def prequential_scores(
                 cond_crps = _crps_sorted(conditional, float(target))
                 paired[i, 0] = (pool_crps - cond_crps) * scale
                 paired[i, 1] = pool_crps - cond_crps
+                for metric_idx, (prob, q_index) in enumerate(((.05, 0), (.50, 1), (.95, 2))):
+                    pool_q = _quantile(pool, prob)
+                    cond_q = _quantile(conditional, prob)
+                    difference = (
+                        quantile_loss(float(target), pool_q, prob)
+                        - quantile_loss(float(target), cond_q, prob)
+                    )
+                    paired[i, 2 + metric_idx * 2] = difference * scale
+                    paired[i, 3 + metric_idx * 2] = difference
             row: dict[str, Any] = {
                 "origin_index": i, "state": STATE_NAMES[state] if state >= 0 else "unclassified",
                 "conditional_available": bool(available), "pool_archive_n": int(pool.size),
@@ -314,7 +323,13 @@ def prequential_scores(
             if state >= 0:
                 by_state[state] = _insert(by_state[state], float(target))
     ci_rows = []
-    for metric_idx, metric in enumerate(("crps_raw", "crps_standardized")):
+    paired_metrics = (
+        "crps_raw", "crps_standardized",
+        "q05_loss_raw", "q05_loss_standardized",
+        "q50_loss_raw", "q50_loss_standardized",
+        "q95_loss_raw", "q95_loss_standardized",
+    )
+    for metric_idx, metric in enumerate(paired_metrics):
         values = paired[:, metric_idx]
         for block in (10, 20, 40):
             mean, low, high = _paired_block_ci(values, block, reps, seed + block * 17 + metric_idx)
