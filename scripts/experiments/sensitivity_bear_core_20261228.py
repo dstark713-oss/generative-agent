@@ -135,7 +135,7 @@ def run_study(paths, labels, series_ids, definitions):
 
     bear_cache = {}
     for target in BEAR_CNY_MEDIANS:
-        shift = shift_for_target_median(parts["bear"], series_ids.index("cny_rub"), float(target), 240)
+        shift = shift_for_target_log_median(parts["bear"], series_ids.index("cny_rub"), float(target), 240)
         bear_cache[float(target)] = evaluate_scenario(parts["bear"], shift, series_ids, definitions, 240)
 
     bull = evaluate_scenario(parts["bull"], 0.0, series_ids, definitions, 240)
