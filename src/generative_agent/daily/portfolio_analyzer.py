@@ -92,8 +92,10 @@ def analyze_portfolio(portfolio_nav_path:Path,data_dir:Path,output_dir:Path)->di
     for label,levels in benchmark_levels.items():
         paired_levels=pd.concat([portfolio_index,levels],axis=1,join="inner").dropna()
         if not paired_levels.empty:
-            normalized=paired_levels.iloc[:,1]/paired_levels.iloc[0,1]*100
-            normalized.plot(ax=ax,label=label)
+            portfolio_normalized=paired_levels.iloc[:,0]/paired_levels.iloc[0,0]*100
+            benchmark_normalized=paired_levels.iloc[:,1]/paired_levels.iloc[0,1]*100
+            portfolio_normalized.plot(ax=ax,label=f"Portfolio vs {label}")
+            benchmark_normalized.plot(ax=ax,label=label)
     ax.set_title("Portfolio and benchmarks on independent overlap windows"); ax.set_ylabel("Growth of 100"); ax.legend(); ax.grid(True,alpha=.25)
     fig.tight_layout(); fig.savefig(output_dir/"equity_curves.png",dpi=160); plt.close(fig)
     return summary
