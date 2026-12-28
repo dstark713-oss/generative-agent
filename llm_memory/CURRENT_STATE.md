@@ -12,7 +12,9 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Its only external run input is one validated Probability Input JSON authored by the reasoning layer.
 - EDA reports, research outputs, state snapshots and feature panels are not generator inputs and do not create new generator contracts.
 - Operational resources (local instrument histories/calendars, portfolio state, objectives, constraints and compute settings) are resolved internally from versioned configuration and local runtime stores.
-- Generator implementation is in progress; it must use bounded/vectorized computation, optional Numba for profiled kernels, chunked path batches and preflight memory checks.
+- EDA State Tool v0.1 is implemented as a read-only Markdown report generator. It reads the frozen local series and writes only the reasoning report under `docs/reports/`.
+- Joint Future Generator has a first executable path-generation runner: it validates one Probability Input JSON, applies an `as_of` cutoff, builds actual-date aligned joint returns, generates scenario-conditioned moving-block bootstrap paths with a quantile bridge, and writes immutable local run artifacts with preflight memory checks.
+- Portfolio search and the internal objective/constraint resolver are not yet wired. Generator runs therefore return `ABSTAIN` and do not issue allocation recommendations. Do not describe the current implementation as a complete portfolio-decision system.
 
 ## Implemented foundation
 

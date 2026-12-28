@@ -13,7 +13,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
 from generative_agent.generation.joint_paths import generate_scenario_ensemble
@@ -203,8 +202,10 @@ def run_generator(
         "decision_reason": "portfolio search and owner constraint resolver are not yet wired",
     }
     json_report = output_dir / "run_report.json"
-    markdown_report = output_dir / "run_report.md"
+    report_dir = root / "docs/reports/generator"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    markdown_report = report_dir / f"{run_id}.md"
+    metadata["report_file"] = str(markdown_report.relative_to(root))
     json_report.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     markdown_report.write_text(_markdown_report(metadata), encoding="utf-8")
-    metadata["report_file"] = str(markdown_report.relative_to(root))
     return metadata

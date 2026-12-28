@@ -4,4 +4,4 @@ Committed, human-readable reports that the reasoning layer must be able to read 
 
 Current reports:
 - [EDA State Tool](EDA_STATE_REPORT.md) — point-in-time descriptive market context.
-- Generator Decision Reports are stored in their own run-specific report paths under this directory.
+- Generator run reports are written under `generator/` with immutable run-specific filenames. Commit a report after reviewing the local synthetic/market run so the reasoning layer can read it from GitHub. Large path arrays and machine run artifacts remain local under `outputs/`.
