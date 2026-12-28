@@ -31,7 +31,10 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 
 - Stage 0 — Research design and operational definitions: approved on 2026-12-28.
 - Stage 1 — EDA_1D one-step return EDA: executed against the owner's existing local series; report committed at docs/research/EDA_1D_REPORT.md (commit 575f5eaf842331b178637ad95c3f3c07dd8e2d67). GitHub Actions run 52182457402 for that commit passed. The report shows positive absolute-return autocorrelation across all six series and weak signed-return autocorrelation; it does not identify conditional innovation shape or test H0/H1.
-- Stage 2 — Point-in-Time Panel Construction: next. No PIT panel has been built or validated yet.
+- Stage 2 — Point-in-Time Panel Construction: next; no PIT panel has been built or validated yet.
+- Stage 2 first deliverable is an owner-reviewed panel specification, then implementation only after approval: per-series native observation rows (no forced global inner join); predictors strictly as-of each row timestamp; future targets stored separately and begin after the cutoff; preserve elapsed-calendar-gap metadata; define target horizon alignment and warm-up explicitly.
+- Candidate predictors already approved for evaluation: trailing RV5/RV20/RV60/RV240; fixed-grid non-overlapping RV5/RV20 diagnostics; rolling RV20 comparison; fixed non-trained EWMA variance with half-lives 5/20/60/120. These are candidates, not mandatory retained features.
+- Report per-series eligible counts, warm-up loss, target coverage by horizon, missingness and gap distribution. This research panel is evidence for reasoning, not an additional Joint Future Generator input.
 - Stage 3 — Scale-versus-shape identification (H0/H1): not started; requires the PIT panel and target alignment.
 - The frozen dataset was not refreshed or modified for EDA_1D. Keep each series' native observation timestamps; do not force a global common-date intersection for the marginal PIT panel.
 - The committed EDA_1D Markdown report does not expose yearly summaries, extreme-observation rows or tail-event counts; corresponding local CSV outputs described in the method were not verified in this repository review.
