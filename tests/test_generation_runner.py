@@ -84,9 +84,6 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     diagnostic_rows = [row for row in result["asset_distributions"] if row["series_id"] in DIAGNOSTIC_IDS]
     assert len(diagnostic_rows) == 4
     assert all(row["distribution_type"] == "historical_bootstrap_diagnostic_only" for row in diagnostic_rows)
-    assert "IMOEX" not in report or "imoex" in report
-    assert "## Historical instrument diagnostics" in report
-    assert "imoex" in report and "rgbi" in report
     assert np.count_nonzero(labels == "base") == 84
     assert np.count_nonzero(labels == "stress") == 36
     report_path, log_path = tmp_path / result["report_file"], tmp_path / result["run_log_file"]
@@ -96,6 +93,8 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     assert "baseline_25" in report and "gold_tilt" in report
     assert "## Portfolio path-risk distributions" in report
     assert "## Scenario-conditioned portfolio distributions" in report
+    assert "## Historical instrument diagnostics" in report
+    assert "imoex" in report and "rgbi" in report
     assert "Return q05 / q50 / q95" in report
     assert "MDD q05 / q50 / q95" in report
     assert len(result["portfolio_risk_distributions"]) == 3 * 2
