@@ -447,11 +447,21 @@ def analyze_combination(
             "p_z_gt_p3": float(np.mean(values > 3)) if values.size else float("nan"),
         })
     # Rank association is descriptive; no fitted curve or model is introduced.
+    rank_bin_frame = pd.DataFrame(rank_rows)
+    populated_bins = rank_bin_frame[rank_bin_frame.n >= 10]
     rank_assoc = {
         "series": series, "scale_spec": spec, "scheme": scheme,
         "spearman_rank_z3": _spearman_rank(rank, z ** 3),
         "spearman_rank_left_tail2": _spearman_rank(rank, (z < -2).astype(float)),
         "spearman_rank_right_tail2": _spearman_rank(rank, (z > 2).astype(float)),
+        "rank_decile_spearman_q05": _spearman_rank(
+            populated_bins.rank_decile.to_numpy(dtype=float),
+            populated_bins.q05.to_numpy(dtype=float),
+        ),
+        "rank_decile_spearman_q95": _spearman_rank(
+            populated_bins.rank_decile.to_numpy(dtype=float),
+            populated_bins.q95.to_numpy(dtype=float),
+        ),
     }
     eq_rows = bootstrap_shape_equivalence(
         z, states, int(config["shape_bootstrap_replicates"]), 20,
@@ -497,7 +507,7 @@ def analyze_combination(
 
 def decide_verdict(
     equivalence: pd.DataFrame, contrasts: pd.DataFrame, support: pd.DataFrame,
-    score_ci: pd.DataFrame, score_summary: pd.DataFrame,
+    score_ci: pd.DataFrame, score_summary: pd.DataFrame, rank_assoc: pd.DataFrame,
 ) -> tuple[str, str]:
     primary_support = support[
         (support.series == "rgbi") & (support.scale_spec == "ewma_hl20")
@@ -556,8 +566,20 @@ def decide_verdict(
                   & (score_ci.metric == "crps_raw") & (score_ci.block_length == 20)]
     score_positive = bool(len(ci) == 1 and ci.iloc[0].ci95_low > 0)
     no_tail_deterioration = tail_comparison_ok(False)
-    if adequate and coherent and score_positive and no_tail_deterioration:
-        return "GO TO PASS B", "Effect direction is coherent across all screened scales and threshold schemes, primary support is A/B, the primary raw-return CRPS interval is positive, and tail quantile loss/coverage do not deteriorate. This is a basis for Pass B, not model acceptance."
+    rank_primary = rank_assoc[rank_assoc.series == "rgbi"].drop_duplicates("scale_spec")
+    rank_metrics = (
+        "spearman_rank_z3", "spearman_rank_left_tail2", "spearman_rank_right_tail2",
+        "rank_decile_spearman_q05", "rank_decile_spearman_q95",
+    )
+    rank_consistent = False
+    if len(rank_primary) == len(SCALE_SPECS):
+        for metric in rank_metrics:
+            values = rank_primary.set_index("scale_spec").reindex(SCALE_SPECS)[metric].to_numpy(dtype=float)
+            if np.isfinite(values).all() and (np.all(values > 0) or np.all(values < 0)):
+                rank_consistent = True
+                break
+    if adequate and coherent and rank_consistent and score_positive and no_tail_deterioration:
+        return "GO TO PASS B", "Effect direction is coherent across all screened scales and threshold schemes, continuous-rank diagnostics are directionally consistent across scale specifications, primary support is A/B, the primary raw-return CRPS interval is positive, and tail quantile loss/coverage do not deteriorate. This is a basis for Pass B, not model acceptance."
     return "UNRESOLVED", "Pass A did not establish the strict DEAD equivalence gate or the strict GO robustness/utility gate. Do not interpret non-significance or weak support as evidence of no effect."
 
 
@@ -581,7 +603,7 @@ def build_report(results: list[dict[str, Any]], config: dict[str, Any]) -> str:
     }
     verdict, rationale = decide_verdict(
         frames["equivalence"], frames["contrasts"], frames["support"], frames["score_ci"],
-        frames["score_summary"],
+        frames["score_summary"], frames["rank_assoc"],
     )
     for frame in frames.values():
         if "series" in frame.columns:
