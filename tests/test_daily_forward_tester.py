@@ -40,4 +40,8 @@ class ForwardTesterTests(unittest.TestCase):
   self.assertAlmostEqual(sum(weights[:5]),0.6)
   self.assertAlmostEqual(sum(weights[5:10]),0.2)
   self.assertAlmostEqual(sum(weights[10:]),0.2)
+
+ def test_missing_scenario_asset_distribution_is_rejected(self):
+  payload={"scenarios":[{"scenario_id":"base","probability":0.7,"paths":[]},{"scenario_id":"stress","probability":0.3,"paths":[{"series_id":"x","horizon_sessions":5,"return_quantiles":{"q05":-0.1,"q25":-0.05,"q50":0.0,"q75":0.05,"q95":0.1}}]}]}
+  with self.assertRaisesRegex(ValueError,"has no distribution"): _forecast_distribution(payload,"x",5)
 if __name__=="__main__": unittest.main()
