@@ -15,7 +15,7 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - EDA State Tool v0.1 is implemented as a read-only Markdown report generator. It reads the frozen local series and writes only the reasoning report under `docs/reports/`.
 - Joint Future Generator has a first executable path-generation runner: it validates one Probability Input JSON, applies an `as_of` cutoff, builds actual-date aligned joint returns, generates scenario-conditioned moving-block bootstrap paths with a quantile bridge, and writes immutable local run artifacts with preflight memory checks.
 - Generator Decision Report now includes aggregate portfolio terminal-return and pathwise-MDD quantiles, plus scenario-conditioned portfolio distributions calculated from the saved scenario labels. A report-only rebuild path uses the exact forecast JSON and saved path artifacts without reading market data.
-- Portfolio search and the internal objective/constraint resolver are not yet wired. Generator runs therefore return `ABSTAIN` and do not issue allocation recommendations. Do not describe the current implementation as a complete portfolio-decision system.
+- Portfolio Search/optimizer is not implemented. Probability Input v1 can supply explicit candidate portfolios; the generator evaluates those static candidates and the fixed baseline on common paths and emits decision evidence with status PENDING_AGENT_DECISION. The reasoning agent, not the runner, must make the allocation decision. Dynamic timing policies and risk-targeted pathwise policy evaluation are not implemented. Do not describe the generator as an autonomous portfolio optimizer.
 
 ## Implemented foundation
 
@@ -26,6 +26,15 @@ Generative Agent's primary function is to learn to calibrate joint future-path g
 - Portfolio benchmark analysis preserves native history per instrument and uses pairwise portfolio/benchmark overlap.
 - Incremental MOEX refresh exists as an explicit command. It is not coupled to daily ledger or calibration workflows.
 - Joint Future Generator design v0.1 defines conditional joint path generation, portfolio search, mandatory Decision Report, calibration/error attribution and compute/memory constraints.
+
+## Research track status
+
+- Stage 0 — Research design and operational definitions: approved on 2026-12-28.
+- Stage 1 — EDA_1D one-step return EDA: executed against the owner's existing local series; report committed at docs/research/EDA_1D_REPORT.md (commit 575f5eaf842331b178637ad95c3f3c07dd8e2d67). GitHub Actions run 52182457402 for that commit passed. The report shows positive absolute-return autocorrelation across all six series and weak signed-return autocorrelation; it does not identify conditional innovation shape or test H0/H1.
+- Stage 2 — Point-in-Time Panel Construction: next. No PIT panel has been built or validated yet.
+- Stage 3 — Scale-versus-shape identification (H0/H1): not started; requires the PIT panel and target alignment.
+- The frozen dataset was not refreshed or modified for EDA_1D. Keep each series' native observation timestamps; do not force a global common-date intersection for the marginal PIT panel.
+- The committed EDA_1D Markdown report does not expose yearly summaries, extreme-observation rows or tail-event counts; corresponding local CSV outputs described in the method were not verified in this repository review.
 
 ## Research tools and report paths
 
