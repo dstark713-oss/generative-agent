@@ -22,7 +22,7 @@ def test_causal_rank_and_four_state_labels_exclude_current_and_future():
 
 
 def test_episode_requires_twenty_consecutive_below_threshold_observations():
-    ranks = np.array([.7, .81, .9, .7, .82] + [.7] * 19 + [.81] + [.7] * 20)
+    ranks = np.array([.7, .81, .9, .7, .82] + [.7] * 20 + [.81] + [.7] * 20)
     ids, episodes = stress_episodes(ranks, .8, 20)
     assert len(episodes) == 2
     assert episodes[0]["start"] == 1
@@ -45,8 +45,8 @@ def test_shape_contrasts_keep_four_state_definitions_separate():
 
 
 def test_prequential_archives_are_point_in_time_and_scores_have_raw_and_standardized_units():
-    z = np.array([.1, -.2, .3, -.4, .2, .1, -.1, .4, -.3, .2, .1, -.2])
-    states = np.array([0, 0, 1, 1, 2, 2, 3, 3, 0, 1, 2, 3], dtype=np.int8)
+    z = np.tile(np.array([.1, -.2, .3, -.4, .2, .1, -.1, .4, -.3, .2, .1, -.2]), 10)
+    states = np.tile(np.array([0, 0, 1, 1, 2, 2, 3, 3, 0, 1, 2, 3], dtype=np.int8), 10)
     sigma = np.full(len(z), 2.0)
     rows, ci = prequential_scores(z, states, sigma, 3, 2, 20, 123)
     assert rows
