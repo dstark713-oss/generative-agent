@@ -1,19 +1,21 @@
 # Portfolio Current State
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 This file is the canonical quick-read state for the Portfolio Agent. Historical rationale belongs in `decisions/`; the project chronology belongs in `docs/JOURNAL.md`.
 
-## Owner-approved target portfolio (2026-12-29)
+## Owner-approved target portfolio (2026-12-30)
 
 | Instrument | Target weight |
 |---|---:|
-| SBMM | 76% |
+| SBMM | 69% |
 | SBCN | 21% |
-| SBCB | 3% |
+| SBER | 4% |
+| TATN | 4% |
+| NVTK | 2% |
 | **Total** | **100%** |
 
-This is the approved target structure, not the executed portfolio.
+This is the latest owner-approved target structure, not the executed portfolio. It supersedes the 2026-12-29 target of SBMM 76% / SBCN 21% / SBCB 3%. The owner has not yet supplied a new execution report for this target; preserve the latest owner-reported actual execution below until updated.
 
 ## Latest owner-reported actual execution (2026-12-29)
 
@@ -76,7 +78,8 @@ The owner mapped the original 20% RGBITR / 80% CNY-RUB candidate into fund expos
 
 ## Canonical records
 
-- Full allocation decision and independent assessment: `llm_memory/portfolio/decisions/2026-12-29.md`.
+- Latest owner-approved allocation decision: `llm_memory/portfolio/decisions/2026-12-30.md`.
+- Previous allocation decision and independent assessment: `llm_memory/portfolio/decisions/2026-12-29.md`.
 - Portfolio Agent role: `llm_memory/portfolio/AGENT.md`.
 - Daily workflow: `llm_memory/portfolio/DAILY_PROTOCOL.md`.
 - Shared system state: `llm_memory/system/STATE.md`.

@@ -771,3 +771,22 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - Moved `docs/reports/PORTFOLIO_DECISION_REVIEW_2026-12-28.md` to `workbench/portfolio_reviews/2026-12-28_pre_generator_review.md`.
 - The file is a pre-generator decision-gate snapshot: it records a proposed 50/30/20 scenario matrix, candidate grid and pending Qwen/owner approvals. It is not a research result, generator report or accepted allocation decision.
 - It remains preserved as an immutable historical working artifact. The current owner-approved portfolio is recorded in `llm_memory/portfolio/CURRENT_STATE.md`; the accepted decision rationale is in `llm_memory/portfolio/decisions/2026-12-29.md`.
+
+
+## 2026-12-30 — Final owner-approved portfolio allocation
+
+**Owner decision**
+- Final target allocation: SBMM 69%, SBCN 21%, SBER 4%, TATN 4%, NVTK 2% (100% total).
+- SBCN remains at 21%; the owner rejected reducing an already-held position by one percentage point solely for round-number allocation.
+- SBFR rejected in favour of SBMM: approximately 1 percentage point of expected incremental return at a 5% sleeve did not justify adding another instrument and operational context.
+- SBGD rejected in favour of SBMM: no sufficiently strong portfolio-level rationale for the proposed geopolitical hedge; the owner judged its risk profile inferior to the existing currency sleeve and noted the absence of cash flow.
+- SBMX replaced by individual stocks. Equity sleeve: SBER 4%, TATN 4%, NVTK 2%.
+- CNRU excluded because the T-Technologies offer/corporate-action information creates unwanted event volatility; the owner does not plan portfolio intervention before at least 2027-01-04.
+- TATN selected as the sole oil-sector name after comparison with Lukoil and Gazprom Neft.
+
+**Execution and records**
+- This is an approved target, not a broker-confirmed fill report. The last reported actual execution remains 79% SBMM / 21% SBCN / 0% SBCB until the owner reports new fills.
+- Full rationale: `llm_memory/portfolio/decisions/2026-12-30.md`.
+- Canonical target state: `llm_memory/portfolio/CURRENT_STATE.md`.
+- Conditional IMOEX/MCFTR-to-stock-selection branch added to Stage 21 of `llm_memory/portfolio/DAILY_PROTOCOL.md`.
+

@@ -44,6 +44,22 @@ The following sequence is authoritative. Execute every stage in order. Do not me
 19. **Receive and preserve Qwen's response.** Keep the raw response or an immutable source reference. Record what Qwen inspected and did not inspect; do not imply code execution or data verification that Qwen did not perform.
 20. **Reconcile both opinions and the audit.** Compare the assistant's independent proposal, Qwen's second opinion and the generator evidence claim by claim. Accept/reject/unresolve each material point with reasons. Produce one final portfolio decision, including alternatives and the strongest counterargument.
 21. **Obtain the owner's final decision.** Present the complete reconciled decision for explicit acceptance, rejection or correction. No final portfolio state is recorded before this owner decision.
+
+   
+   **Conditional branch 21A — individual-stock review when equity-index exposure remains**
+   
+   Before requesting final owner approval, inspect the reconciled executable proposal for an equity sleeve represented by **IMOEX or MCFTR**. If neither index is present, skip this branch. If either is present:
+   
+   - Treat the index sleeve as a trigger for a separate individual-stock review, not as an automatic instruction to replace the index.
+   - Switch to the separate repository **`dstark713-oss/pipeline`** in **READ-ONLY mode**. Do not commit, edit, or otherwise mutate that repository.
+   - Read the current tool specification at `docs/tools/rs_ru_stocks/README.md` and the latest human-readable result at `docs/tools/rs_ru_stocks/latest.md`. The tool is launched from `scripts/tools/01_rs_ru_stocks/run.py`; its implementation is in `scripts/tools/01_rs_ru_stocks/orchestrator.py`, `signals.py`, and `degradation.py`.
+   - Inspect both independent selector outputs: **RS 240/60** and **Ridge Target B / H20**. Keep current-signal health separate from historical OOS evidence status, freshness and completeness. Verify the signal date and source-data date. A healthy current signal is not proof of profitability or a buy recommendation.
+   - Use selector overlap/disagreement to define a bounded candidate shortlist. Do not interpret ranks or scores as expected returns or position weights.
+   - Perform fundamental underwriting for every owner-approved candidate: business model and segment economics, financial statements, cash conversion, debt, CAPEX, capital allocation, ownership/governance, local regime and issuer-specific risks. Value each business with a model suited to its economics; show bear/base/bull ranges, sensitivity, margin of safety, catalysts and thesis breakers.
+   - Compare the proposed stock basket with the IMOEX/MCFTR sleeve for sector concentration, single-name concentration, liquidity, valuation dispersion and tail risk. Keep the index and individual stocks as separate instrument namespaces.
+   - Record the analysis and decision in **`generative-agent`**, not in `pipeline`. Return to Stage 21 only after the stock review is complete; obtain explicit owner approval for any index-to-stock substitution. No automatic trade or weight change follows from the screen.
+   
+   **Repository boundary:** `pipeline` is a read-only research dependency for Portfolio Agent. Portfolio memory, stock-underwriting records, current state and decision commits belong in `generative-agent`.
 22. **Make the final commit.** After owner approval, update canonical current state, add an immutable dated decision record and append a concise journal entry. Commit only the approved decision artifacts. State the exact commit and verification status.
 23. **Repeat the cycle.** Start a new cycle from stage 1 using the latest actual execution and current repository/data vintage. Never carry forward stale weights, probabilities, narratives or approvals without revalidation.
 
