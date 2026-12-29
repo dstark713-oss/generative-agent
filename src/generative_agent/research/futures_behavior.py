@@ -108,71 +108,17 @@ def _daily_relationships(secid: str, frame: pd.DataFrame) -> dict[str, Any]:
     if x.empty:
         return {"secid": secid, "n": 0}
     # Descriptive sign combinations only. These are not labels of trader intent.
-    up = x["price_change"] > 0
-    oi_up = x["oi_change"] > 0
-    return {
-        "secid": secid, "n": len(x),
-        "price_up_oi_up_n": int((up & oi_up).sum()),
-        "price_up_oi_down_n": int((up & ~oi_up).sum()),
-        "price_down_oi_up_n": int((~up & oi_up).sum()),
-        "price_down_oi_down_n": int((~up & ~oi_up).sum()),
+    price_direction = np.sign(x["price_change"])
+    oi_direction = np.sign(x["oi_change"])
+    row: dict[str, Any] = {"secid": secid, "n": len(x)}
+    for price_sign, price_label in ((1, "up"), (0, "flat"), (-1, "down")):
+        for oi_sign, oi_label in ((1, "up"), (0, "flat"), (-1, "down")):
+            row[f"price_{price_label}_oi_{oi_label}_n"] = int(
+                ((price_direction == price_sign) & (oi_direction == oi_sign)).sum()
+            )
+    row.update({
         "corr_price_change_oi_change_full": _corr(x["price_change"], x["oi_change"]),
         "corr_abs_price_change_volume_full": _corr(x["abs_price_change"], x["VOLUME"]),
         "corr_price_change_volume_full": _corr(x["price_change"], x["VOLUME"]),
-    }
-
-
-def _md(frame: pd.DataFrame) -> str:
-    if frame.empty:
-        return "_No supported observations._"
-    view = frame.copy()
-    for col in view.select_dtypes(include=["float", "float64", "float32"]).columns:
-        view[col] = view[col].map(lambda v: "" if pd.isna(v) else f"{v:.5f}")
-    headers = [str(c) for c in view.columns]
-    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
-    for row in view.itertuples(index=False, name=None):
-        lines.append("| " + " | ".join(str(v).replace("|", "\\|").replace("\n", " ") for v in row) + " |")
-    return "\n".join(lines)
-
-
-def build_report(audit: pd.DataFrame, windows: pd.DataFrame, relationships: pd.DataFrame, run_timestamp: str) -> str:
-    return "\n".join([
-        "# MOEX Futures Behaviour — Descriptive Report", "",
-        f"**Run timestamp (UTC):** {run_timestamp}  ",
-        "**Scope:** observed daily price, traded volume and open interest for IMOEXF, CNYRUBF, GLDRUBF and RGBIF.  ",
-        "**Boundary:** descriptive analysis only. No forecasts, probabilities, target prices, trading signals, regime labels or position recommendations are produced.", "",
-        "## Data coverage", "", _md(audit), "",
-        "Volume and open interest are reported in contracts, as supplied by MOEX ISS. Source timestamps and native trade dates are retained in the local Parquet files. Missing or duplicate observations fail closed; this tool does not interpolate, deduplicate or synthesize rows.", "",
-        "## Latest 5/20/60-session summaries", "", _md(windows), "",
-        "Price change is close-to-close over the selected source-observation window. Volume is summed/averaged over the same rows. OI change is the difference between the first and last OI values in the window. Correlations are descriptive sample statistics, not stable parameters or causal effects. A row marked insufficient is not interpreted.", "",
-        "## Price / OI / volume co-movement", "", _md(relationships), "",
-        "The four sign-combination counts describe whether price change and OI change were positive or non-positive on the same observation. They do not identify who opened or closed positions, whether the change was speculative or hedging, or which side initiated it. Every futures position has both a long and a short counterparty; aggregate OI alone cannot reveal directional net positioning.", "",
-        "## Interpretation constraints", "",
-        "- Rising OI is not, by itself, evidence of bullish or bearish positioning.",
-        "- Falling OI is not, by itself, evidence of position liquidation by a particular participant group.",
-        "- Price/volume/OI combinations are reported as observations, not translated into trader-folklore labels.",
-        "- Correlation does not establish causality or participant intent.",
-        "- The report contains no model fit, forecast, probability, threshold-based signal or trading recommendation.",
-        "- The tool reads local downloaded files only. Downloading is a separate explicit command.",
-        "",
-    ])
-
-
-def run(root: Path, report_path: Path) -> dict[str, Path]:
-    data, audit = load_futures(root)
-    window_rows, relationship_rows = [], []
-    for secid, raw in data.items():
-        frame = enrich(raw)
-        window_rows.extend(_window_rows(secid, frame))
-        relationship_rows.append(_daily_relationships(secid, frame))
-    windows = pd.DataFrame(window_rows)
-    relationships = pd.DataFrame(relationship_rows)
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(
-        build_report(audit, windows, relationships, pd.Timestamp.now(tz="UTC").isoformat()),
-        encoding="utf-8",
-    )
-    return {"report": report_path}
-
-
-__all__ = ["load_futures", "enrich", "build_report", "run"]
+    })
+    return row
