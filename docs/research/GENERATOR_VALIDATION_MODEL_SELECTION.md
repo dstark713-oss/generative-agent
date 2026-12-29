@@ -170,7 +170,7 @@ The last 20% of eligible forecast origins is sealed. At least 240 source observa
 
 Primary CRPS is standardized by the trailing training-sample standard deviation to make the four domains comparable. Raw CRPS and raw/standardized quantile losses are retained in local per-origin score files. Joint guardrails are standardized Energy Score and Variogram Score. The report also includes randomized PIT summaries, q05/q95 coverage, archive-tail Brier, Kupiec POF only when at least 30 non-overlapping exception clusters exist, effective archive sample size, path autocorrelation, drawdown and cross-asset dependence.
 
-Paired moving-block bootstrap intervals use origin blocks of at least max(4, ceil(horizon / origin_step)); primary CRPS additionally reports a 2x-block sensitivity interval. Holm correction is applied to the eight sealed primary marginal-CRPS comparisons.
+Paired moving-block bootstrap intervals use origin blocks of at least max(4, ceil(horizon / origin_step)); inferential intervals are withheld unless the sample contains at least four such blocks. Primary CRPS additionally reports a 2x-block sensitivity interval. Holm correction is applied to the eight sealed primary marginal-CRPS comparisons.
 
 The generated report is written to `docs/research/GENERATOR_WF_TEST1_REPORT.md`. Per-origin Parquet scores and the origin manifest are written to `data/processed/generator_wf_test1/` and must remain local-only. The report is created only after the owner runs the real-data experiment; no synthetic report is committed.
 
