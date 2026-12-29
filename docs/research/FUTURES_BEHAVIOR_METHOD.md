@@ -39,7 +39,7 @@ python scripts/research/run_futures_behavior.py
 
 Output: `docs/reports/FUTURES_BEHAVIOR_REPORT.md`.
 
-The report includes native data coverage, 5/20/60-session price changes, traded volume, OI changes, and descriptive correlations among price, volume and OI. It also reports counts of price/OI sign combinations without attaching trader-intent labels.
+The report includes native data coverage, 5/20/60-session price changes, traded volume, OI changes, the largest dated daily OI percentage changes in the latest 60 observations, and descriptive correlations among price, volume and OI. It also reports counts of price/OI sign combinations without attaching trader-intent labels. Dated OI events are included to expose possible discontinuities for manual inspection, not to infer participant intent.
 
 ## Interpretation boundaries
 
