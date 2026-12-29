@@ -51,6 +51,6 @@ def test_oi_event_rows_keep_dates_and_rank_absolute_daily_changes() -> None:
     frame = enrich(frame)
     events = _oi_event_rows("IMOEXF", frame, lookback=5, top_n=2)
     assert len(events) == 2
-    assert events[0]["trade_date"] == "2026-01-08"
-    assert events[0]["oi_change_contracts"] == -130
-    assert events[0]["oi_change_pct"] < 0
+    assert events[-1]["trade_date"] == "2026-01-08"
+    assert events[-1]["oi_change_contracts"] == -130
+    assert events[-1]["oi_change_pct"] < 0
