@@ -37,7 +37,8 @@ def test_window_summary_is_descriptive_and_keeps_support() -> None:
 def test_relationship_counts_cover_all_observations_with_changes() -> None:
     result = _daily_relationships("IMOEXF", enrich(sample_frame()))
     assert result["n"] == 5
-    assert sum(result[key] for key in (
-        "price_up_oi_up_n", "price_up_oi_down_n",
-        "price_down_oi_up_n", "price_down_oi_down_n",
-    )) == 5
+    assert sum(
+        result[f"price_{price}_oi_{oi}_n"]
+        for price in ("up", "flat", "down")
+        for oi in ("up", "flat", "down")
+    ) == 5
