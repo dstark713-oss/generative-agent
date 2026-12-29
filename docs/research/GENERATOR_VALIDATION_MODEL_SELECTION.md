@@ -90,7 +90,7 @@ The diagnostic moments (mean, standard deviation, skewness and excess kurtosis) 
 - `3e2ab7334aed57c7bd0f553b153d835289e3b5ca` — public package export.
 - `68d680df6028a1b5ca51a3efdefe17269aab00c1` — focused synthetic tests.
 
-The new local tests have not yet been run by the owner. Previously confirmed green tests for the existing bridge and runner remain recorded as such; they do not imply that the newly added tests have passed. CI has not been run.
+The owner confirmed 17 focused synthetic regression tests green on 2026-12-30. This closes the technical C0b checkpoint only; it is not evidence of forecast skill. CI has not been run.
 
 ## 4. Three-test research sequence
 
@@ -325,8 +325,8 @@ HMM and zero-coupon yield-curve work remain deferred.
 | Checkpoint | Deliverable | Exit condition |
 |---|---|---|
 | C0a — Existing engine regression | Existing bridge/runner tests | Owner-confirmed green; already recorded |
-| C0b — Unconditional MBB control | New function and focused synthetic tests | Owner runs focused tests; numerical invariants pass |
-| C1 — Test 1 freeze | Origin map, target archive rules, bridge-vs-plain comparison config | No ambiguity in pairing, targets or leakage |
+| C0b — Unconditional MBB control | New function and focused synthetic tests | 17 owner-confirmed green tests; closed |
+| C1 — Test 1 implementation/freeze | Real-data WF runner, origin map, past-only archive targets and paired comparison | Implemented; local real-data run pending |
 | C2 — Test 1 audit | Bridge incremental-value report | Select plain MBB or MBB+bridge as unconditional reference |
 | C3 — Test 2 freeze/run | Frozen feature-conditioned candidate and development WF | Full scorecard and audit completed |
 | C4 — One remediation | Approved change note, focused tests and frozen candidate | Exactly one remediation batch |
