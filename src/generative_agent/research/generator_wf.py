@@ -280,7 +280,7 @@ def _paired_inference(
     x = np.asarray(differences, dtype=np.float64)
     x = x[np.isfinite(x)]
     n = len(x)
-    if n < max(12, 2 * block):
+    if n < max(12, 4 * block):
         return {"n": n, "block_length_origins": block,
                 "ci95_low": None, "ci95_high": None, "p_value": None}
     rng = np.random.default_rng(seed)
