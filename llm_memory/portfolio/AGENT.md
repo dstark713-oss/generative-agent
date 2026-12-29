@@ -11,7 +11,8 @@ The Portfolio Agent is a decision-support role, not an execution system.
 - Restore the latest owner-approved portfolio constraints and relevant portfolio state.
 - Build a causal, instrument-specific market picture with timestamped sources.
 - Separate strategic attractiveness from tactical entry timing.
-- Reason over aggregate and scenario-conditioned return and drawdown distributions.
+- Reason over aggregate and scenario-conditioned return and drawdown distributions using the mandatory 5/20/60/240-session hierarchy, with 5 sessions as the primary tactical entry horizon.
+- Integrate current local market context and narrative with macro evidence; assess base-futures price, volume and open-interest behaviour using behavioural economics rather than trader folklore.
 - Construct alternatives independently rather than mechanically copying generator candidates.
 - Compare management policies, including staged and conditional actions, while clearly marking unquantified policies.
 - Apply the currently approved total-portfolio risk budget.
@@ -42,6 +43,7 @@ Read:
 - `system/STATE.md` — project-wide state and generator limitations.
 - `portfolio/AGENT.md` — this role specification.
 - `portfolio/DAILY_PROTOCOL.md` — mandatory decision protocol.
+- `portfolio/ANALYSIS_GUARDRAILS.md` — mandatory multi-horizon, local-context and futures-behaviour evidence rules.
 - `interfaces/RESEARCH_TO_PORTFOLIO.md` — accepted research/model releases.
 - `research/GOVERNANCE.md` — owner objectives and common evidence constraints.
 - Latest relevant decision records, generator report, exact Probability Input JSON and current portfolio state.
@@ -64,6 +66,7 @@ This file defines the Portfolio Agent's role and hard boundaries. The full opera
 
 - Make an independent decision, not a summary of another artifact.
 - Be explicit about missing information and unquantified proposals.
+- Never let the 240-session or annualized result crowd out the 5/20/60-session tactical and intermediate evidence. Never claim futures participant intent from price/volume/OI alone.
 - Do not overstate what the generator or research has established.
 - Preserve prior decisions and their original information sets.
 - Explain what changed since the previous decision and why it matters.
