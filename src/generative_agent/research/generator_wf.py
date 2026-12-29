@@ -13,7 +13,7 @@ import yaml
 from tqdm import tqdm
 
 from generative_agent.generation.joint_paths import (
-    QUANTILE_KEYS, QUANTILE_LEVELS, moving_block_bootstrap, quantile_bridge,
+    QUANTILE_KEYS, QUANTILE_LEVELS, generate_unconditional_mbb, quantile_bridge,
 )
 from generative_agent.research.eda_1d import load_prices
 
@@ -627,8 +627,8 @@ def run(
             raise ValueError(f"Invalid training volatility at origin {origin}")
         targets, archive_meta = _build_targets(archives, origin, SERIES)
         origin_seed = int((seed + origin * 1_000_003) % (2**32 - 1))
-        raw = moving_block_bootstrap(
-            history, n_paths, max_h, block_length, np.random.default_rng(origin_seed),
+        raw, _ = generate_unconditional_mbb(
+            history, list(SERIES), n_paths, max_h, block_length, origin_seed,
             chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
         )
         bridged = quantile_bridge(raw, list(SERIES), targets)
