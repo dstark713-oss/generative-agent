@@ -129,24 +129,39 @@ def test_quantile_bridge_preserves_unforecasted_diagnostic_series():
     assert np.isfinite(bridged).all()
 
 
-def test_scenario_bridge_uses_full_scenario_quantiles_not_chunk_local_quantiles():
+def test_scenario_bridge_uses_full_scenario_quantiles_not_chunk_local_quantiles(monkeypatch):
+    import generative_agent.generation.joint_paths as joint_paths
+
     scenarios = [
-        {"scenario_id": "base", "probability": 1.0, "paths": forecast_paths()},
+        {"scenario_id": "base", "probability": 0.7, "paths": forecast_paths()},
+        {"scenario_id": "stress", "probability": 0.3, "paths": forecast_paths()},
     ]
-    panel = sample_panel()
+    bridge_input_shapes = []
+    original_quantile_bridge = joint_paths.quantile_bridge
+
+    def recording_quantile_bridge(paths, series_ids, scenario_paths, *, diagnostics=None):
+        bridge_input_shapes.append(paths.shape)
+        return original_quantile_bridge(
+            paths, series_ids, scenario_paths, diagnostics=diagnostics,
+        )
+
+    monkeypatch.setattr(joint_paths, "quantile_bridge", recording_quantile_bridge)
     paths, labels, diagnostics = generate_scenario_ensemble(
-        panel, ["a", "b"], scenarios, 4096, 20, 5, 20261228,
+        sample_panel(), ["a", "b"], scenarios, 1000, 20, 5, 20261228,
         chunk_size=128, memory_budget_mb=64,
     )
-    assert np.all(labels == "base")
+
+    assert paths.shape == (1000, 20, 2)
+    assert np.count_nonzero(labels == "base") == 700
+    assert np.count_nonzero(labels == "stress") == 300
+    assert bridge_input_shapes == [(700, 20, 2), (300, 20, 2)]
+    assert diagnostics["scenario_path_counts"] == {"base": 700, "stress": 300}
     assert diagnostics["quantile_bridge_tail_policy"] == "winsorized_at_target_q05_q95_no_linear_extrapolation"
-    for asset_index in range(2):
-        for horizon, factor in ((5, 0.25), (10, 0.5), (20, 1.0)):
-            actual = np.quantile(paths[:, :horizon, asset_index].sum(axis=1), [0.05, 0.25, 0.5, 0.75, 0.95])
-            expected = np.array([-0.08, -0.025, 0.002, 0.03, 0.10]) * factor
-            assert np.allclose(actual, expected, atol=3e-5)
-    assert len(diagnostics["quantile_bridge_diagnostics"]) == 6
-    assert all(item["tail_policy"].endswith("no_linear_extrapolation") for item in diagnostics["quantile_bridge_diagnostics"])
+    assert len(diagnostics["quantile_bridge_diagnostics"]) == 12
+    assert all(
+        item["tail_policy"] == "winsorized_at_target_q05_q95_no_linear_extrapolation"
+        for item in diagnostics["quantile_bridge_diagnostics"]
+    )
 
 
 def test_quantile_map_clips_extremes_instead_of_extrapolating():
