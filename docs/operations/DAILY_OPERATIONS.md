@@ -50,7 +50,7 @@ The report separates independent native-history metrics from portfolio-window co
 
 An incremental refresh already exists in scripts/data/moex_download_candles.py with --mode update. It probes candleborders, uses a rolling overlap (14 calendar days by default), merges valid rows by candle timestamp, stores raw ISS responses and updates manifests. A fail-closed guard prevents unresolved invalid OHLC rows from replacing the last known-good Parquet file.
 
-Refresh is explicit and is not coupled to daily portfolio operations, forward scoring or report generation. Do not run it unless a new source/instrument or a confirmed material defect justifies changing the frozen dataset and the owner explicitly authorizes that change. No refresh is run by these commands.
+Refresh remains explicit and owner-controlled. In the 23-stage Portfolio Agent cycle, the owner authorizes the incremental refresh at stage 2 by starting that cycle and requesting the command batch. Outside that gate, do not refresh merely because a new hypothesis or daily operation exists. The updater writes Parquet, raw ISS responses, per-series manifests and a run summary under local/ignored data paths; these are not committed. Commit only the resulting human-readable EDA-State report needed for GitHub-based reasoning.
 
 ## Output handoff
 

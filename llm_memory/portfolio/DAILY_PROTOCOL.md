@@ -51,7 +51,7 @@ The following sequence is authoritative. Execute every stage in order. Do not me
 
 ## Daily refresh command handoff
 
-The stage-2 command block must be a single copy-pasteable shell block. It must synchronize the approved branch without discarding local changes, run all authorized dataset refreshers before downstream tools, stop on the first failure, report per-series coverage/freshness and generated paths, stage only expected report/manifests, and push only the intended commit. Never stage raw Parquet, raw ISS pages, caches, local databases or unrelated working-tree changes.
+The stage-2 command block must be a single copy-pasteable shell block. It must synchronize the approved branch without discarding local changes, run all authorized dataset refreshers before downstream tools, stop on the first failure, report per-series coverage/freshness and generated paths, stage only expected Markdown reports, and push only the intended commit. Parquet files, raw ISS pages, per-series manifests and the refresh run JSON under data/interim are local-only/ignored artifacts; do not force-add them. Never stage caches, local databases or unrelated working-tree changes.
 
 For the current configured universe, the known daily sequence is:
 1. `python scripts/data/moex_download_candles.py --mode update`
