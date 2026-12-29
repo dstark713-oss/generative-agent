@@ -174,3 +174,50 @@ def test_quantile_map_clips_extremes_instead_of_extrapolating():
     assert mapped[0] == -0.1
     assert mapped[-1] == 0.1
     assert mapped.min() >= -0.1 and mapped.max() <= 0.1
+
+
+
+def test_unconditional_mbb_control_matches_plain_bootstrap_and_reports_statistics():
+    from generative_agent.generation.joint_paths import generate_unconditional_mbb
+
+    panel = sample_panel()
+    expected = moving_block_bootstrap(
+        panel, 512, 20, 5, np.random.default_rng(20261230), chunk_size=64,
+    )
+    paths, diagnostics = generate_unconditional_mbb(
+        panel, ["a", "b"], 512, 20, 5, 20261230,
+        chunk_size=64, memory_budget_mb=32,
+    )
+
+    assert np.array_equal(paths, expected)
+    assert paths.shape == (512, 20, 2)
+    assert paths.dtype == np.float32
+    assert np.isfinite(paths).all()
+    assert diagnostics["path_engine"] == "unconditional_multivariate_moving_block_bootstrap_v1"
+    assert diagnostics["conditioning"] == "none"
+    assert diagnostics["quantile_bridge"] is False
+    assert diagnostics["scenario_allocation"] is False
+    assert diagnostics["diagnostic_horizons"] == [5, 20]
+    assert len(diagnostics["marginal_checkpoint_diagnostics"]) == 4
+    assert len(diagnostics["cross_asset_pearson_diagnostics"]) == 2
+    assert len(diagnostics["temporal_diagnostics"]) == 2
+    for row in diagnostics["marginal_checkpoint_diagnostics"]:
+        assert row["quantiles"]["q05"] <= row["quantiles"]["q25"]
+        assert row["quantiles"]["q25"] <= row["quantiles"]["q50"]
+        assert row["quantiles"]["q50"] <= row["quantiles"]["q75"]
+        assert row["quantiles"]["q75"] <= row["quantiles"]["q95"]
+        assert np.isfinite(row["mean"]) and np.isfinite(row["std"])
+    for row in diagnostics["cross_asset_pearson_diagnostics"]:
+        assert row["pearson"] is None or -1.0 <= row["pearson"] <= 1.0
+
+
+def test_unconditional_mbb_rejects_mismatched_series_and_bad_checkpoints():
+    from generative_agent.generation.joint_paths import generate_unconditional_mbb
+
+    with pytest.raises(ValueError, match="asset dimension"):
+        generate_unconditional_mbb(sample_panel(), ["a"], 100, 20, 5, 1)
+    with pytest.raises(ValueError, match="diagnostic_horizons"):
+        generate_unconditional_mbb(
+            sample_panel(), ["a", "b"], 100, 20, 5, 1,
+            diagnostic_horizons=[20, 5],
+        )
