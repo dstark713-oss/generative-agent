@@ -73,7 +73,7 @@ Optional research tools produce reports for the reasoning layer. Their outputs a
 - [Joint Future Generator design](docs/architecture/generator_design.md) — path generation, portfolio search, Decision Report and calibration acceptance gates.\n- [Architecture diagrams](docs/architecture/diagrams.md) — editable Mermaid system and process diagrams.\n- [LLM memory index](llm_memory/README.md) — concise LLM handoff with current architecture, EDA evidence and stage outcomes.
 - [Project journal](docs/JOURNAL.md) — chronological record of experiments, data decisions and unresolved issues.
 - `src/generative_agent/` — reusable ingestion, audit, research and generation code.
-- [EDA State Tool method](docs/research/EDA_STATE_METHOD.md) — point-in-time descriptive market-state report.
+- [EDA State Tool method](docs/research/EDA_STATE_METHOD.md) — point-in-time descriptive market-state report.\n- [Futures Behaviour Tool method](docs/research/FUTURES_BEHAVIOR_METHOD.md) — descriptive futures price/volume/open-interest analysis, separate from forecasting and generation.
 - [Probability Input Contract](docs/research/PROBABILITY_INPUT_CONTRACT.md) — the generator's only external run interface.
 - `scripts/` — command-line entry points.
 - [Daily operations](docs/operations/DAILY_OPERATIONS.md) — forecast forward testing, portfolio benchmarking and explicit data refresh commands.
