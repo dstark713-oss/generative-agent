@@ -182,8 +182,8 @@ def _variogram(paths: np.ndarray, observation: np.ndarray, power: float = 0.5) -
     for i in range(x.shape[1]):
         for j in range(i + 1, x.shape[1]):
             observed = abs(float(observation[i] - observation[j])) ** power
-            simulated = np.abs(x[:, i] - x[:, j]) ** power
-            terms.append(float(np.mean((observed - simulated) ** 2)))
+            simulated_expectation = float(np.mean(np.abs(x[:, i] - x[:, j]) ** power))
+            terms.append((observed - simulated_expectation) ** 2)
     return float(np.mean(terms))
 
 
