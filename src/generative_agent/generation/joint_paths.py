@@ -98,6 +98,151 @@ def moving_block_bootstrap(
     return output
 
 
+
+def _moment_diagnostics(values: np.ndarray) -> dict[str, float | None]:
+    sample = np.asarray(values, dtype=np.float64)
+    mean = float(np.mean(sample))
+    std = float(np.std(sample, ddof=1)) if sample.size > 1 else 0.0
+    if sample.size < 3 or std <= np.finfo(np.float64).eps:
+        skewness = None
+        excess_kurtosis = None
+    else:
+        centered = sample - mean
+        population_std = float(np.sqrt(np.mean(centered ** 2)))
+        skewness = float(np.mean(centered ** 3) / population_std ** 3)
+        excess_kurtosis = float(np.mean(centered ** 4) / population_std ** 4 - 3.0)
+    return {
+        "mean": mean,
+        "std": std,
+        "skewness": skewness,
+        "excess_kurtosis": excess_kurtosis,
+    }
+
+
+def _lag_one_autocorrelation(paths: np.ndarray, *, absolute: bool = False) -> float | None:
+    values = np.abs(paths) if absolute else paths
+    left = np.asarray(values[:, :-1], dtype=np.float64).reshape(-1)
+    right = np.asarray(values[:, 1:], dtype=np.float64).reshape(-1)
+    if left.size < 2:
+        return None
+    left = left - left.mean()
+    right = right - right.mean()
+    denominator = float(np.sqrt(np.dot(left, left) * np.dot(right, right)))
+    if denominator <= np.finfo(np.float64).eps:
+        return None
+    return float(np.dot(left, right) / denominator)
+
+
+def generate_unconditional_mbb(
+    panel: np.ndarray,
+    series_ids: list[str],
+    n_paths: int,
+    horizon: int,
+    block_length: int,
+    seed: int,
+    *,
+    chunk_size: int = 256,
+    memory_budget_mb: int = 1024,
+    output_path: Path | None = None,
+    diagnostic_horizons: list[int] | None = None,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Generate an unconditional joint MBB ensemble and compact statistical controls.
+
+    This is the plain bootstrap control: no scenarios, forecast quantiles, bridge,
+    feature conditioning or Probability Input contract are involved.
+    """
+    values = np.asarray(panel)
+    if values.ndim != 2 or values.shape[1] != len(series_ids):
+        raise ValueError("series_ids must match the joint panel asset dimension")
+    if len(series_ids) != len(set(series_ids)):
+        raise ValueError("series_ids must be unique")
+    if diagnostic_horizons is None:
+        checkpoints = sorted({h for h in (5, 20, 60, 120, 240, horizon) if h <= horizon})
+    else:
+        checkpoints = [int(h) for h in diagnostic_horizons]
+        if (
+            not checkpoints
+            or checkpoints != sorted(set(checkpoints))
+            or checkpoints[0] <= 0
+            or checkpoints[-1] > horizon
+        ):
+            raise ValueError("diagnostic_horizons must be positive, unique, ordered and <= horizon")
+
+    paths = moving_block_bootstrap(
+        values, n_paths, horizon, block_length, np.random.default_rng(seed),
+        chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
+        output_path=output_path,
+    )
+
+    marginal = []
+    cross_asset = []
+    for checkpoint in checkpoints:
+        cumulative = np.empty((n_paths, len(series_ids)), dtype=np.float64)
+        for asset_index, series_id in enumerate(series_ids):
+            returns = np.sum(paths[:, :checkpoint, asset_index], axis=1, dtype=np.float64)
+            cumulative[:, asset_index] = returns
+            row = {
+                "series_id": series_id,
+                "horizon_sessions": int(checkpoint),
+                **_moment_diagnostics(returns),
+                "quantiles": {
+                    key: float(value)
+                    for key, value in zip(
+                        QUANTILE_KEYS,
+                        np.quantile(returns, QUANTILE_LEVELS),
+                        strict=True,
+                    )
+                },
+            }
+            marginal.append(row)
+        if len(series_ids) > 1:
+            for left_index in range(len(series_ids)):
+                for right_index in range(left_index + 1, len(series_ids)):
+                    left = cumulative[:, left_index]
+                    right = cumulative[:, right_index]
+                    if np.std(left) <= np.finfo(np.float64).eps or np.std(right) <= np.finfo(np.float64).eps:
+                        correlation = None
+                    else:
+                        correlation = float(np.corrcoef(left, right)[0, 1])
+                    cross_asset.append({
+                        "horizon_sessions": int(checkpoint),
+                        "series_a": series_ids[left_index],
+                        "series_b": series_ids[right_index],
+                        "pearson": correlation,
+                    })
+
+    temporal = []
+    for asset_index, series_id in enumerate(series_ids):
+        asset_paths = paths[:, :, asset_index]
+        temporal.append({
+            "series_id": series_id,
+            "lag1_return_autocorrelation": _lag_one_autocorrelation(asset_paths),
+            "lag1_absolute_return_autocorrelation": _lag_one_autocorrelation(
+                asset_paths, absolute=True,
+            ),
+        })
+
+    diagnostics = {
+        "path_engine": "unconditional_multivariate_moving_block_bootstrap_v1",
+        "conditioning": "none",
+        "quantile_bridge": False,
+        "scenario_allocation": False,
+        "panel_shape": [int(values.shape[0]), int(values.shape[1])],
+        "path_shape": [int(n_paths), int(horizon), int(len(series_ids))],
+        "dtype": str(paths.dtype),
+        "series_ids": list(series_ids),
+        "block_length": int(block_length),
+        "seed": int(seed),
+        "n_paths": int(n_paths),
+        "horizon_sessions": int(horizon),
+        "diagnostic_horizons": checkpoints,
+        "marginal_checkpoint_diagnostics": marginal,
+        "cross_asset_pearson_diagnostics": cross_asset,
+        "temporal_diagnostics": temporal,
+        "memory_budget_mib": int(memory_budget_mb),
+    }
+    return paths, diagnostics
+
 def _linear_quantile_map(values: np.ndarray, source_q: np.ndarray, target_q: np.ndarray) -> np.ndarray:
     # np.interp requires strictly increasing x values. Heavy ties can collapse
     # empirical quantile knots, so combine duplicate source knots explicitly.
