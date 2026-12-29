@@ -91,3 +91,14 @@ Selection workflow:
 6. Analyze only the approved bounded candidate set; do not turn every cycle into a full-market fundamental review.
 
 The stock branch is mandatory for consideration whenever IMOEX/MCFTR appears, but its outcome may be: selected stocks, index proxy, mixed exposure, or no stock substitution if evidence does not justify it. Record the decision and unresolved diligence. No automatic order or portfolio-weight change follows from the screen.
+
+## Fundamental underwriting standard for the approved stock shortlist
+
+- When the owner approves a shortlist, assess **every approved ticker**. Do not quietly omit or demote a name because its RS/Ridge rank is weaker, its business is less familiar, or the agent prefers another candidate.
+- Fundamental underwriting is the primary analysis. Start with business model and segment economics, competitive position, financial statements, cash conversion, balance-sheet resilience, capital allocation, ownership/governance, industry structure and issuer-specific risks.
+- Build a valuation appropriate to the business. Use DCF and/or DDM when their cash-flow and payout assumptions are defensible; otherwise use suitable alternatives such as residual income, NAV/SOTP, normalized earnings, asset or replacement-cost methods, or peer multiples with explicit normalization. Explain why the selected method fits.
+- Show base/bull/bear valuation ranges and sensitivity to the assumptions that matter most. Distinguish intrinsic value from market price, fair-value range from point target, and expected return from business quality.
+- Integrate Russian local context and regime: key rate and OFZ curve, RUB/CNY, commodity prices and export discounts, taxation, regulation, sanctions/logistics, domestic demand, liquidity and calendar catalysts. Trace the causal channel to each issuer rather than pasting a generic macro paragraph.
+- Only after the fundamental and regime view, use RS 240/60 and Ridge H20 as an independent second opinion. Explain agreement/disagreement and do not translate ranking scores into expected returns.
+- Finish with a comparable six-name decision matrix: business quality, balance-sheet risk, valuation/margin of safety, regime sensitivity, catalysts, thesis breakers, tactical entry and evidence confidence. Then rank the names and explicitly state which are investable now, watchlist-only, or rejected, with reasons.
+- The current RS/Ridge signal package dated 2026-12-29 is a screening input, not a live portfolio recommendation. Its HEALTHY status confirms current signal construction checks, not that any particular stock is cheap or suitable.
