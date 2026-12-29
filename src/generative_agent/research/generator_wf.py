@@ -704,6 +704,12 @@ def run(
         "bootstrap_primary_block_origins": {str(h): max(4, int(math.ceil(h / origin_step))) for h in HORIZONS},
         "chunk_size": chunk_size, "memory_budget_mb": memory_budget_mb,
         "series": list(SERIES), "data_config": str(config_path.relative_to(root)),
+        "config_sha256": _sha256_file(config_path),
+        "research_module_sha256": _sha256_file(Path(__file__)),
+        "generator_engine_sha256": _sha256_file(
+            root / "src/generative_agent/generation/joint_paths.py"
+        ),
+        "cli_sha256": _sha256_file(root / "scripts/research/run_generator_wf_test1.py"),
         "dataset_hashes": data_hashes, "forecast_origins": len(eligible),
         "development_origins": len(development), "purged_origins": len(purged),
         "sealed_origins": len(sealed),
