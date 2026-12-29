@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from generative_agent.research.futures_behavior import enrich, _window_rows, _daily_relationships
+from generative_agent.research.futures_behavior import enrich, _window_rows, _daily_relationships, _oi_event_rows
 
 
 def sample_frame() -> pd.DataFrame:
@@ -42,3 +42,15 @@ def test_relationship_counts_cover_all_observations_with_changes() -> None:
         for price in ("up", "flat", "down")
         for oi in ("up", "flat", "down")
     ) == 5
+
+
+
+def test_oi_event_rows_keep_dates_and_rank_absolute_daily_changes() -> None:
+    frame = enrich(sample_frame())
+    frame.loc[5, "OPENPOSITION"] = 900
+    frame = enrich(frame)
+    events = _oi_event_rows("IMOEXF", frame, lookback=5, top_n=2)
+    assert len(events) == 2
+    assert events[0]["trade_date"] == "2026-01-08"
+    assert events[0]["oi_change_contracts"] == -130
+    assert events[0]["oi_change_pct"] < 0
