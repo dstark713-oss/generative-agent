@@ -133,7 +133,52 @@ Preliminary view: quality growth candidate and useful sector diversifier, but no
 
 Sources: [Cian 9M 2026 official release](https://ir.ciangroup.ru/ru/press-center/press-releases/tsian-prodolzhaet-obespechivat-rost-i-narashchivat-rentabelnost-vyruchka-tsiana-vyrosla-na-16-a-rent/), [Cian 9M cash-flow statement](https://ir.ciangroup.ru/files/ru/cian-q3-2026-financial-results-rus.pdf), [Cian quote and valuation snapshot](https://investfunds.ru/stocks/Cyan-200647/).
 
-## 4. Cross-company conclusions
+## 4. Illustrative valuation scenarios
+
+These are screening-level valuation envelopes, not precise price targets. They expose the assumptions that dominate value and prevent the use of one current-year earnings print as normalized earning power. Values are rounded. Current market prices/capitalizations are the 29 December 2026 snapshots in section 2. Base/bull/bear are conditional valuation states, not scenario probabilities.
+
+| Ticker | Method and key assumptions | Bear value | Base value | Bull value | Base vs current |
+|---|---|---:|---:|---:|---:|
+| SBER | Residual income / justified P/B. Bear: sustainable ROE 17%, CoE 23%, g 4%; base: 20%, 21%, 5%; bull: 22%, 19%, 5%. Current P/B proxy ~0.74; implied BVPS ~372 RUB. | ~253 RUB | ~350 RUB | ~450 RUB | +27% |
+| LKOH | EV/EBITDA. Normalized EBITDA 0.8/1.0/1.2 tn RUB; multiples 3.0x/4.0x/4.5x; net cash ~0.34 tn. | ~3,960 RUB | ~6,260 RUB | ~8,280 RUB | +24% |
+| SIBN | EV/EBITDA. Normalized EBITDA 0.85/1.10/1.30 tn RUB; multiples 3.0x/3.6x/4.2x; net debt ~1.28 tn. | ~268 RUB | ~566 RUB | ~883 RUB | +16% |
+| TATN | EV/EBITDA. Normalized EBITDA 0.35/0.42/0.48 tn RUB; multiples 3.0x/3.5x/4.0x; net cash ~0.13 tn. | ~543 RUB | ~736 RUB | ~943 RUB | +34% |
+| NVTK | EV/EBITDA. Normalized EBITDA 0.75/0.85/1.00 tn RUB; multiples 3.0x/4.0x/4.5x; net cash ~0.04 tn. | ~753 RUB | ~1,130 RUB | ~1,492 RUB | +26% |
+| CNRU | Equity FCF multiple. Normalized FCF 2.5/3.6/4.5 bn RUB; P/FCF 12x/15x/18x; cash ~3.7 bn RUB. | ~433 RUB | ~741 RUB | ~1,088 RUB | -14% |
+
+### Interpretation and sensitivity
+
+- **SBER:** the range is driven by sustainable ROE versus cost of equity. If normalized ROE falls toward the required return, the current discount to book may be justified. The base case requires a durable ROE premium; it is not guaranteed by 9M26's 24% ROE.
+- **LKOH:** the range is driven by normalized EBITDA and the multiple assigned to a business with sanctions-related asset uncertainty. The 1H26 EBITDA run-rate is not a clean mid-cycle base because the group perimeter changed after deconsolidation of overseas assets and oil/refining conditions were unusually supportive.
+- **SIBN:** the equity value is highly levered to EBITDA because net debt is large relative to market capitalization. A 0.25tn change in normalized EBITDA changes equity value by roughly 0.75-1.05tn at 3.0-4.2x multiples, before any debt movement. The cash-capex definition is therefore a valuation-critical unresolved item.
+- **TATN:** value depends on whether 2026 integrated margins, refundable excise/damper and tax conditions normalize closer to the 0.35tn or 0.48tn EBITDA cases. The group IFRS bridge is not yet available for 9M26 in the material reviewed; the 9M RAS parent result cannot be substituted for group earnings.
+- **NVTK:** the base case assumes the annualized 1H26 normalized EBITDA is broadly sustainable. If EU restrictions and Asian logistics force lower netbacks or idle capacity, the bear case is more relevant. The bull case requires successful rerouting and monetization of LNG project capacity.
+- **CNRU:** value is most sensitive to sustainable FCF conversion and the multiple investors will pay for growth. The current price requires sustained double-digit revenue growth, margin expansion and monetization; a slowdown in property transactions or a higher discount rate compresses the multiple quickly.
+
+Important limitations:
+1. These are scenario envelopes using explicit analyst assumptions, not a fully audited DCF. They are intended to show the price sensitivity, not to manufacture precision.
+2. The multiples are not directly comparable across sectors. Oil and gas EV/EBITDA is exposed to commodity-cycle normalization; bank residual income is driven by ROE/CoE; CNRU's FCF multiple is exposed to growth duration and reinvestment.
+3. No synchronized full-year 2026 audited statements exist for all six at the cutoff. SIBN/TATN/LKOH use different reporting periods and/or reporting perimeters; this is reflected in wider uncertainty.
+4. The hurdle rates and valuation multiples are assumptions, not externally validated constants. A more formal DCF/DDM/ROE-CoE model is required before calling any price a precise fair value.
+
+## 5. Comparable six-name decision matrix
+
+| Rank | Ticker | Business quality | Balance-sheet risk | Valuation / margin of safety | Regime sensitivity | Catalysts | Thesis breakers | Tactical entry | Preliminary classification |
+|---:|---|---|---|---|---|---|---|---|---|
+| 1 | SBER | High | Medium | Attractive if ROE normalizes above CoE; base value ~350 RUB | High to rates, credit and regulation | Stable ROE, benign CoR, capital/payout clarity | Persistent CoR rise, ROE normalization below hurdle, capital erosion | Not cleared: need 5/20/60 price and breadth check | Fundamentally investable candidate; tactical entry unconfirmed |
+| 2 | TATN | Medium-high | Low-medium | Attractive in base case ~736 RUB; sensitive to damper/tax normalization | High to Urals, FX, taxes and damper | Confirmed group FCF, resilient refining economics, cash balance | Margin/damper normalization worse than assumed, group FCF deterioration | Not cleared: need 5/20/60 check | Fundamentally investable candidate; conditional |
+| 3 | LKOH | High | Low financial leverage; high event/asset risk | Base ~6,260 RUB, but asset-value uncertainty widens range | Very high to sanctions, overseas assets, export netback and FX | Definitive asset transaction/access resolution, normalized FCF | Adverse asset realization/access, structurally lower netback or capex | Not cleared: event-driven gap risk; need 5/20/60 check | Watchlist-only pending asset clarity |
+| 4 | SIBN | Medium-high | Medium-high | Base ~566 RUB; equity highly sensitive to net debt and capex | High to oil, refining, taxes and financing | FCF after full investment program, stable leverage | Capex absorption, debt rise, normalized EBITDA decline | Not cleared: need 5/20/60 check | Watchlist-only pending FCF/debt reconciliation |
+| 5 | CNRU | High platform quality; concentrated model | Low-medium | Base ~741 RUB below current ~860; no clear margin of safety | High to mortgage rates, housing transactions and ad budgets | Transaction monetization, recurring ad growth, FCF conversion | Revenue/FCF slowdown, working-capital deterioration, multiple compression | Not cleared: strong RS but valuation stretched; need 5/20/60 check | Watchlist-only at current price |
+| 6 | NVTK | High asset/technical capability; project execution risk | Low current net debt; high project/capex risk | Base ~1,130 RUB; upside depends on rerouting and netbacks | Very high to sanctions, LNG logistics, capex and export access | Asian LNG rerouting, Arctic LNG 2 ramp, new shipping capacity | EU ban disruption, failed rerouting, capex overruns, weaker netbacks | Not cleared: 1H earnings trend weak; need 5/20/60 check | Watchlist-only pending post-ban evidence |
+
+### Ranking logic
+
+This is a current fundamental/risk-adjusted research priority, not a return forecast or portfolio weight. SBER ranks first because the franchise and current book discount offer the clearest combination of quality and valuation, provided sustainable ROE survives credit normalization. TATN ranks second because of integration and net cash, but its recent earnings are exposed to the damper and the consolidated reporting bridge remains incomplete. LKOH ranks third on business quality and valuation, with sanctions/asset uncertainty preventing a higher confidence rating. SIBN ranks fourth because the profit rebound is real but leverage and capex consume a meaningful part of it. CNRU has the strongest growth/sector-diversification role but its price already discounts a good deal of that growth. NVTK has strategic LNG assets but the current operating/cash trend and imminent EU market transition make the thesis more conditional.
+
+**No name is classified as rejected on business quality alone.** SBER and TATN are the only two that pass the preliminary fundamental valuation screen as potentially investable at current prices. This is not a statement that they should be bought immediately: the 5/20/60 tactical entry check is not present in the RS/Ridge report and remains unconfirmed. LKOH, SIBN, CNRU and NVTK remain watchlist-only pending their named evidence gates.
+
+## 6. Cross-company conclusions
 
 1. **SBER is the strongest fundamental core candidate** in the six-name set, subject to normalized ROE, capital and credit-risk underwriting.
 2. **TATN and SIBN have attractive reported operating results**, but the former needs a parent-RAS-to-group-IFRS bridge and the latter a capex/FCF/debt reconciliation.
@@ -141,10 +186,12 @@ Sources: [Cian 9M 2026 official release](https://ir.ciangroup.ru/ru/press-center
 4. **CNRU is the strongest growth/sector-diversification candidate**, but its current valuation is materially more demanding and depends on sustained monetization in a high-rate property market.
 5. **NVTK has strategic LNG optionality**, but its latest available 1H 2026 results show weaker normalized EBITDA, profit and operating cash flow with higher capex; the 2027 EU ban makes export rerouting economics decisive.
 6. Four of the six candidates are oil-and-gas companies (LKOH, SIBN, TATN, NVTK). An equal-weight basket of the six would therefore put 2/3 of its weight in one sector. This is not a diversified replacement for MCFTR/IMOEX. A stock basket would require explicit sector and single-name risk limits and a comparison with the index proxy.
-7. No universal required-return / cost-of-equity framework or quantified margin-of-safety model has been completed for all six. Policy rate is not a direct equity discount rate. Do not publish precise fair values or call any name a quantified bargain until the normalized assumptions and hurdle-rate sensitivities are built.
+7. No universal required-return / cost-of-equity framework or quantified margin-of-safety model has been completed for all six. Policy rate is not a direct equity discount rate. The valuation envelopes are assumption-driven screening ranges, not independently validated fair values.
 
-## 5. Scope boundary and next owner input
+## 7. Scope boundary and next owner input
 
-This closes the selection and first-pass fundamental review of the six approved candidates. It does not set portfolio weights, recommend execution, or replace the separate decision process.
+This closes the selection and comparative fundamental valuation screening of the six approved candidates. It does not set portfolio weights, recommend execution, or replace the separate decision process.
+
+The 5/20/60 tactical entry check remains open because the pushed RS/Ridge report provides cross-sectional ranks, not the complete per-name price/volatility/breadth evidence required for an entry decision.
 
 The next decision input is the owner's ticker-by-ticker view. Reconcile those views against the evidence above before any portfolio-level stock-versus-index choice.
