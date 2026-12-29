@@ -184,10 +184,12 @@ This owner-approved checkpoint supersedes conflicting 2026-12-29 instructions th
 - Research order is fixed: (1) current MBB + quantile bridge versus plain unconditional MBB; (2) feature-conditioned statistical generator versus the best unconditional candidate from Test 1; (3) one audited remediation and one sealed confirmation of the conditional candidate.
 - The 2026-12-29 scale-only proxy Probability Input experiment is superseded as the first experiment. It remains historical context, not an active task.
 - Current engine is MBB + quantile bridge, not FHS. FHS is reserved for separate Path 2 model selection.
-- Plain unconditional MBB control is implemented as `generate_unconditional_mbb` and exported from the generation package. New focused synthetic tests require owner-side execution; do not claim they passed until confirmed.
+- Plain unconditional MBB control is implemented as `generate_unconditional_mbb` and exported from the generation package. Owner confirmed 17 focused synthetic tests green on 2026-12-30; this closes C0b only and is not forecast evidence.
 - The Test 1 bridge comparison uses identical raw MBB paths and past-only unconditional empirical quantile archives. Research experiments call mathematical functions directly; no fake JSON or scenario wrapper is created.
 - The production generator's one-Probability-Input-JSON boundary is unchanged.
 - Statistical feature construction, selection and conditional generation belong to mathematical/statistical code. ChatGPT's reasoning role contributes fundamental analysis and news.
-- C0a existing regression/reproducibility tests were owner-confirmed green. C0b new unconditional MBB tests are pending.
-- No WF, local market-data run, CI run, dataset refresh, schema change, portfolio-policy change or production promotion has occurred or is authorized by this checkpoint.
+- C0a existing regression/reproducibility tests and C0b unconditional MBB tests are owner-confirmed green (17 focused tests in the latest run).
+- Test 1 real-data WF runner is implemented in `src/generative_agent/research/generator_wf.py` and `scripts/research/run_generator_wf_test1.py`. It compares MBB+bridge with plain MBB on identical raw paths and writes the local-data report to `docs/research/GENERATOR_WF_TEST1_REPORT.md`.
+- Real-data WF has not yet been run; CI has not been run. Owner must run the CLI and push the generated Markdown report for review. Per-origin score files remain local-only.
+- No dataset refresh, schema change, portfolio-policy change or production promotion has occurred or is authorized by this checkpoint.
 - Work remains on `main`; no background monitoring.
