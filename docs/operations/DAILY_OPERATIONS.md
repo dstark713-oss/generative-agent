@@ -81,13 +81,13 @@ python scripts/generation/run_generator.py --forecast workbench/probability_inpu
 
 ## D. MOEX futures behaviour — descriptive price / volume / OI
 
-Download daily history for the four perpetual futures:
+Download the four perpetual futures using daily candles for OHLCV and the history endpoint for daily OPENPOSITION:
 
     python scripts/data/moex_download_futures_history.py --from 2025-01-01 --till 2026-12-30
 
-The downloader uses the MOEX ISS futures history endpoint and requires the native `VOLUME` and `OPENPOSITION` fields alongside OHLC and `TRADEDATE`. It fails closed if fields are missing, observations are invalid, or dates are duplicated. The downloaded Parquet files and manifests remain local-only under `data/interim/futures/` and `data/raw/moex_iss/futures_history/`.
+The candles endpoint supplies HLOCV/volume but not OPENPOSITION. The history endpoint remains necessary for OI and may be delayed. The downloader aligns both sources by native trade date and records candle, OI and common coverage dates separately in each manifest. Local Parquet files and manifests remain uncommitted under `data/interim/futures/` and `data/raw/moex_iss/futures_history/`.
 
-Generate the separate descriptive report:
+Generate the separate descriptive report only when explicitly requested:
 
     python scripts/research/run_futures_behavior.py
 
