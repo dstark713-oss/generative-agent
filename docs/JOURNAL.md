@@ -799,3 +799,24 @@ The first approved design compared unconditional MBB with the full current gener
 The owner therefore reordered the work into three tests: (1) isolate the bridge by comparing current MBB + bridge with plain unconditional MBB on identical raw paths and past-only unconditional quantile targets; (2) compare a point-in-time feature-conditioned statistical generator with the best unconditional candidate; (3) allow one audited remediation and one sealed confirmation of that conditional candidate. FHS remains a candidate in separate Path 2 model selection. Research calls mathematical functions directly; the production one-JSON interface is unchanged.
 
 Implemented `generate_unconditional_mbb` with descriptive marginal, temporal and cross-asset controls and focused synthetic tests. New local tests await owner execution. See `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md` for the complete specification and decision history.
+
+
+## 2026-12-30 — Test 1 real-data WF runner implemented
+
+**Owner direction**
+The owner confirmed 17 focused MBB control tests green and explicitly required a statistical walk-forward on actual market data, not another synthetic correctness exercise.
+
+**Implementation**
+- Added `src/generative_agent/research/generator_wf.py` and `scripts/research/run_generator_wf_test1.py`.
+- Test compares plain unconditional MBB with the current MBB + quantile bridge using identical raw MBB paths at every origin.
+- Uses the frozen local Parquet dataset; intersects MCFTR, RGBITR, CNY/RUB and RUB gold price timestamps before computing common-clock log returns.
+- Forecast origins every five common observations. Bridge target quantiles use only fully matured historical cumulative-return windows.
+- Reserves the latest 20% of eligible origins as sealed and purges at least 240 source observations before the sealed segment.
+- Primary metrics: standardized marginal CRPS at 5/20 observations, paired moving-block bootstrap intervals and Holm correction. Additional metrics: raw/standardized quantile loss, Energy Score, Variogram Score, randomized PIT, q05/q95 coverage, archive-tail Brier, conditional Kupiec POF when at least 30 exception clusters are available, effective archive sample size, path autocorrelation, drawdown and cross-asset dependence.
+- Input data are hashed for reproducibility. Raw market data and per-origin Parquet score files remain local-only.
+- Report destination: `docs/research/GENERATOR_WF_TEST1_REPORT.md`.
+
+**Status**
+- Runner implementation committed; real-data execution is pending owner-side run.
+- No forecast result, CI result or model verdict is claimed.
+- The 17 green synthetic tests close only the technical C0b checkpoint, not statistical validation.
