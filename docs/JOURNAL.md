@@ -790,3 +790,12 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - Canonical target state: `llm_memory/portfolio/CURRENT_STATE.md`.
 - Conditional IMOEX/MCFTR-to-stock-selection branch added to Stage 21 of `llm_memory/portfolio/DAILY_PROTOCOL.md`.
 
+
+
+## 2026-12-30 — Generator validation sequence revised
+
+The first approved design compared unconditional MBB with the full current generator driven by a causal EWMA-HL20 proxy Probability Input. Review of the implementation and EDA showed that this bundled the bridge, scenario allocation and conditional inputs, so the first result would not isolate the source of any gain or failure. The code is MBB plus a marginal quantile bridge, not FHS. Volatility clustering and short-horizon state-conditioned tail exposure justify a later conditional-model test, but sparse joint-tail support and rolling-RV overlap do not justify jumping directly to a copula or latent-state model.
+
+The owner therefore reordered the work into three tests: (1) isolate the bridge by comparing current MBB + bridge with plain unconditional MBB on identical raw paths and past-only unconditional quantile targets; (2) compare a point-in-time feature-conditioned statistical generator with the best unconditional candidate; (3) allow one audited remediation and one sealed confirmation of that conditional candidate. FHS remains a candidate in separate Path 2 model selection. Research calls mathematical functions directly; the production one-JSON interface is unchanged.
+
+Implemented `generate_unconditional_mbb` with descriptive marginal, temporal and cross-asset controls and focused synthetic tests. New local tests await owner execution. See `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md` for the complete specification and decision history.
