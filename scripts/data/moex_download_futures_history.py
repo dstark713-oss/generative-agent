@@ -7,9 +7,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
-import yaml
-
 try:
     from moex_http import request_json
 except ImportError:
@@ -75,9 +74,15 @@ def fetch_security(secid: str, start: str, till: str, page_size: int, delay: flo
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
         valid = (
             frame["TRADEDATE"].notna()
-            & frame["CLOSE"].notna() & (frame["CLOSE"] > 0)
-            & frame["VOLUME"].notna() & (frame["VOLUME"] >= 0)
-            & frame["OPENPOSITION"].notna() & (frame["OPENPOSITION"] >= 0)
+            & frame[["OPEN", "HIGH", "LOW", "CLOSE"]].notna().all(axis=1)
+            & np.isfinite(frame[["OPEN", "HIGH", "LOW", "CLOSE"]]).all(axis=1)
+            & (frame[["OPEN", "HIGH", "LOW", "CLOSE"]] > 0).all(axis=1)
+            & (frame["HIGH"] >= frame[["OPEN", "CLOSE"]].max(axis=1))
+            & (frame["LOW"] <= frame[["OPEN", "CLOSE"]].min(axis=1))
+            & (frame["HIGH"] >= frame["LOW"])
+            & frame["VOLUME"].notna() & np.isfinite(frame["VOLUME"]) & (frame["VOLUME"] >= 0)
+            & frame["OPENPOSITION"].notna() & np.isfinite(frame["OPENPOSITION"])
+            & (frame["OPENPOSITION"] >= 0)
         )
         if not valid.all():
             bad = frame.loc[~valid, "TRADEDATE"].astype(str).tolist()[:20]
