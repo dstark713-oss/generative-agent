@@ -150,6 +150,32 @@ After Test 2:
 
 This single retry belongs to the **feature-conditioned model from Test 2**. It is not an extra tuning iteration for plain MBB, the quantile bridge, or every model family in the project. No further tuning of this conditional candidate is allowed after the sealed result.
 
+## 4.1 Test 1 real-data WF implementation
+
+The real-data runner is implemented in:
+- `src/generative_agent/research/generator_wf.py`
+- `scripts/research/run_generator_wf_test1.py`
+
+Run from the repository root:
+
+```powershell
+python scripts/research/run_generator_wf_test1.py
+```
+
+Defaults are deliberately frozen to the research plan: 20,000 paths per origin, block length 5, seed 20261229 with deterministic origin-specific derivation, origins every 5 common observations, at least 756 matured historical windows for each target horizon, 1,000 paired bootstrap replicates, and 5/20/60/120/240-session checkpoints.
+
+The runner reads the existing Parquet files through the established EDA loader. It intersects the four selected price series first and then computes returns on the common observation clock, avoiding mismatched source intervals in joint vectors. It records SHA-256 hashes of each input file. No data are refreshed, rewritten or committed.
+
+The last 20% of eligible forecast origins is sealed. At least 240 source observations are purged between development and sealed periods. At each origin, MBB samples only the history available at that origin; empirical bridge target quantiles use only cumulative-return windows fully matured by that origin. The exact same raw MBB paths feed both candidates.
+
+Primary CRPS is standardized by the trailing training-sample standard deviation to make the four domains comparable. Raw CRPS and raw/standardized quantile losses are retained in local per-origin score files. Joint guardrails are standardized Energy Score and Variogram Score. The report also includes randomized PIT summaries, q05/q95 coverage, archive-tail Brier, Kupiec POF only when at least 30 non-overlapping exception clusters exist, effective archive sample size, path autocorrelation, drawdown and cross-asset dependence.
+
+Paired moving-block bootstrap intervals use origin blocks of at least max(4, ceil(horizon / origin_step)); primary CRPS additionally reports a 2x-block sensitivity interval. Holm correction is applied to the eight sealed primary marginal-CRPS comparisons.
+
+The generated report is written to `docs/research/GENERATOR_WF_TEST1_REPORT.md`. Per-origin Parquet scores and the origin manifest are written to `data/processed/generator_wf_test1/` and must remain local-only. The report is created only after the owner runs the real-data experiment; no synthetic report is committed.
+
+**Current checkpoint:** runner implementation committed; actual local market-data WF has not yet been run. C0b's 17 focused synthetic regression tests were owner-confirmed green, but that is not evidence of forecast skill.
+
 ## 5. Universe, horizons and walk-forward design
 
 ### Universe
