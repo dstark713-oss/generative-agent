@@ -86,6 +86,7 @@ The diagnostic moments (mean, standard deviation, skewness and excess kurtosis) 
 
 **Technical implementation commits**
 - `d896a35e663bb9dec289ac50e3a46bd3c38287ff` — unconditional MBB control function.
+- `31a19e9b4179b6be4fa979368c9ffc3a3340784e` — final formatting/static cleanup of the control implementation.
 - `3e2ab7334aed57c7bd0f553b153d835289e3b5ca` — public package export.
 - `68d680df6028a1b5ca51a3efdefe17269aab00c1` — focused synthetic tests.
 
