@@ -74,25 +74,31 @@ def _corr(left: pd.Series, right: pd.Series) -> float | None:
 def _window_rows(secid: str, frame: pd.DataFrame) -> list[dict[str, Any]]:
     rows = []
     for window in WINDOWS:
-        sample = frame.tail(window)
-        if len(sample) < window:
-            rows.append({"secid": secid, "window_sessions": window, "support_n": len(sample), "support": "insufficient"})
+        interval_rows = frame.tail(window)
+        price_oi_rows = frame.tail(window + 1)
+        if len(interval_rows) < window or len(price_oi_rows) < window + 1:
+            rows.append({
+                "secid": secid, "window_sessions": window,
+                "support_n": len(interval_rows), "support": "insufficient",
+            })
             continue
-        first_close = float(sample["CLOSE"].iloc[0])
-        last_close = float(sample["CLOSE"].iloc[-1])
-        first_oi = float(sample["OPENPOSITION"].iloc[0])
-        last_oi = float(sample["OPENPOSITION"].iloc[-1])
+        first_close = float(price_oi_rows["CLOSE"].iloc[0])
+        last_close = float(price_oi_rows["CLOSE"].iloc[-1])
+        first_oi = float(price_oi_rows["OPENPOSITION"].iloc[0])
+        last_oi = float(price_oi_rows["OPENPOSITION"].iloc[-1])
         rows.append({
-            "secid": secid, "window_sessions": window, "support_n": len(sample), "support": "reported",
+            "secid": secid, "window_sessions": window,
+            "support_n": len(interval_rows), "price_oi_level_observations": len(price_oi_rows),
+            "support": "reported",
             "price_change_pct": last_close / first_close - 1.0,
-            "volume_sum_contracts": float(sample["VOLUME"].sum()),
-            "volume_mean_contracts": float(sample["VOLUME"].mean()),
+            "volume_sum_contracts": float(interval_rows["VOLUME"].sum()),
+            "volume_mean_contracts": float(interval_rows["VOLUME"].mean()),
             "oi_change_contracts": last_oi - first_oi,
             "oi_change_pct": (last_oi / first_oi - 1.0) if first_oi else None,
-            "corr_price_change_oi_change": _corr(sample["price_change"], sample["oi_change"]),
-            "corr_abs_price_change_volume": _corr(sample["abs_price_change"], sample["VOLUME"]),
-            "corr_price_change_volume": _corr(sample["price_change"], sample["VOLUME"]),
-            "median_volume_to_oi": float(sample["volume_to_oi"].median()),
+            "corr_price_change_oi_change": _corr(interval_rows["price_change"], interval_rows["oi_change"]),
+            "corr_abs_price_change_volume": _corr(interval_rows["abs_price_change"], interval_rows["VOLUME"]),
+            "corr_price_change_volume": _corr(interval_rows["price_change"], interval_rows["VOLUME"]),
+            "median_volume_to_oi": float(interval_rows["volume_to_oi"].median()),
         })
     return rows
 
