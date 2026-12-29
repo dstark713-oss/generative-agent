@@ -582,7 +582,7 @@ def _report(
             "median_archive_ess", "minimum_archive_ess",
         ]),
         "", "## Generated path diagnostics — sealed", "",
-        "Lag-1 dependence, maximum drawdown and cross-asset correlations are structural diagnostics, not predictive scores.",
+        "Lag-1/5/20 signed-return ACF, lag-1/5 absolute-return ACF, lag-1 squared-return ACF, maximum drawdown, and cross-asset Pearson/Spearman correlations are structural diagnostics, not predictive scores.",
         "", _md(path_marginal), "", _md(path_joint),
         "", "## Historical quantile archive support", "",
         "Bridge targets use overlapping historical cumulative-return windows ending no later than each origin. Raw archive count overstates independent support. archive_ess is an initial-positive-sequence effective sample-size estimate truncated at the overlap horizon. Long-horizon bridge targets are exploratory when ESS is low.",
