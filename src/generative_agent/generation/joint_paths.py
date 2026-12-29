@@ -200,7 +200,10 @@ def generate_unconditional_mbb(
                 for right_index in range(left_index + 1, len(series_ids)):
                     left = cumulative[:, left_index]
                     right = cumulative[:, right_index]
-                    if np.std(left) <= np.finfo(np.float64).eps or np.std(right) <= np.finfo(np.float64).eps:
+                    if (
+                        np.std(left) <= np.finfo(np.float64).eps
+                        or np.std(right) <= np.finfo(np.float64).eps
+                    ):
                         correlation = None
                     else:
                         correlation = float(np.corrcoef(left, right)[0, 1])
@@ -242,6 +245,7 @@ def generate_unconditional_mbb(
         "memory_budget_mib": int(memory_budget_mb),
     }
     return paths, diagnostics
+
 
 def _linear_quantile_map(values: np.ndarray, source_q: np.ndarray, target_q: np.ndarray) -> np.ndarray:
     # np.interp requires strictly increasing x values. Heavy ties can collapse
