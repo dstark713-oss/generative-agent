@@ -67,3 +67,20 @@ Every substantive portfolio review must present:
 7. conclusion on horizon alignment, evidence gaps and what would invalidate the view.
 
 The analysis must be independently reasoned. Do not mechanically repeat generator rankings: the generator evaluates supplied static weights on simulated paths; it does not establish a current entry signal, infer participant behaviour or choose the executable portfolio.
+
+
+## 6. Equity-index exposure and individual-stock selection
+
+When a candidate allocation includes IMOEX or MCFTR, open a separate stock-selection review rather than assuming the index is the executable choice. The index exposure is a research trigger, not an instruction to replace it with individual names.
+
+Required sequence:
+- Validate the quantitative screen's point-in-time universe, adjusted-price data, signal date, current-signal health and historical OOS evidence. Keep current signal health separate from research-evidence completeness/freshness.
+- Build a bounded candidate set using independent selector overlap/disagreement. Do not interpret cross-sectional scores as return forecasts or direct buy recommendations.
+- Underwrite business quality and financial statements first: revenue drivers (price/volume/mix), margins, cash conversion, debt/refinancing, capital allocation, governance and disclosure quality.
+- Value each candidate with a model suited to its economics (DCF/FCF where cash flows are meaningful; dividend/ROE-based valuation for banks; asset/netback or NAV methods where relevant). Explicitly model normalized assumptions, cost of equity/capital, terminal value and sensitivity. Do not use policy rate as the equity discount rate by itself.
+- Assess sector and issuer context, regulation, taxes, sanctions, export channels, FX, rates, domestic demand and the current Russian equity-market regime.
+- Use RS/quantitative ranking as corroboration and timing/context evidence, not as a replacement for fundamental valuation.
+- Compare the resulting basket against IMOEX/MCFTR on expected business exposure, sector and single-name concentration, liquidity, tail risk, costs and valuation dispersion.
+- Record per-name thesis, valuation range, margin of safety, key catalysts, invalidation conditions, horizon and confidence. Keep unresolved items visible; do not promote a candidate to Buy merely because it appears in two TOP10 lists.
+
+A bounded stock review does not imply a market-wide fundamental screen. Revisit only when the index allocation trigger appears or material evidence changes. No trade or weight change is implied by the research screen alone.
