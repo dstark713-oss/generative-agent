@@ -368,6 +368,8 @@ def _summaries(
             if pivot.empty:
                 continue
             diff = pivot.plain_mbb.to_numpy() - pivot.mbb_quantile_bridge.to_numpy()
+            raw_pivot = part.pivot(index="origin_index", columns="candidate", values="crps_raw")
+            raw_pivot = raw_pivot.reindex(pivot.index).dropna(subset=list(CANDIDATES))
             block = max(4, int(math.ceil(h / origin_step)))
             infer = _paired_inference(
                 diff, block, reps, seed + h * 101 + SERIES.index(sid) * 1009 + (50000 if split == "sealed" else 0),
@@ -380,8 +382,12 @@ def _summaries(
                 seed + h * 101 + SERIES.index(sid) * 1009 + 70000,
             ) if split == "sealed" else {"ci95_low": None, "ci95_high": None}
             plain, bridge = float(pivot.plain_mbb.mean()), float(pivot.mbb_quantile_bridge.mean())
+            plain_raw = float(raw_pivot.plain_mbb.mean())
+            bridge_raw = float(raw_pivot.mbb_quantile_bridge.mean())
             rows.append({
                 "split": split, "series": sid, "horizon": h, "origins": len(diff),
+                "plain_crps_raw": plain_raw, "bridge_crps_raw": bridge_raw,
+                "bridge_skill_raw_pct": 100 * (1 - bridge_raw / plain_raw) if plain_raw else None,
                 "plain_crps_standardized": plain, "bridge_crps_standardized": bridge,
                 "bridge_skill_pct": 100 * (1 - bridge / plain) if plain else None,
                 "plain_minus_bridge": float(np.mean(diff)),
@@ -515,7 +521,7 @@ def _report(
         "Primary score is marginal CRPS standardized by trailing training-sample volatility. Positive bridge skill and positive plain-minus-bridge indicate bridge improvement. Inference is paired moving-block bootstrap over origins; Holm correction covers the eight primary series × horizon tests.",
         "",
         _md(primary, [
-            "series", "horizon", "origins", "plain_crps_standardized",
+            "series", "horizon", "origins", "plain_crps_raw", "bridge_crps_raw", "bridge_skill_raw_pct", "plain_crps_standardized",
             "bridge_crps_standardized", "bridge_skill_pct", "plain_minus_bridge",
             "block_length_origins", "ci95_low", "ci95_high", "ci95_2x_low", "ci95_2x_high", "p_value", "p_holm",
         ]),
