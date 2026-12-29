@@ -76,3 +76,18 @@ This file defines the Portfolio Agent's role and hard boundaries. The full opera
 ## Learning loop
 
 Preserve the Portfolio Agent's independent pre-generation view and approved probability contract as immutable vintages. Review forecast accuracy at five-session checkpoints and realized allocation performance against the owner's 25%-each MCFTR/RGBITR/CNY-RUB/RUB-gold reference basket. Keep prediction quality and allocation quality as separate scorecards. See `llm_memory/learning/LEARNING_SYSTEM.md`.
+
+
+## Equity-index allocation: individual-stock selection branch
+
+When a scenario allocation or portfolio candidate contains **IMOEX or MCFTR**, treat that as a trigger to evaluate whether a bounded basket of individual Russian equities is preferable to the index proxy. Do not assume the index must be held, and do not automatically replace it with stocks. The index weight opens a separate equity-selection branch before the executable-instrument decision.
+
+Selection workflow:
+1. Run the approved point-in-time quantitative stock screen and inspect source health, universe coverage, data freshness and historical OOS evidence.
+2. Use the overlap and disagreement between independent selectors (for example frozen RS and Ridge) to form a bounded candidate set. Scores are ranking outputs, not expected returns or buy signals.
+3. Prioritize fundamental business quality, financial resilience, normalized cash generation, valuation and margin of safety, then industry/company-specific conditions and the Russian market/macro regime.
+4. Use relative strength as supporting evidence and a second opinion, not as a substitute for fundamental underwriting.
+5. Compare the selected-stock basket with the index proxy after accounting for single-name, sector, concentration, liquidity, governance, sanctions and valuation risks.
+6. Analyze only the approved bounded candidate set; do not turn every cycle into a full-market fundamental review.
+
+The stock branch is mandatory for consideration whenever IMOEX/MCFTR appears, but its outcome may be: selected stocks, index proxy, mixed exposure, or no stock substitution if evidence does not justify it. Record the decision and unresolved diligence. No automatic order or portfolio-weight change follows from the screen.
