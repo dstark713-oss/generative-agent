@@ -174,3 +174,20 @@ This later owner instruction supersedes older portfolio workflow text and any co
 - Probability Input JSON is forbidden before owner approval of both final scenario probabilities and dataset-only model portfolios.
 - HOLD/no-action and immaterial/cosmetic changes are prohibited as stage-16 recommendations. If no defensible material action is supported, report INCOMPLETE / BLOCKED rather than fabricating a trade.
 - This owner instruction explicitly authorizes correction of agent rules and validation safeguards for this workflow. It does not authorize preparing a Probability Input JSON or running the generator before stage 12/13.
+
+
+## Owner override — Generator Validation revision (2026-12-30; authoritative)
+
+This owner-approved checkpoint supersedes conflicting 2026-12-29 instructions that stated no active research sprint was authorized.
+
+- Canonical method and reasoning history: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
+- Research order is fixed: (1) current MBB + quantile bridge versus plain unconditional MBB; (2) feature-conditioned statistical generator versus the best unconditional candidate from Test 1; (3) one audited remediation and one sealed confirmation of the conditional candidate.
+- The 2026-12-29 scale-only proxy Probability Input experiment is superseded as the first experiment. It remains historical context, not an active task.
+- Current engine is MBB + quantile bridge, not FHS. FHS is reserved for separate Path 2 model selection.
+- Plain unconditional MBB control is implemented as `generate_unconditional_mbb` and exported from the generation package. New focused synthetic tests require owner-side execution; do not claim they passed until confirmed.
+- The Test 1 bridge comparison uses identical raw MBB paths and past-only unconditional empirical quantile archives. Research experiments call mathematical functions directly; no fake JSON or scenario wrapper is created.
+- The production generator's one-Probability-Input-JSON boundary is unchanged.
+- Statistical feature construction, selection and conditional generation belong to mathematical/statistical code. ChatGPT's reasoning role contributes fundamental analysis and news.
+- C0a existing regression/reproducibility tests were owner-confirmed green. C0b new unconditional MBB tests are pending.
+- No WF, local market-data run, CI run, dataset refresh, schema change, portfolio-policy change or production promotion has occurred or is authorized by this checkpoint.
+- Work remains on `main`; no background monitoring.
