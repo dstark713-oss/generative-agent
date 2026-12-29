@@ -115,14 +115,17 @@ def _effective_sample_size(values: np.ndarray, horizon: int) -> float:
 
 
 def _build_targets(
-    archives: dict[int, np.ndarray], origin: int, series_ids: tuple[str, ...],
+    history: np.ndarray, origin: int, series_ids: tuple[str, ...],
 ) -> tuple[list[dict[str, Any]], dict[tuple[str, int], dict[str, Any]]]:
     bridge_targets: list[dict[str, Any]] = []
     metadata: dict[tuple[str, int], dict[str, Any]] = {}
-    for horizon, archive in archives.items():
-        matured_n = origin - horizon + 2
-        matured = archive[:matured_n]
-        if matured_n <= 0 or not np.isfinite(matured).all():
+    for horizon in HORIZONS:
+        # Construct archives from the truncated history itself: no full-sample
+        # rolling calculation is available to the point-in-time target builder.
+        matured = _rolling_archive(history, horizon)
+        matured_n = int(matured.shape[0])
+        expected_n = origin - horizon + 2
+        if matured_n != expected_n or matured_n <= 0 or not np.isfinite(matured).all():
             raise ValueError(f"Invalid matured archive at origin={origin}, horizon={horizon}")
         for asset_index, series_id in enumerate(series_ids):
             sample = matured[:, asset_index]
@@ -592,7 +595,6 @@ def run(
     if min(n_paths, block_length, origin_step, minimum_archive, bootstrap_reps) <= 0:
         raise ValueError("All run parameters must be positive")
     panel, dates, audit, data_hashes = _load_common_panel(root, config_path)
-    archives = {h: _rolling_archive(panel, h) for h in HORIZONS}
     max_h = max(HORIZONS)
     first_origin = max(minimum_archive + h - 2 for h in HORIZONS)
     last_origin = len(panel) - max_h - 1
@@ -628,7 +630,7 @@ def run(
         scales = np.std(history, axis=0, ddof=1)
         if not np.isfinite(scales).all() or np.any(scales <= np.finfo(np.float64).eps):
             raise ValueError(f"Invalid training volatility at origin {origin}")
-        targets, archive_meta = _build_targets(archives, origin, SERIES)
+        targets, archive_meta = _build_targets(history, origin, SERIES)
         origin_seed = int((seed + origin * 1_000_003) % (2**32 - 1))
         raw, _ = generate_unconditional_mbb(
             history, list(SERIES), n_paths, max_h, block_length, origin_seed,
