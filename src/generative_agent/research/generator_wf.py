@@ -299,6 +299,32 @@ def _paired_inference(
     }
 
 
+def _exception_clusters(origin_indices: np.ndarray, hits: np.ndarray, horizon: int) -> int:
+    selected = np.sort(np.asarray(origin_indices, dtype=np.int64)[np.asarray(hits, dtype=bool)])
+    if selected.size == 0:
+        return 0
+    return 1 + int(np.count_nonzero(np.diff(selected) >= horizon))
+
+
+def _kupiec_pof(hits: np.ndarray, expected_rate: float, clusters: int) -> float | None:
+    # Do not run a frequency test when dependence-adjusted tail support is inadequate.
+    if clusters < 30:
+        return None
+    values = np.asarray(hits, dtype=bool)
+    n = int(values.size)
+    exceptions = int(values.sum())
+    if n == 0:
+        return None
+    observed_rate = exceptions / n
+    eps = np.finfo(np.float64).tiny
+    p0 = min(max(expected_rate, eps), 1.0 - eps)
+    phat = min(max(observed_rate, eps), 1.0 - eps)
+    log_likelihood_null = exceptions * math.log(p0) + (n - exceptions) * math.log(1.0 - p0)
+    log_likelihood_alt = exceptions * math.log(phat) + (n - exceptions) * math.log(1.0 - phat)
+    statistic = max(0.0, -2.0 * (log_likelihood_null - log_likelihood_alt))
+    return float(math.erfc(math.sqrt(statistic / 2.0)))
+
+
 def _holm(values: list[float | None]) -> list[float | None]:
     valid = sorted(
         [(i, p) for i, p in enumerate(values) if p is not None and np.isfinite(p)],
@@ -349,12 +375,19 @@ def _summaries(
                 "n": len(diff), "block_length_origins": block,
                 "ci95_low": None, "ci95_high": None, "p_value": None,
             }
+            sensitivity = _paired_inference(
+                diff, block * 2, reps,
+                seed + h * 101 + SERIES.index(sid) * 1009 + 70000,
+            ) if split == "sealed" else {"ci95_low": None, "ci95_high": None}
             plain, bridge = float(pivot.plain_mbb.mean()), float(pivot.mbb_quantile_bridge.mean())
             rows.append({
                 "split": split, "series": sid, "horizon": h, "origins": len(diff),
                 "plain_crps_standardized": plain, "bridge_crps_standardized": bridge,
                 "bridge_skill_pct": 100 * (1 - bridge / plain) if plain else None,
-                "plain_minus_bridge": float(np.mean(diff)), **infer,
+                "plain_minus_bridge": float(np.mean(diff)),
+                "ci95_2x_low": sensitivity["ci95_low"],
+                "ci95_2x_high": sensitivity["ci95_high"],
+                **infer,
             })
     summary = pd.DataFrame(rows)
     if split == "sealed" and not summary.empty:
@@ -393,10 +426,19 @@ def _summaries(
 def _calibration(scores: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (h, sid, candidate), group in scores.groupby(["horizon", "series", "candidate"], sort=True):
+        origin_indices = group.origin_index.to_numpy(dtype=np.int64)
+        q05_hits = group.q05_coverage.to_numpy(dtype=bool)
+        q95_hits = group.q95_coverage.to_numpy(dtype=bool)
+        q05_clusters = _exception_clusters(origin_indices, q05_hits, int(h))
+        q95_clusters = _exception_clusters(origin_indices, q95_hits, int(h))
         rows.append({
             "horizon": int(h), "series": sid, "candidate": candidate, "origins": len(group),
-            "q05_coverage": float(group.q05_coverage.mean()),
-            "q95_coverage": float(group.q95_coverage.mean()),
+            "q05_coverage": float(q05_hits.mean()),
+            "q95_coverage": float(q95_hits.mean()),
+            "q05_exception_clusters": q05_clusters,
+            "q95_exception_clusters": q95_clusters,
+            "q05_kupiec_pof": _kupiec_pof(q05_hits, .05, q05_clusters),
+            "q95_kupiec_pof": _kupiec_pof(q95_hits, .05, q95_clusters),
             "pit_mean": float(group.pit.mean()), "pit_std": float(group.pit.std(ddof=1)),
             "archive_tail_brier": float(group.archive_tail_brier.mean()),
             "median_archive_n": float(group.archive_n.median()),
@@ -471,7 +513,7 @@ def _report(
         _md(primary, [
             "series", "horizon", "origins", "plain_crps_standardized",
             "bridge_crps_standardized", "bridge_skill_pct", "plain_minus_bridge",
-            "block_length_origins", "ci95_low", "ci95_high", "p_value", "p_holm",
+            "block_length_origins", "ci95_low", "ci95_high", "ci95_2x_low", "ci95_2x_high", "p_value", "p_holm",
         ]),
         "", "## Development results", "",
         _md(dev, [
@@ -492,6 +534,7 @@ def _report(
         "",
         _md(calibration[calibration.horizon.isin(PRIMARY_HORIZONS)], [
             "horizon", "series", "candidate", "origins", "q05_coverage", "q95_coverage",
+            "q05_exception_clusters", "q95_exception_clusters", "q05_kupiec_pof", "q95_kupiec_pof",
             "pit_mean", "pit_std", "archive_tail_brier", "median_archive_n",
             "median_archive_ess", "minimum_archive_ess",
         ]),
