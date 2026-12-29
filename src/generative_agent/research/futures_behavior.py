@@ -103,6 +103,29 @@ def _window_rows(secid: str, frame: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
+def _oi_event_rows(secid: str, frame: pd.DataFrame, lookback: int = 60, top_n: int = 5) -> list[dict[str, Any]]:
+    """Return the largest observed daily OI percentage changes, without assigning intent."""
+    sample = frame.tail(lookback).dropna(subset=["price_change", "oi_change", "oi_change_pct"])
+    if sample.empty:
+        return []
+    ranked = sample.assign(abs_oi_change_pct=sample["oi_change_pct"].abs()).nlargest(
+        top_n, "abs_oi_change_pct"
+    )
+    return [
+        {
+            "secid": secid,
+            "trade_date": row["TRADEDATE"].date().isoformat(),
+            "close": float(row["CLOSE"]),
+            "price_change_pct": float(row["price_change"]),
+            "volume_contracts": float(row["VOLUME"]),
+            "oi_level_contracts": float(row["OPENPOSITION"]),
+            "oi_change_contracts": float(row["oi_change"]),
+            "oi_change_pct": float(row["oi_change_pct"]),
+        }
+        for _, row in ranked.sort_values("TRADEDATE").iterrows()
+    ]
+
+
 def _daily_relationships(secid: str, frame: pd.DataFrame) -> dict[str, Any]:
     x = frame.dropna(subset=["price_change", "oi_change"])
     if x.empty:
@@ -146,6 +169,7 @@ def build_report(
     audit: pd.DataFrame,
     windows: pd.DataFrame,
     relationships: pd.DataFrame,
+    oi_events: pd.DataFrame,
     run_timestamp: str,
 ) -> str:
     return "\n".join([
@@ -166,6 +190,12 @@ def build_report(
         _md(windows),
         "",
         "Price change is close-to-close over the selected source-observation window. Volume is summed/averaged over the same rows. OI change is the difference between the first and last OI values spanning the same number of session intervals. Correlations are descriptive sample statistics, not stable parameters or causal effects. A row marked insufficient is not interpreted.",
+        "",
+        "## Largest daily OI changes in the latest 60 observations",
+        "",
+        _md(oi_events),
+        "",
+        "These rows isolate the largest absolute daily percentage changes in open interest within each instrument's latest 60 source observations. They are event diagnostics, not evidence of participant identity, intent or direction. Inspect the dates against contract specifications and any series/roll methodology before interpreting a discontinuity.",
         "",
         "## Price / OI / volume co-movement",
         "",
@@ -190,19 +220,23 @@ def run(root: Path, report_path: Path) -> dict[str, Path]:
     data, audit = load_futures(root)
     window_rows: list[dict[str, Any]] = []
     relationship_rows: list[dict[str, Any]] = []
+    event_rows: list[dict[str, Any]] = []
     for secid, raw in data.items():
         frame = enrich(raw)
         window_rows.extend(_window_rows(secid, frame))
         relationship_rows.append(_daily_relationships(secid, frame))
+        event_rows.extend(_oi_event_rows(secid, frame))
 
     windows = pd.DataFrame(window_rows)
     relationships = pd.DataFrame(relationship_rows)
+    oi_events = pd.DataFrame(event_rows)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(
         build_report(
             audit,
             windows,
             relationships,
+            oi_events,
             pd.Timestamp.now(tz="UTC").isoformat(),
         ),
         encoding="utf-8",
