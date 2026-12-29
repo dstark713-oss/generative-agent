@@ -39,18 +39,22 @@ Read:
 
 Portfolio-specific context is not part of the default research context. Consult it only when the research question explicitly concerns portfolio policy or decision feedback.
 
-## Active research checkpoint: Generator Validation & Model Selection (approved plan; implementation not started)
+## Active research checkpoint: Generator Validation & Model Selection (owner revision 2026-12-30)
 
-Read `docs/PROJECT_CONTEXT_COMPACT.md` first for the current project, EDA evidence, generator boundary and research-stage history. Use `docs/experimental_log.md` as the full chronological record and follow linked methods/reports for detailed evidence.
+Read `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md` as the canonical current method and decision history. The 2026-12-29 proxy-JSON experiment sequence is superseded; its rationale and historical approval remain documented.
 
-- Stage 1 EDA_1D: complete.
-- Stage 2 PIT Panel: complete.
-- Stage 3A scale-versus-standardized-shape: complete, outcome unresolved. The full-sample tests established neither conditional-shape H1 nor practical equivalence. The bond-domain prequential CRPS result was exploratory, with mixed quantile-loss evidence.
-- Stage 4 Pass A: complete, verdict **UNRESOLVED**. High/extreme RGBI support was grade D; primary prequential CRPS interval crossed zero; q05 loss/calibration and continuous-rank diagnostics did not show a coherent advantage. Do not start Pass B, Stage 5 or Stage 6 on this evidence.
-- RGBI/RGBITR are related representations, never independent replications or pooled support.
-- The approved next sprint is Generator Validation & Model Selection, specified in `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`. Current checkpoint: Stage 0 verification of the already patched Qwen-audit defects. Then run the first development WF audit of unconditional moving-block Monte Carlo versus the current generator supplied by a causal scale-only PIT proxy.
+- Stage 1 EDA_1D, Stage 2 PIT Panel and Stage 3A are complete. Stage 3A remains unresolved.
+- Stage 4 Pass A is complete, verdict **UNRESOLVED**. Do not infer conditional predictive utility from its descriptive state evidence.
+- C0a existing generator/bridge regression checks and runner reproducibility tests were owner-confirmed green.
+- C0b adds a direct unconditional multivariate MBB control generator. Its new focused local tests are pending owner execution.
+- Test 1 isolates current MBB + quantile bridge against plain unconditional MBB using the same raw bootstrap paths and past-only unconditional quantile archives. No JSON or scenario wrapper is used.
+- Test 2 evaluates a point-in-time feature-conditioned statistical generator against the best unconditional candidate selected by Test 1.
+- Test 3 permits exactly one audited remediation and one sealed confirmation of the feature-conditioned candidate. No repeated tuning.
+- FHS belongs to separate Path 2 model selection; it is not the current generator.
+- The production one-Probability-Input-JSON boundary remains unchanged. Research tests call mathematical functions directly.
+- ChatGPT reasoning contributes fundamental analysis and news; statistical feature construction, selection and generation belong to reproducible mathematical code.
 
-The plan authorizes documentation and the defined research sequence only. Any new code changes must be separately scoped and approved at the relevant checkpoint. No Probability Input schema change, Portfolio Agent policy change, data mutation or production promotion is authorized.
+No dataset refresh/mutation, Probability Input schema change, portfolio policy change or production promotion is authorized. Work remains on `main`; owner-side local execution is required for new tests and WF runs.
 
 ## Working style and execution contract
 
@@ -97,14 +101,10 @@ Every completed research run must be eligible for later scoring against its pred
 - Final Pass A GO gate additionally requires directionally consistent continuous-rank diagnostics across the three scale specifications. Paired prequential intervals cover raw and standardized CRPS and q05/q50/q95 quantile losses at blocks 10/20/40; summary losses and coverage use common origins only.
 
 
-## Generator Validation & Model Selection — approved 2026-12-29
+## Generator Validation & Model Selection — original approval 2026-12-29, revised 2026-12-30
 
-- Method and decision gates: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
-- Stage 0: verify the two Qwen-audit fixes already present on `main`; local tests and post-fix generator execution remain pending evidence.
-- Stage 1: development WF compares unconditional aligned moving-block Monte Carlo with the current generator using a causal, single-scenario, EWMA-HL20 scale-only proxy Probability Input.
-- Primary horizons 5/20; 60 secondary; 120/240 exploratory unless effective support permits stronger claims.
-- The proxy builder is tested separately from the generator. It must use only matured history and past-only features at each origin. The generator still receives exactly one Probability Input JSON.
-- Evaluation uses CRPS/quantile loss, randomized PIT, Berkowitz, Ljung–Box, Kupiec POF, Brier, Energy/Variogram Scores and path/stylized-fact diagnostics. Do not treat any single p-value or score as a universal pass.
-- The existing generator has one consolidated fine-tuning iteration. A second WF on a sealed chronological holdout produces GO/DEAD/UNRESOLVED. No additional tuning of that implementation after the second WF.
-- Statistical-model alternatives (ARMA-GARCH, FHS, KDE/copulas, GARCH-EVT-Vine, scenario trees/moment matching) are a separate program if the current path is closed. HMM and yield-curve work remain deferred.
-- No implementation, schema, data or production change is authorized merely by committing this plan.
+The original 2026-12-29 plan is preserved in the Git history and in the method's decision-history section. Its first-stage proxy-JSON comparison is superseded by the owner's 2026-12-30 decision. Follow only the current sequence in the canonical method:
+1. Current MBB + bridge versus plain unconditional MBB, isolating the bridge with matched raw paths and past-only unconditional quantile targets.
+2. Feature-conditioned statistical generator versus the Test 1 unconditional winner.
+3. One audited remediation and one sealed confirmation of the conditional candidate.
+FHS is a separate Path 2 candidate, not the current engine. Production JSON boundary remains unchanged.
