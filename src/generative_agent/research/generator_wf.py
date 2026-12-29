@@ -573,6 +573,10 @@ def run(
     origin_step: int = 5, minimum_archive: int = 756, bootstrap_reps: int = 1_000,
     chunk_size: int = 256, memory_budget_mb: int = 1_024,
 ) -> dict[str, Path]:
+    root = root.resolve()
+    config_path = (root / config_path).resolve() if not config_path.is_absolute() else config_path.resolve()
+    report_path = (root / report_path).resolve() if not report_path.is_absolute() else report_path.resolve()
+    output_dir = (root / output_dir).resolve() if not output_dir.is_absolute() else output_dir.resolve()
     if min(n_paths, block_length, origin_step, minimum_archive, bootstrap_reps) <= 0:
         raise ValueError("All run parameters must be positive")
     panel, dates, audit, data_hashes = _load_common_panel(root, config_path)
