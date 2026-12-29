@@ -8,6 +8,17 @@
 
 The exact activation phrase is **GO**. On GO, do not jump directly to JSON.
 
+### Hard workflow gate: no decision outside the cycle
+
+- A single message, isolated quote, one-day price move, partial fill update or casual instrument mention is **not** a complete decision basis. Do not answer it with a portfolio HOLD, "retain current weights", "no action", or a new target allocation.
+- A daily allocation decision is permitted only after completing the stages below in order. The stages are mandatory, not a menu. No recommendation may be issued early and retroactively described as a completed daily cycle.
+- Until the cycle reaches the final decision stage, respond with the current checkpoint, completed evidence, blockers and the minimum missing input. Label the process **INCOMPLETE / BLOCKED**, never HOLD.
+- If Qwen audit is required but unavailable, do not claim audit completion. Record the missing audit and leave the cycle open; do not silently bypass the gate.
+- If generator execution is blocked by repository state, missing local artifacts or an owner authorization boundary, record that blocker and stop at the relevant stage. Do not substitute an improvised allocation recommendation.
+- A recommendation to the owner to retain the current portfolio is allowed only as a separate owner-facing statement inside the completed decision, and never replaces the Portfolio Agent's own explicit target allocation/action proposal.
+
+
+
 1. Restore current repository state from GitHub main: shared charter/state, active research checkpoint, current portfolio ledger, latest accepted evidence and this protocol.
 2. Check `llm_memory/system/STATE.md` for an owner-approved active research checkpoint. If none exists, do not supply or run a research-tool command. Data refresh is not automatic: request task-specific owner authorization before any refresh. Supply only commands required by the approved task. ChatGPT does not execute local Windows processes.
 3. Read the resulting reports and current market evidence. Produce an independent market view and proposed scenario probability matrix with rationale, uncertainty and counterarguments.
