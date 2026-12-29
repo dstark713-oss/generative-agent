@@ -77,3 +77,18 @@ python scripts/generation/run_generator.py --forecast workbench/probability_inpu
 - Forward scorer commands exist: `python scripts/daily/forward_test.py --forecast <path>` and `python scripts/daily/forward_test.py`.
 
 **Implementation status:** v1 forward-scoring support and the four-leg benchmark implementation were committed in `af246300`, with focused tests added. These tests have not yet been run in the owner's local environment. The five-session review orchestration and immutable decision log are still open tasks.
+
+
+## D. MOEX futures behaviour — descriptive price / volume / OI
+
+Download daily history for the four perpetual futures:
+
+    python scripts/data/moex_download_futures_history.py --from 2025-01-01 --till 2026-12-30
+
+The downloader uses the MOEX ISS futures history endpoint and requires the native `VOLUME` and `OPENPOSITION` fields alongside OHLC and `TRADEDATE`. It fails closed if fields are missing, observations are invalid, or dates are duplicated. The downloaded Parquet files and manifests remain local-only under `data/interim/futures/` and `data/raw/moex_iss/futures_history/`.
+
+Generate the separate descriptive report:
+
+    python scripts/research/run_futures_behavior.py
+
+The report is written to `docs/reports/FUTURES_BEHAVIOR_REPORT.md`. It describes price changes, traded volume, OI changes and their co-movement over 5/20/60 observations. It does not infer participant intent, forecast outcomes, produce probabilities or trading signals, or feed the Joint Future Generator. See `docs/research/FUTURES_BEHAVIOR_METHOD.md`.
