@@ -90,12 +90,47 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
         (ROOT / "schemas/probability_input/v1.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
     result = run_generator(forecast, tmp_path, n_paths=120, block_length=5, seed=7,
                            chunk_size=20, memory_budget_mb=32)
+
+    # Repeat the exact same input and configuration in an isolated output root.
+    # This avoids the runner's intentional run_id collision protection while
+    # testing end-to-end determinism rather than only the path-engine primitive.
+    repeat_root = tmp_path / "repeat"
+    repeat_root.mkdir()
+    shutil.copytree(data_dir, repeat_root / "data/interim")
+    shutil.copytree(tmp_path / "schemas", repeat_root / "schemas")
+    repeat_forecast = repeat_root / "forecast.json"
+    shutil.copy2(forecast, repeat_forecast)
+    repeat_result = run_generator(
+        repeat_forecast, repeat_root, n_paths=120, block_length=5, seed=7,
+        chunk_size=20, memory_budget_mb=32,
+    )
+
     assert result["status"] == "GENERATED"
     assert result["decision_status"] == "PENDING_AGENT_DECISION"
     assert result["data_coverage"]["mcftr"]["end"] == dates[-10].date().isoformat()
     paths = np.load(tmp_path / result["path_file"], mmap_mode="r")
     labels = np.load(tmp_path / result["scenario_labels_file"], allow_pickle=False)
+    repeat_paths = np.load(repeat_root / repeat_result["path_file"], mmap_mode="r")
+    repeat_labels = np.load(repeat_root / repeat_result["scenario_labels_file"], allow_pickle=False)
     assert paths.shape == (120, 20, 6) and paths.dtype == np.float32 and np.isfinite(paths).all()
+    assert repeat_paths.shape == paths.shape and repeat_paths.dtype == paths.dtype
+    assert np.isfinite(repeat_paths).all()
+    assert np.array_equal(paths, repeat_paths)
+    assert np.array_equal(labels, repeat_labels)
+    assert result["scenario_path_counts"] == repeat_result["scenario_path_counts"]
+    assert result["quantile_bridge_tail_policy"] == repeat_result["quantile_bridge_tail_policy"]
+    assert result["quantile_bridge_diagnostics"] == repeat_result["quantile_bridge_diagnostics"]
+    assert result["quantile_bridge_tail_policy"] == (
+        "winsorized_at_target_q05_q95_no_linear_extrapolation"
+    )
+    bridge_diagnostics = result["quantile_bridge_diagnostics"]
+    assert len(bridge_diagnostics) == 2 * len(BASELINE_IDS) * 2
+    for item in bridge_diagnostics:
+        assert np.isfinite(item["source_q05"]) and np.isfinite(item["source_q95"])
+        assert item["source_q05"] <= item["source_q95"]
+        assert item["paths_below_source_q05"] >= 0
+        assert item["paths_above_source_q95"] >= 0
+        assert 0.0 <= item["fraction_outside_outer_knots"] <= 1.0
     assert result["forecasted_series"] == sorted(BASELINE_IDS)
     assert result["data_coverage"]["joint_aligned_end"] == dates[-10].date().isoformat()
     assert result["data_coverage"]["calendar_days_stale_vs_as_of"] == 0
@@ -132,6 +167,8 @@ def test_runner_generates_decision_report_and_separate_run_log(tmp_path):
     for item in result["portfolio_risk_distributions"]:
         assert item["return_q05"] <= item["return_q50"] <= item["return_q95"]
         assert item["mdd_q05"] <= item["mdd_q50"] <= item["mdd_q95"]
+    for item in result["scenario_asset_distributions"]:
+        assert item["q05"] <= item["q25"] <= item["q50"] <= item["q75"] <= item["q95"]
     for item in result["scenario_portfolio_distributions"]:
         assert item["return_q05"] <= item["return_q50"] <= item["return_q95"]
         assert item["mdd_q05"] <= item["mdd_q50"] <= item["mdd_q95"]
