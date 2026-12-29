@@ -122,3 +122,97 @@ def _daily_relationships(secid: str, frame: pd.DataFrame) -> dict[str, Any]:
         "corr_price_change_volume_full": _corr(x["price_change"], x["VOLUME"]),
     })
     return row
+
+
+
+def _md(frame: pd.DataFrame) -> str:
+    if frame.empty:
+        return "_No supported observations._"
+    view = frame.copy()
+    for col in view.select_dtypes(include=["float", "float64", "float32"]).columns:
+        view[col] = view[col].map(lambda value: "" if pd.isna(value) else f"{value:.5f}")
+    headers = [str(column) for column in view.columns]
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |",
+    ]
+    for row in view.itertuples(index=False, name=None):
+        values = [str(value).replace("|", "\\|").replace("\\n", " ") for value in row]
+        lines.append("| " + " | ".join(values) + " |")
+    return "\\n".join(lines)
+
+
+def build_report(
+    audit: pd.DataFrame,
+    windows: pd.DataFrame,
+    relationships: pd.DataFrame,
+    run_timestamp: str,
+) -> str:
+    return "\\n".join([
+        "# MOEX Futures Behaviour — Descriptive Report",
+        "",
+        f"**Run timestamp (UTC):** {run_timestamp}  ",
+        "**Scope:** observed daily price, traded volume and open interest for IMOEXF, CNYRUBF, GLDRUBF and RGBIF.  ",
+        "**Boundary:** descriptive analysis only. No forecasts, probabilities, target prices, trading signals, regime labels or position recommendations are produced.",
+        "",
+        "## Data coverage",
+        "",
+        _md(audit),
+        "",
+        "Volume and open interest are reported in contracts, as supplied by MOEX ISS. Native trade dates are retained in the local Parquet files. Missing or duplicate observations fail closed; this tool does not interpolate, deduplicate or synthesize rows.",
+        "",
+        "## Latest 5/20/60-session summaries",
+        "",
+        _md(windows),
+        "",
+        "Price change is close-to-close over the selected source-observation window. Volume is summed/averaged over the same rows. OI change is the difference between the first and last OI values spanning the same number of session intervals. Correlations are descriptive sample statistics, not stable parameters or causal effects. A row marked insufficient is not interpreted.",
+        "",
+        "## Price / OI / volume co-movement",
+        "",
+        _md(relationships),
+        "",
+        "The nine sign-combination counts describe whether price change and OI change were positive, negative or exactly zero on the same observation. They do not identify who opened or closed positions, whether the change was speculative or hedging, or which side initiated it. Every futures position has both a long and a short counterparty; aggregate OI alone cannot reveal directional net positioning.",
+        "",
+        "## Interpretation constraints",
+        "",
+        "- Rising OI is not, by itself, evidence of bullish or bearish positioning.",
+        "- Falling OI is not, by itself, evidence of position liquidation by a particular participant group.",
+        "- Price/volume/OI combinations are reported as observations, not translated into trader-folklore labels.",
+        "- Correlation does not establish causality or participant intent.",
+        "- The report contains no model fit, forecast, probability, threshold-based signal or trading recommendation.",
+        "- The tool reads local downloaded files only. Downloading is a separate explicit command.",
+        "",
+    ])
+
+
+def run(root: Path, report_path: Path) -> dict[str, Path]:
+    """Load all four local futures series and write a descriptive Markdown report."""
+    data, audit = load_futures(root)
+    window_rows: list[dict[str, Any]] = []
+    relationship_rows: list[dict[str, Any]] = []
+    for secid, raw in data.items():
+        frame = enrich(raw)
+        window_rows.extend(_window_rows(secid, frame))
+        relationship_rows.append(_daily_relationships(secid, frame))
+
+    windows = pd.DataFrame(window_rows)
+    relationships = pd.DataFrame(relationship_rows)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        build_report(
+            audit,
+            windows,
+            relationships,
+            pd.Timestamp.now(tz="UTC").isoformat(),
+        ),
+        encoding="utf-8",
+    )
+    return {"report": report_path}
+
+
+__all__ = [
+    "load_futures",
+    "enrich",
+    "build_report",
+    "run",
+]
