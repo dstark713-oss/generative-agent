@@ -496,6 +496,7 @@ def _report(
     )
     primary = sealed[sealed.horizon.isin(PRIMARY_HORIZONS)]
     primary_joint = sealed_joint[sealed_joint.horizon.isin(PRIMARY_HORIZONS)]
+    calendar_gaps = dates.to_series().diff().dt.total_seconds().div(86400.0).dropna()
     lines = [
         "# Generator WF Test 1 — MBB + Quantile Bridge vs Plain MBB", "",
         f"**Run timestamp UTC:** {timestamp}  ",
@@ -506,6 +507,7 @@ def _report(
         "## Actual market data", "",
         f"- Common return observations: **{len(panel):,}**.",
         f"- Common source-clock range: **{dates.min().date()} to {dates.max().date()}**.",
+        f"- Calendar gaps between common observations: median {calendar_gaps.median():.2f}d, p95 {calendar_gaps.quantile(.95):.2f}d, max {calendar_gaps.max():.2f}d.",
         "- Joint panel: MCFTR, RGBITR, CNY/RUB and RUB gold. Prices are intersected first, then close-to-close log returns are calculated on the common clock.",
         "- IMOEX and RGBI price-index variants are excluded; their total-return counterparts are used.", "",
         _md(audit), "", "### Input file SHA-256", "",
