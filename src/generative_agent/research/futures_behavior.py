@@ -1,0 +1,172 @@
+"""Descriptive analysis of MOEX futures price, volume and open interest."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+SECIDS = ("IMOEXF", "CNYRUBF", "GLDRUBF", "RGBIF")
+WINDOWS = (5, 20, 60)
+REQUIRED = ("TRADEDATE", "SECID", "OPEN", "HIGH", "LOW", "CLOSE", "VOLUME", "OPENPOSITION")
+
+
+def load_futures(root: Path, secids: tuple[str, ...] = SECIDS) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    data: dict[str, pd.DataFrame] = {}
+    audit: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for secid in secids:
+        path = root / "data/interim/futures" / f"{secid.lower()}_daily.parquet"
+        try:
+            if not path.exists():
+                raise FileNotFoundError(path)
+            frame = pd.read_parquet(path)
+            missing = [column for column in REQUIRED if column not in frame.columns]
+            if missing:
+                raise ValueError(f"missing columns: {missing}")
+            frame = frame.copy()
+            frame["TRADEDATE"] = pd.to_datetime(frame["TRADEDATE"], errors="raise")
+            if frame["TRADEDATE"].duplicated().any():
+                raise ValueError("duplicate TRADEDATE; refusing silent deduplication")
+            if set(frame["SECID"].dropna().astype(str)) != {secid}:
+                raise ValueError("unexpected SECID values")
+            for column in ("OPEN", "HIGH", "LOW", "CLOSE", "VOLUME", "OPENPOSITION"):
+                frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            if frame[list(REQUIRED[2:])].isna().any().any():
+                raise ValueError("missing numeric observations in required fields")
+            if (frame["CLOSE"] <= 0).any() or (frame["VOLUME"] < 0).any() or (frame["OPENPOSITION"] < 0).any():
+                raise ValueError("non-positive close or negative volume/OI")
+            frame = frame.sort_values("TRADEDATE").reset_index(drop=True)
+            data[secid] = frame
+            audit.append({
+                "secid": secid, "n": len(frame),
+                "date_start": str(frame["TRADEDATE"].min().date()),
+                "date_end": str(frame["TRADEDATE"].max().date()),
+                "volume_unit": "contracts", "open_interest_unit": "contracts",
+            })
+        except Exception as exc:
+            failures.append(f"{secid}: {type(exc).__name__}: {exc}")
+    if failures:
+        raise RuntimeError("Incomplete futures dataset:\n" + "\n".join(failures))
+    return data, pd.DataFrame(audit)
+
+
+def enrich(frame: pd.DataFrame) -> pd.DataFrame:
+    out = frame.copy().sort_values("TRADEDATE").reset_index(drop=True)
+    out["price_change"] = out["CLOSE"].pct_change()
+    out["oi_change"] = out["OPENPOSITION"].diff()
+    out["oi_change_pct"] = out["OPENPOSITION"].pct_change()
+    out["volume_change_pct"] = out["VOLUME"].pct_change()
+    out["abs_price_change"] = out["price_change"].abs()
+    out["volume_to_oi"] = out["VOLUME"] / out["OPENPOSITION"].replace(0, np.nan)
+    return out
+
+
+def _corr(left: pd.Series, right: pd.Series) -> float | None:
+    pair = pd.concat([left, right], axis=1).dropna()
+    if len(pair) < 3 or pair.iloc[:, 0].nunique() < 2 or pair.iloc[:, 1].nunique() < 2:
+        return None
+    value = pair.iloc[:, 0].corr(pair.iloc[:, 1])
+    return float(value) if np.isfinite(value) else None
+
+
+def _window_rows(secid: str, frame: pd.DataFrame) -> list[dict[str, Any]]:
+    rows = []
+    for window in WINDOWS:
+        sample = frame.tail(window)
+        if len(sample) < window:
+            rows.append({"secid": secid, "window_sessions": window, "support_n": len(sample), "support": "insufficient"})
+            continue
+        first_close = float(sample["CLOSE"].iloc[0])
+        last_close = float(sample["CLOSE"].iloc[-1])
+        first_oi = float(sample["OPENPOSITION"].iloc[0])
+        last_oi = float(sample["OPENPOSITION"].iloc[-1])
+        rows.append({
+            "secid": secid, "window_sessions": window, "support_n": len(sample), "support": "reported",
+            "price_change_pct": last_close / first_close - 1.0,
+            "volume_sum_contracts": float(sample["VOLUME"].sum()),
+            "volume_mean_contracts": float(sample["VOLUME"].mean()),
+            "oi_change_contracts": last_oi - first_oi,
+            "oi_change_pct": (last_oi / first_oi - 1.0) if first_oi else None,
+            "corr_price_change_oi_change": _corr(sample["price_change"], sample["oi_change"]),
+            "corr_abs_price_change_volume": _corr(sample["abs_price_change"], sample["VOLUME"]),
+            "corr_price_change_volume": _corr(sample["price_change"], sample["VOLUME"]),
+            "median_volume_to_oi": float(sample["volume_to_oi"].median()),
+        })
+    return rows
+
+
+def _daily_relationships(secid: str, frame: pd.DataFrame) -> dict[str, Any]:
+    x = frame.dropna(subset=["price_change", "oi_change"])
+    if x.empty:
+        return {"secid": secid, "n": 0}
+    # Descriptive sign combinations only. These are not labels of trader intent.
+    up = x["price_change"] > 0
+    oi_up = x["oi_change"] > 0
+    return {
+        "secid": secid, "n": len(x),
+        "price_up_oi_up_n": int((up & oi_up).sum()),
+        "price_up_oi_down_n": int((up & ~oi_up).sum()),
+        "price_down_oi_up_n": int((~up & oi_up).sum()),
+        "price_down_oi_down_n": int((~up & ~oi_up).sum()),
+        "corr_price_change_oi_change_full": _corr(x["price_change"], x["oi_change"]),
+        "corr_abs_price_change_volume_full": _corr(x["abs_price_change"], x["VOLUME"]),
+        "corr_price_change_volume_full": _corr(x["price_change"], x["VOLUME"]),
+    }
+
+
+def _md(frame: pd.DataFrame) -> str:
+    if frame.empty:
+        return "_No supported observations._"
+    view = frame.copy()
+    for col in view.select_dtypes(include=["float", "float64", "float32"]).columns:
+        view[col] = view[col].map(lambda v: "" if pd.isna(v) else f"{v:.5f}")
+    headers = [str(c) for c in view.columns]
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
+    for row in view.itertuples(index=False, name=None):
+        lines.append("| " + " | ".join(str(v).replace("|", "\\|").replace("\n", " ") for v in row) + " |")
+    return "\n".join(lines)
+
+
+def build_report(audit: pd.DataFrame, windows: pd.DataFrame, relationships: pd.DataFrame, run_timestamp: str) -> str:
+    return "\n".join([
+        "# MOEX Futures Behaviour — Descriptive Report", "",
+        f"**Run timestamp (UTC):** {run_timestamp}  ",
+        "**Scope:** observed daily price, traded volume and open interest for IMOEXF, CNYRUBF, GLDRUBF and RGBIF.  ",
+        "**Boundary:** descriptive analysis only. No forecasts, probabilities, target prices, trading signals, regime labels or position recommendations are produced.", "",
+        "## Data coverage", "", _md(audit), "",
+        "Volume and open interest are reported in contracts, as supplied by MOEX ISS. Source timestamps and native trade dates are retained in the local Parquet files. Missing or duplicate observations fail closed; this tool does not interpolate, deduplicate or synthesize rows.", "",
+        "## Latest 5/20/60-session summaries", "", _md(windows), "",
+        "Price change is close-to-close over the selected source-observation window. Volume is summed/averaged over the same rows. OI change is the difference between the first and last OI values in the window. Correlations are descriptive sample statistics, not stable parameters or causal effects. A row marked insufficient is not interpreted.", "",
+        "## Price / OI / volume co-movement", "", _md(relationships), "",
+        "The four sign-combination counts describe whether price change and OI change were positive or non-positive on the same observation. They do not identify who opened or closed positions, whether the change was speculative or hedging, or which side initiated it. Every futures position has both a long and a short counterparty; aggregate OI alone cannot reveal directional net positioning.", "",
+        "## Interpretation constraints", "",
+        "- Rising OI is not, by itself, evidence of bullish or bearish positioning.",
+        "- Falling OI is not, by itself, evidence of position liquidation by a particular participant group.",
+        "- Price/volume/OI combinations are reported as observations, not translated into trader-folklore labels.",
+        "- Correlation does not establish causality or participant intent.",
+        "- The report contains no model fit, forecast, probability, threshold-based signal or trading recommendation.",
+        "- The tool reads local downloaded files only. Downloading is a separate explicit command.",
+        "",
+    ])
+
+
+def run(root: Path, report_path: Path) -> dict[str, Path]:
+    data, audit = load_futures(root)
+    window_rows, relationship_rows = [], []
+    for secid, raw in data.items():
+        frame = enrich(raw)
+        window_rows.extend(_window_rows(secid, frame))
+        relationship_rows.append(_daily_relationships(secid, frame))
+    windows = pd.DataFrame(window_rows)
+    relationships = pd.DataFrame(relationship_rows)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        build_report(audit, windows, relationships, pd.Timestamp.now(tz="UTC").isoformat()),
+        encoding="utf-8",
+    )
+    return {"report": report_path}
+
+
+__all__ = ["load_futures", "enrich", "build_report", "run"]
