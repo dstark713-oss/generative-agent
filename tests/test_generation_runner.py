@@ -48,6 +48,15 @@ def test_probability_input_v1_rejects_unknown_portfolio_series():
     assert any("unknown series" in message for message in errors)
 
 
+def test_probability_input_v1_rejects_diagnostic_only_series_in_portfolio_weights():
+    data = _payload()
+    data["portfolio_variants"][0]["weights"] = {
+        "mcftr": 0.20, "rgb_itr": 0.20, "cny_rub": 0.20, "gold_rub": 0.30, "imoex": 0.10
+    }
+    errors = validate_probability_input(data, ROOT / "schemas/probability_input/v1.schema.json")
+    assert any("without scenario paths" in message and "imoex" in message for message in errors)
+
+
 def test_probability_input_v1_rejects_duplicate_scenario_ids():
     data = _payload()
     data["scenarios"][1]["scenario_id"] = "base"

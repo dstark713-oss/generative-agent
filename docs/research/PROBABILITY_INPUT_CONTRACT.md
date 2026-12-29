@@ -39,7 +39,7 @@ v0 is a transport skeleton, not the final path-process specification. It does no
 
 ## v1 interim portfolio candidates
 
-v1 adds portfolio_variants to the same single external JSON. Each item contains a unique portfolio_id and a weights map from series_id to portfolio weight. Weights must be finite, non-negative, reference only series in universe, and sum to one. The v1 universe must also include the four fixed baseline series: mcftr, rgb_itr, cny_rub and gold_rub.
+v1 adds portfolio_variants to the same single external JSON. Each item contains a unique portfolio_id and a weights map from series_id to portfolio weight. Weights must be finite, non-negative and sum to one. Every weight key must reference a series that has scenario-conditioned paths in every scenario, not merely a series listed in the broader universe. At runtime those forecasted series must have actual local dataset files and valid observations at the input cutoff. Diagnostic-only rows without scenario paths cannot be portfolio constituents in a generator-evaluated variant. The v1 universe must also include the four fixed baseline series: mcftr, rgb_itr, cny_rub and gold_rub.
 
 This is deliberately candidate evaluation, not portfolio search. The reasoning layer supplies candidate allocations; the generator evaluates every candidate on the same generated path ensemble. It does not construct, optimize, rank or select new allocations. The fixed comparison baseline is 25% each in MCFTR, RGBITR, CNY/RUB and GLD/RUB.
 
@@ -50,3 +50,12 @@ Interim accounting convention: weights are maintained through daily rebalancing.
 - EV: mean terminal cumulative return across paths.
 
 The report also exposes compact generated-asset return distributions, strongest pairwise dependence by horizon, scenario mixture and support limitations. The Markdown Decision Report is separate from the local technical run_log.json. v0 remains unchanged and is retained for forecast-only compatibility; v1 is the working input for portfolio decision evaluation.
+
+
+## Owner-approved model/execution universe firewall
+
+Scenario-conditioned model portfolios are built only from tickers/series IDs present in the refreshed research dataset. ETF/fund and futures tickers belong to a separate execution layer and must not be inserted into `universe`, `scenarios[].paths` or `portfolio_variants.weights` as substitutes for dataset series.
+
+The owner-approved 23-stage workflow is defined in `llm_memory/portfolio/DAILY_PROTOCOL.md`. The first dataset-only scenario portfolios are prepared at stage 7; final dataset-only portfolios are presented at stage 11. The owner must approve them before the JSON is authored at stage 12. Executable ETF/futures selection is deferred until stage 16, after the generator result is analyzed.
+
+A dataset row that is present in `universe` but omitted from scenario paths is diagnostic-only for that forecast vintage. Including it in a portfolio weight map would combine scenario-conditioned paths for some assets with unconditional historical-bootstrap paths for others. The v1 validator must reject that mixed-evidence portfolio.

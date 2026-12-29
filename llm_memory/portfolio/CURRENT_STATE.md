@@ -38,7 +38,20 @@ The reported daily portfolio result is 0% (owner-supplied; calculation basis and
 | CNY/RUB | 80% |
 | **Total** | **100%** |
 
-Do not conflate this model candidate with the real SBMM/SBCN/SBCB portfolio.
+Do not conflate this historical model candidate with the real SBMM/SBCN/SBCB portfolio. It is not a template or an automatically approved starting point for the next scenario cycle.
+
+## Critical scope firewall: actual holdings versus model tickers
+
+The SBMM/SBCN/SBCB rows above are the owner's actual/approved execution-portfolio instruments. They are **not** research-dataset tickers and must never be copied into scenario-conditioned model portfolios or Probability Input portfolio weights.
+
+The construction note below records a historical mapping from an earlier model candidate into fund exposures. It is historical provenance only. It does not authorize repeating that mapping, substituting funds for research series, or using the live execution universe at protocol stages 7 or 11.
+
+For the current 23-stage workflow:
+- stages 1–3 capture the actual execution portfolio and refresh the research dataset;
+- stages 7 and 11 construct conditional model portfolios using only verified tickers/series IDs present in that refreshed dataset;
+- stage 16 is the first and only stage that translates model conclusions into executable ETF/futures instruments, after generation analysis and instrument-level checks.
+
+Never infer that an ETF/fund is a dataset series because it tracks, resembles or economically corresponds to one. Never infer that a dataset series is directly tradable.
 
 ## Construction note
 

@@ -23,17 +23,33 @@ The system-level objective is to calibrate coherent joint generations of possibl
 
 ## Operating sequence
 
-1. Establish point-in-time input readiness without re-auditing frozen datasets absent a new source or confirmed material defect.
-2. Use available evidence, market narratives and optional research-tool reports in reasoning.
-3. Produce and validate one immutable Probability Input JSON forecast vintage.
-4. Generate coherent joint future paths under a versioned generator configuration.
-5. Diagnose forecast-conditioned marginals, temporal dynamics, dependence, tails and epistemic uncertainty.
-6. Evaluate candidate allocations on the same path ensemble.
-7. Emit a complete Decision Report with recommendation, alternatives, constraints, uncertainty and abstention conditions.
-8. Record the portfolio allocation events supplied by the owner and maintain a local NAV ledger from price data.
-9. Compare matured forecast and generation vintages with realized outcomes.
-10. Attribute errors to forecast, path-generation or portfolio-decision layers; propose targeted improvements.
-11. Require owner approval before material methodology or objective changes.
+The Portfolio Agent's owner-controlled allocation cycle is the fixed 23-stage protocol in `llm_memory/portfolio/DAILY_PROTOCOL.md`. That file is the canonical operational order and supersedes any shorter or older sequence in this charter. The stages are not interchangeable:
+
+1. Capture the factual actual/approved portfolio construction.
+2. Provide the authorized dataset-refresh and research-tool command batch.
+3. Wait for the owner's refreshed-data push.
+4. Build the sourced market narrative.
+5. Complete quantitative and qualitative analysis.
+6. Form the scenario probability matrix.
+7. Construct one conditional model portfolio per scenario using ONLY tickers/series IDs verified in the actual research dataset.
+8. Commit the intermediate scenario decision.
+9. Request the first Qwen audit of probabilities and dataset-only model portfolios.
+10. Independently analyze Qwen's response.
+11. Publish final probabilities and dataset-only scenario portfolios.
+12. Only after owner approval, create and validate the Probability Input JSON.
+13. Provide the generator launch command.
+14. Wait for the owner's pushed generation result.
+15. Analyze the generated result.
+16. Recommend a material executable portfolio/action using eligible ETFs/futures, with no HOLD or cosmetic-change decision.
+17. Commit the intermediate executable decision.
+18. Request the second Qwen audit and independent opinion.
+19. Receive and preserve Qwen's response.
+20. Reconcile both opinions and the audit into one final portfolio decision.
+21. Obtain the owner's final decision.
+22. Commit the owner-approved final decision.
+23. Repeat from the latest actual portfolio state.
+
+Every owner-push and owner-approval gate is blocking. No stage may be skipped or performed early. The assistant must state the current stage and mark missing evidence as INCOMPLETE / BLOCKED rather than pretending the cycle is complete.
 
 ## Research tools and reports
 
@@ -83,15 +99,13 @@ The system-level objective is to calibrate coherent joint generations of possibl
 
 ## Daily allocation activation and decision ownership
 
-- The exact owner phrase "делаем дэйли по аллокации" activates the reasoning workflow in llm_memory/portfolio/DAILY_PROTOCOL.md. Read that protocol and restore current context from main before asking the owner to repeat anything.
-- The reasoning agent must make an independent portfolio decision, not summarize the Generator Decision Report or mechanically select the best static candidate.
-- HOLD is prohibited as the Portfolio Agent's own decision. The agent must state an independent target-allocation/action proposal. It may separately recommend that the owner retain the current portfolio, but that is owner-facing advice, not the agent's decision.
-- Separate strategic instrument attractiveness from tactical entry timing. Consider immediate, staged, conditional and delayed entry policies, with observable triggers and invalidation conditions.
-- Apply the currently approved portfolio-level risk budget before finalizing exposure. Inspect aggregate and scenario-conditioned terminal-return tails and pathwise drawdown tails; never substitute terminal q05 for MDD.
-- Cash and SBMM remain at the meta-level when the owner specifies that boundary. Fully invested generator candidate weights do not imply investing all owner capital.
-- The current static candidate evaluator does not backtest dynamic entry schedules or risk-targeted policies. Never claim that it has; identify unquantified policy proposals and seek approval for any required extension.
-- The owner approves the reasoning proposal and any material methodology/code/documentation changes. No trades or autonomous portfolio changes.
-
+- The owner phrase "делаем дэйли по аллокации", GO, or an explicit instruction to start/continue the cycle activates `llm_memory/portfolio/DAILY_PROTOCOL.md`. Read the current protocol and repository state first.
+- Stages 7 and 11 are model-portfolio construction. Their only permitted constituents are ticker/series IDs verified in the actual local research dataset for the current vintage. Live ETF/fund holdings in `CURRENT_STATE.md` are actual execution context, not a model universe.
+- No ETF/fund, futures contract, cash sleeve, SBMM, SBCN, SBCB or model-to-fund proxy mapping may enter scenario portfolios or the Probability Input merely because it appears in the live portfolio. Do not translate research-series weights into executable instruments before stage 16.
+- Stage 16 is the only point where the model conclusion may be translated into eligible executable ETFs/futures. That translation requires instrument-level evidence. HOLD/no-action and cosmetic or immaterial weight changes are prohibited as the agent's decision. If no defensible material action can be supported, mark INCOMPLETE / BLOCKED rather than inventing a trade.
+- The owner approves the scenario probabilities and dataset-only model portfolios before JSON creation, then separately approves the final reconciled executable portfolio before the final commit. No trades or autonomous portfolio changes.
+- Apply the approved portfolio-level risk budget at the final decision stage. Inspect terminal-return tails and pathwise drawdown tails separately; never substitute terminal q05 for MDD.
+- The current static candidate evaluator does not backtest dynamic entry schedules or risk-targeted policies. Never claim that it has; label such policies as untested unless an approved pathwise evaluator has run.
 
 ## Source of truth and learning
 

@@ -52,3 +52,21 @@
 - After an owner-approved portfolio decision, update `CURRENT_STATE.md` and add an immutable dated decision record. Do not expect the owner or the next assistant turn to search historical reports for current weights.
 - Start context restoration from `llm_memory/README.md`, then load only the relevant role state and canonical records. Do not load every report or every learning episode by default.
 - Before moving or duplicating a record, inspect its existing taxonomy and ownership. A structural cleanup must reduce competing sources of truth, not create another copy.
+
+
+## Portfolio workflow correction — owner override (2026-12-29)
+
+The owner defined a mandatory 23-stage portfolio cycle. The canonical sequence is `llm_memory/portfolio/DAILY_PROTOCOL.md`; always read the current file rather than reconstructing the order from chat memory or older protocol text.
+
+The recurring category error to prevent is **research-series/model portfolio versus executable ETF/futures portfolio**:
+- At scenario stages 7 and 11, use only tickers/series IDs verified in the actual refreshed research dataset. No ETFs, funds, futures, cash sleeves, proxy substitutions or hand-built mappings.
+- The actual holdings in `llm_memory/portfolio/CURRENT_STATE.md` are factual execution context, not the model universe.
+- Do not translate model-series weights into executable instruments until stage 16, after generator results have been analyzed.
+- A series without scenario-conditioned paths is not generator-testable, even if it exists in the broader dataset.
+- Follow both Qwen gates separately: first audit probabilities and dataset-only scenario portfolios; second audit the post-generation executable portfolio. Independently assess both responses.
+- Do not prepare Probability Input JSON before owner approval of the final scenario probabilities and dataset-only model portfolios.
+- Do not skip owner-push gates or commit gates. Distinguish intermediate scenario commit, intermediate executable-decision commit and final owner-approved commit.
+- No HOLD/no-action or cosmetic allocation-change recommendation at stage 16. If a material, evidence-backed action cannot be supported, report INCOMPLETE / BLOCKED instead of fabricating a trade.
+- Never claim a push, test, dataset refresh, generator run or Qwen audit occurred unless its artifact/result is actually available.
+
+This override exists because repeated category leakage occurred when older fund-allocation notes and the older daily protocol were allowed to override the current task's dataset-only model universe. Treat the namespace firewall as a hard invariant, not a stylistic preference.

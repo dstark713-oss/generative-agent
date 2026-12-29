@@ -66,13 +66,13 @@ Generative Agent's system-level objective is to calibrate coherent joint future-
 
 ## Daily portfolio workflow
 
-This workflow belongs to the Portfolio Agent. The phrase "делаем дэйли по аллокации" activates llm_memory/portfolio/DAILY_PROTOCOL.md. The reasoning agent restores the latest repository, market, instrument, scenario, portfolio and owner-constraint context, then independently decides whether to hold, add, reduce, rotate, stage, wait or abstain. It must not mechanically copy the best generator candidate. It distinguishes strategic attractiveness from entry timing, constructs observable scenario triggers, applies portfolio-level risk targeting and compares management policies. Cash and SBMM remain meta-level when the owner specifies that boundary. The current generator evaluates static candidates only; dynamic entry and risk-targeted policies are not claimed as quantitatively tested until a dedicated pathwise evaluator exists. The owner approves proposals; no orders are executed.
+This workflow belongs to the Portfolio Agent and is governed by the fixed 23-stage owner-approved sequence in `llm_memory/portfolio/DAILY_PROTOCOL.md`. The order is mandatory: actual portfolio capture; refresh/tool command batch; owner data push; sourced narrative; quantitative and qualitative analysis; scenario matrix; scenario model portfolios using ONLY tickers verified in the actual research dataset; intermediate commit; first Qwen audit; independent audit analysis; final probabilities and dataset-only model portfolios; owner approval; Probability Input JSON; generator command; owner generation-result push; generation analysis; executable ETF/futures recommendation with no HOLD or cosmetic changes; intermediate commit; second Qwen audit; receipt of Qwen response; reconciliation; owner final decision; final commit; repeat. The actual live ETF/fund portfolio in `CURRENT_STATE.md` is execution context, not the model universe. No mapping from dataset series to ETFs/futures is allowed before stage 16. The owner approves all portfolio decisions; no orders are executed.
 
 The allocation ledger remains separate recordkeeping. First allocation event requires initial capital and currency. Later events require only date and target weights summing to one. The ledger database, NAV and reports are local-only under data/daily/. Cash flows are recorded separately. Stale price marks are explicitly exposed with age; missing initial prices fail closed.
 
 ## Data boundary
 
-The research dataset is frozen. Do not download, refresh, rewrite, clean, rebuild or re-audit it merely because a new hypothesis or daily operation is introduced. A genuinely new source/instrument or confirmed material defect requires a narrowly scoped impact assessment and explicit owner authorization before any data mutation.
+The research dataset is frozen outside an explicitly authorized cycle. At stage 2 of the owner-approved 23-stage portfolio workflow, the owner may authorize the defined incremental refresh and downstream tools. Do not download, rewrite, clean, rebuild or re-audit it outside that gate. Historical rebuilds, destructive edits, source/method changes and new research checkpoints require separate task-specific authorization.
 
 ## Testing and execution boundary
 
@@ -161,3 +161,16 @@ This section supersedes any older research-checkpoint or execution instructions 
 - No background monitoring or autonomous work is authorized. Work proceeds only when the owner starts the relevant task.
 - The frozen research dataset remains unchanged. Do not refresh it without explicit, task-specific owner authorization.
 - Portfolio current state is maintained separately in `llm_memory/portfolio/CURRENT_STATE.md`. Read that file for the owner-approved live allocation; do not infer holdings from historical generator candidates.
+
+
+## Owner override — portfolio workflow and dataset-only model portfolios (2026-12-29)
+
+This later owner instruction supersedes older portfolio workflow text and any conflicting legacy notes.
+
+- The canonical process is the exact 23-stage sequence in `llm_memory/portfolio/DAILY_PROTOCOL.md`; do not reorder, merge or skip stages.
+- At stages 7 and 11, scenario model portfolios may contain only tickers/series IDs verified in the actual refreshed research dataset. Live ETF/fund holdings are not valid substitutes.
+- ETF/futures execution mapping is deferred until stage 16, after the generator result has been analyzed.
+- The first Qwen audit occurs after the intermediate scenario commit; the second Qwen audit occurs after the intermediate executable-decision commit. They are separate mandatory gates.
+- Probability Input JSON is forbidden before owner approval of both final scenario probabilities and dataset-only model portfolios.
+- HOLD/no-action and immaterial/cosmetic changes are prohibited as stage-16 recommendations. If no defensible material action is supported, report INCOMPLETE / BLOCKED rather than fabricating a trade.
+- This owner instruction explicitly authorizes correction of agent rules and validation safeguards for this workflow. It does not authorize preparing a Probability Input JSON or running the generator before stage 12/13.

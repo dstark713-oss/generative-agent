@@ -87,6 +87,12 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
             unknown = sorted(set(weights) - set(ids))
             if unknown:
                 messages.append(f"portfolio {variant['portfolio_id']}: weights reference unknown series {unknown}")
+            not_forecasted = sorted(set(weights) - set(forecasted_series))
+            if not_forecasted:
+                messages.append(
+                    f"portfolio {variant['portfolio_id']}: weights reference series without scenario paths "
+                    f"(diagnostic-only for this forecast vintage): {not_forecasted}"
+                )
             values = np.asarray(list(weights.values()), dtype=np.float64)
             if not len(values) or not np.isfinite(values).all() or np.any(values < 0):
                 messages.append(f"portfolio {variant['portfolio_id']}: weights must be finite and non-negative")
