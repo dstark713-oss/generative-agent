@@ -482,6 +482,7 @@ def _report(
 ) -> str:
     dev_origins = origins[origins["split"] == "development"]
     sealed_origins = origins[origins["split"] == "sealed"]
+    purged_n = int((origins["split"] == "purged").sum())
     ranges = origins.groupby("split", as_index=False).agg(
         origins=("origin_date", "count"), first_origin=("origin_date", "min"),
         last_origin=("origin_date", "max"), first_target_end=("target_end_240", "min"),
@@ -506,7 +507,7 @@ def _report(
     lines.extend([f"- {p}: {h}" for p, h in hashes.items()])
     lines += [
         "", "## Walk-forward chronology", "",
-        f"- Eligible origins: {len(origins)}; development: {len(dev_origins)}; purged: {int((origins["split"] == 'purged').sum())}; sealed: {len(sealed_origins)}.",
+        f"- Eligible origins: {len(origins)}; development: {len(dev_origins)}; purged: {purged_n}; sealed: {len(sealed_origins)}.",
         f"- Origins every {run_config['origin_step']} common observations. Sealed period is the latest 20% of eligible origins.",
         "- Purge: at least 240 common observations between development and sealed periods.",
         "- At origin t, bootstrap history ends at t. All bridge quantile archives contain only windows ending on/before t. Realized target is t+1 through t+h.", "",
