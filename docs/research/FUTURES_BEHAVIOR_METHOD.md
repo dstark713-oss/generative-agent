@@ -8,7 +8,7 @@ The analyzer does not forecast, assign probabilities, fit predictive models, cla
 
 ## Download
 
-The downloader uses the MOEX ISS daily futures history endpoint and requires the returned history block to contain TRADEDATE, SECID, OPEN, HIGH, LOW, CLOSE, VOLUME and OPENPOSITION. The downloader fails closed if any required field is absent or the response contains duplicate dates or invalid values.
+The downloader uses two MOEX ISS endpoints. Daily OHLCV comes from the futures candles endpoint (`/iss/engines/futures/markets/forts/securities/{SECID}/candles.json`, `interval=24`). Daily open interest comes separately from the futures history endpoint (`/iss/history/engines/futures/markets/forts/securities/{SECID}.json`), because the documented candles object contains HLOCV fields and does not include OPENPOSITION. The two sources are joined by native trade date using an inner join. The manifest records each source's last date and the common aligned last date separately. The downloader fails closed on missing fields, duplicate dates, invalid values or an empty overlap.
 
 Example:
 
@@ -27,7 +27,7 @@ Files are local-only:
 - `data/raw/moex_iss/futures_history/{secid}_manifest.json`
 - `data/interim/futures/download_summary.json`
 
-Raw market data must not be committed to Git. The downloader uses the shared MOEX HTTP transport and does not require the main six-series dataset to be refreshed.
+Raw market data must not be committed to Git. The downloader uses the shared MOEX HTTP transport and does not require the main six-series dataset to be refreshed. The common aligned dataset can still end on the OI history date if that endpoint is delayed; fresher candles do not manufacture fresher OI.
 
 ## Analysis
 
