@@ -79,7 +79,7 @@ Valuation method: mid-cycle FCFF DCF and EV/EBITDA, with separate scenarios for 
 
 Preliminary view: conditional/watch candidate; high underlying business quality, low-to-medium confidence in equity value until asset treatment and normalized FCF are rebuilt.
 
-Sources: [Interfax on 1H IFRS, production and 9M dividend](https://www.interfax.ru/business/1121330), [Lukoil 9M RAS filing index](https://e-disclosure.ru/portal/files.aspx?id=17&type=3), [Reuters on West Qurna 2 negotiations](https://www.reuters.com/business/energy/lukoil-sells-west-qurna-2-stake-iraq-chevron-co-founder-says-2026-12-11/).
+Sources: [Interfax on 1H IFRS, production and 9M dividend](https://www.interfax.ru/business/1121330), [Lukoil 9M RAS filing index](https://e-disclosure.ru/portal/files.aspx?id=17&type=3), [9M 2026 RAS results](https://www.kommersant.ru/doc/9077656), [Reuters on West Qurna 2 negotiations](https://www.reuters.com/business/energy/lukoil-sells-west-qurna-2-stake-iraq-chevron-co-founder-says-2026-12-11/).
 
 ### SIBN — attractive earnings rebound, but capex and leverage absorb much of it
 
@@ -117,7 +117,7 @@ Valuation method: project-level NAV/DCF for producing and development assets, wi
 
 Preliminary view: watch/conditional candidate; balance sheet is not distressed, but 1H earnings and OCF weakened while capex rose. Medium-low confidence until post-EU-ban routing and project cash economics are visible.
 
-Sources: [NOVATEK 1H 2026 official results](https://www.novatek.ru/en/investors/events/index.php?id_4=7822), [Arctic LNG shipments to Asia, 4 Dec 2026](https://oilprice.com/Latest-Energy-News/World-News/Russia-Ramps-Up-Arctic-LNG-Shipments-to-Asia-Ahead-of-EU-Ban.html), [Reuters on Arctic LNG 2 tanker constraints](https://live.euronext.com/en/financial-news/russias-arctic-lng-2-seeks-1-billion-damages-south-koreas-hanwha).
+Sources: [NOVATEK 1H 2026 official results](https://www.novatek.ru/en/investors/events/index.php?id_4=7822), [Arctic LNG shipments to Asia, 4 Dec 2026](https://oilprice.com/Latest-Energy-News/World-News/Russia-Ramps-Up-Arctic-LNG-Shipments-to-Asia-Ahead-of-EU-Ban.html), [EU LNG ban and market transition, 2 Dec 2026](https://www.thebarentsobserver.com/news/russian-tremors-ahead-of-eu-ban/463161), [Reuters on Arctic LNG 2 tanker constraints](https://live.euronext.com/en/financial-news/russias-arctic-lng-2-seeks-1-billion-damages-south-koreas-hanwha).
 
 ### CNRU — asset-light growth platform, but materially higher valuation
 
