@@ -1,337 +1,329 @@
 # Generator Validation & Model Selection
 
-**Status:** research design approved; documentation only. No new generator implementation, Probability Input change, production promotion or data mutation is authorized by this document.  
-**Owner decision:** 2026-12-29.  
-**Current code baseline:** `main` at `25c64720ec5c0f0429908857304073d0431b2228`.  
-**Primary implementation boundary:** one validated Probability Input JSON remains the generator's only external run input.
+**Status:** owner-approved revised research sequence; unconditional MBB control implementation committed, local execution pending.  
+**Revision:** 2026-12-30.  
+**Branch:** `main`.  
+**Production boundary:** unchanged. The production Joint Future Generator continues to accept exactly one validated Probability Input JSON. The research experiments below call mathematical generation functions directly and do not invent or simulate JSON contracts.
 
 ## 1. Research question
 
-The current Joint Future Generator was assembled quickly and has not yet passed a complete point-in-time walk-forward validation. A Qwen audit also identified two material implementation defects, already patched on `main`, while several structural limitations remain open.
+The current generator was assembled quickly and has not passed a full point-in-time walk-forward validation. Its current path engine is a multivariate moving-block bootstrap (MBB) followed by a marginal quantile bridge. It is not Filtered Historical Simulation (FHS).
 
-The question is not whether the current generator can be made to produce plausible-looking charts. It is:
+The research question is whether:
+1. the quantile bridge adds measurable value over plain unconditional MBB;
+2. point-in-time market features add further predictive value through a statistical conditional model;
+3. one tightly scoped remediation after the conditional-model audit can resolve the most important diagnosed failure.
 
-> Does the complete chain — point-in-time evidence builder, Probability Input JSON, current generator and generated joint paths — produce distributions and temporal/joint path properties that are acceptably calibrated against future realized data, and does it add value over an unconditional Monte Carlo baseline?
+The research must be able to reject the bridge, the conditional model, or the current architecture. Producing plausible charts is not a success criterion.
 
-The research must be capable of rejecting the current generator. A statistically respectable alternative is allowed to replace it; classical statistical/ML models are not excluded by architecture preference.
+## 2. Why the research sequence changed
 
-## 2. Scope and hypotheses
+This section preserves the reasoning path. The earlier approved plan is superseded as an experiment sequence, not erased from project history.
 
-### H1 — Current conditional construction adds value
+### 2.1 Original hypothesis: validate the whole reasoning-to-generator chain
 
-The current generator, supplied with a causal EDA-derived proxy Probability Input, improves out-of-sample probabilistic scores over an unconditional multivariate Monte Carlo baseline without introducing material calibration, temporal-dependence or cross-asset-dependence failures.
+The 2026-12-29 plan proposed comparing unconditional MBB with the current generator driven by a causal EWMA-HL20 scale-only proxy Probability Input. That design tested several things together:
+- the MBB path engine;
+- the quantile bridge;
+- scenario allocation;
+- the proxy builder;
+- the one-JSON reasoning-to-generator interface.
 
-### H2 — The input-building tool is point-in-time valid
+It was a reasonable end-to-end test, but it bundled too many possible sources of forecast improvement or failure into the first comparison.
 
-Every proxy input at origin (t) can be reconstructed using only observations and model state available by (t). No full-sample thresholds, future target windows, retrospectively assigned regimes or later revisions may affect the JSON.
+### 2.2 Evidence and architecture review exposed the confounding
 
-### H3 — Current path engine preserves material path properties
+The source review established that the current engine is specifically:
+- aligned multivariate moving-block resampling;
+- scenario path allocation;
+- marginal quantile mapping at cumulative-return checkpoints;
+- winsorization at the outer target knots.
 
-The generated ensemble does not materially distort the marginal distributions, volatility clustering, temporal dependence, cross-asset dependence, tail behavior or pathwise drawdown properties required by its intended use.
+It does not implement volatility filtering, standardized innovation resampling or volatility re-scaling, so calling it FHS would be incorrect.
 
-### Competing explanations
+The EDA also showed why a conditional model is worth testing later, but not why it should be mixed into the first experiment:
+- absolute-return dependence and volatility clustering are materially stronger than signed-return dependence;
+- return distributions are heavy-tailed and asymmetric;
+- short-horizon tail exposure varies with starting volatility, while longer-horizon effects are heterogeneous;
+- rolling-volatility overlap contaminates short-lag state transitions;
+- joint-tail estimates are too sparse to calibrate a copula or joint-crash probability.
 
-- The conditional bridge adds no useful information over unconditional resampling.
-- The apparent conditional benefit is caused by leakage, overlapping targets, unstable support or an overfit proxy mapping.
-- Marginal quantiles look correct because the bridge forces them, while the rest of the distribution or path structure remains wrong.
-- The main limitation is not the path engine but the proxy input builder.
-- A simpler statistical process or a more explicit conditional-volatility/dependence model is better suited to the task.
+The bridge itself can alter marginal shape and distort temporal or cross-asset dependence. If the first WF compares the whole current chain against plain MBB, a result cannot cleanly identify whether the bridge, scenario allocation or conditional inputs caused the difference.
 
-## 3. System under test
+### 2.3 Revised decision: isolate mechanisms in sequence
 
-The experiment evaluates two distinct layers and must report them separately.
+The first test now compares the actual MBB + quantile-bridge mechanics with plain unconditional MBB, using the same bootstrap paths and direct mathematical interfaces. This isolates the incremental effect of the bridge.
 
-1. **Input builder / EDA proxy:** turns information available at (t) into one valid Probability Input JSON. It is tested for causal correctness, reproducibility, support and sensible fallback behavior.
-2. **Generator:** turns that JSON into a joint path ensemble. It is tested for numerical invariants, calibration, path fidelity and predictive utility.
+Only after that audit do we test whether point-in-time features improve on the best unconditional candidate selected by Test 1. This avoids crediting features for an effect that belongs to the bridge, or hiding bridge damage inside a larger conditional system.
 
-The only external generator input remains the Probability Input JSON. The EDA tool is upstream reasoning infrastructure; it is not passed to the generator as a second input.
+After the conditional-model audit, exactly one consolidated remediation and one sealed confirmation run are allowed. The unconditional baseline does not receive a tuning budget.
 
-### 3.1 Universe
+If this conditional route is rejected, a separate Path 2 compares new statistical model families, including FHS. FHS is not retroactively treated as the current implementation.
 
-Primary generator universe for the first validation is the four-series universe used by the current Probability Input / joint path runner:
+### 2.4 Role boundary
 
-- MCFTR — equity total-return representation;
-- RGBITR — bond total-return representation;
+ChatGPT's research-facing reasoning role is limited to fundamental analysis and news interpretation. Statistical feature construction, feature selection, conditional distribution estimation, dependence modelling and path generation belong to reproducible mathematical/statistical code. No LLM-generated feature values or narrative-to-JSON pseudo-contract are part of these experiments.
+
+## 3. Current implementation and technical checkpoint
+
+The current production path engine is:
+
+`scenario_conditioned_multivariate_moving_block_bootstrap_quantile_bridge_v0`
+
+The new control function is:
+
+`generate_unconditional_mbb(...)`
+
+It directly samples aligned historical return vectors in moving blocks. It has:
+- no scenario allocation;
+- no quantile bridge;
+- no feature conditioning;
+- no Probability Input parsing;
+- deterministic seed handling and the existing bounded-memory bootstrap implementation;
+- compact marginal checkpoint, temporal lag-1 and cross-asset Pearson diagnostics.
+
+The diagnostic moments (mean, standard deviation, skewness and excess kurtosis) are descriptive controls, not predictive scores and not pass/fail evidence by themselves. Degenerate-sample skewness/kurtosis and undefined correlations are represented as null rather than fabricated numbers.
+
+**Technical implementation commits**
+- `d896a35e663bb9dec289ac50e3a46bd3c38287ff` — unconditional MBB control function.
+- `3e2ab7334aed57c7bd0f553b153d835289e3b5ca` — public package export.
+- `68d680df6028a1b5ca51a3efdefe17269aab00c1` — focused synthetic tests.
+
+The new local tests have not yet been run by the owner. Previously confirmed green tests for the existing bridge and runner remain recorded as such; they do not imply that the newly added tests have passed. CI has not been run.
+
+## 4. Three-test research sequence
+
+### Test 1 — current MBB + quantile bridge versus plain unconditional MBB
+
+**Question:** does the quantile bridge improve future distribution forecasts enough to justify its marginal and path distortions?
+
+This test isolates the bridge rather than comparing two unrelated random ensembles.
+
+At each walk-forward origin:
+1. Build the aligned joint-return panel using only observations available by the origin.
+2. Generate one raw MBB path cube with a frozen seed policy, path count, block length and horizon.
+3. Preserve the raw cube as the plain unconditional MBB forecast.
+4. Copy the exact same cube and apply the existing `quantile_bridge` directly, without constructing a Probability Input JSON or scenario wrapper.
+5. Supply bridge targets from unconditional empirical cumulative-return archives. Every archive window must be fully matured by the origin. For each series and checkpoint, calculate q05/q25/q50/q75/q95 from those past-only windows. No feature scaling, scenario probabilities or future data are permitted.
+6. Score both ensembles against the same subsequently realized outcomes.
+
+This direct mathematical call tests the current bridge algorithm. It intentionally excludes scenario allocation and scenario narratives, which are not needed to identify the bridge's incremental effect. The bridge target builder is research infrastructure, not a new production input contract.
+
+**Pairing:** both candidates originate from identical raw paths. This gives exact common random numbers and makes the bridge's pathwise effect directly auditable. Any origin where the two paths cannot be paired must be excluded from paired comparisons and reported.
+
+**Decision:** the better-supported candidate from Test 1 becomes the unconditional reference for Test 2. If the bridge has no meaningful predictive gain or causes material path/dependence damage, plain MBB remains the baseline. Do not tune the bridge repeatedly.
+
+### Test 2 — feature-conditioned statistical generator versus the best unconditional baseline
+
+**Question:** do point-in-time features add out-of-sample information beyond the unconditional method selected in Test 1?
+
+Feature families may include:
+- volatility scale: EWMA HL20/HL60, trailing RV20/RV60/RV240;
+- causal volatility rank/state and scale ratios;
+- distributional asymmetry and marginal tail shape estimated from past-only archives;
+- volatility persistence using non-overlapping diagnostics where possible;
+- recent signed returns / momentum as secondary candidates;
+- cross-asset dependence features estimated only from available aligned history.
+
+Feature selection, transforms, thresholds, hyperparameters and conditional distribution fitting must be performed inside each training window. The feature panel is a source of candidate measurements, not a pre-approved predictor set.
+
+Known restrictions:
+- no full-sample state labels or thresholds;
+- no future or not-yet-matured return windows;
+- no treating overlapping rolling-RV transitions as clean latent-state transitions;
+- no using sparse joint-tail cells as calibrated copula or crash-probability parameters;
+- no counting IMOEX/MCFTR or RGBI/RGBITR as independent replications;
+- no LLM-generated features or narrative-to-JSON shortcuts.
+
+The conditional candidate must be specified and frozen before its evaluation run. It is compared against the Test 1 winner on identical origins, horizons, future targets and path budgets.
+
+### Test 3 — one audited remediation and one sealed confirmation of the conditional model
+
+After Test 2:
+1. Complete the statistical and implementation audit.
+2. Identify one dominant failure mechanism, or a tightly coupled set that can be corrected in one batch.
+3. Write a remediation note stating the exact method/code/config change and the expected diagnostic effect.
+4. Implement one approved remediation batch.
+5. Freeze code, features, parameters, origins and scoring before opening the sealed period.
+6. Run one final WF confirmation and issue GO / DEAD / UNRESOLVED.
+
+This single retry belongs to the **feature-conditioned model from Test 2**. It is not an extra tuning iteration for plain MBB, the quantile bridge, or every model family in the project. No further tuning of this conditional candidate is allowed after the sealed result.
+
+## 5. Universe, horizons and walk-forward design
+
+### Universe
+
+Primary universe:
+- MCFTR;
+- RGBITR;
 - CNY/RUB;
-- gold/RUB.
+- RUB gold.
 
-Report every series separately. For joint scores, use only origins where all four future observations exist on the generator's actual common-date clock. For marginal scores, preserve each series' native observation clock where the forecast implementation permits it.
+Report each series separately. Joint scores use only origins with all four future observations on the generator's actual common-date clock. Preserve native source-observation clocks for marginal scoring where the data and evaluation harness support it.
 
-IMOEX/MCFTR and RGBI/RGBITR are related representations. They must not be counted as independent replications. The six-series EDA universe can provide descriptive context, but no forecast score may be invented for a series absent from a given generator vintage.
+IMOEX/MCFTR and RGBI/RGBITR are related representations, not independent replications.
 
-### 3.2 Forecast horizons and priority
+### Horizons
 
-All existing generator checkpoints remain visible: 5, 20, 60, 120 and 240 source observations.
+- Primary: 5 and 20 source observations.
+- Secondary: 60.
+- Exploratory/support-limited: 120 and 240.
 
-- **Primary decision horizons:** 5 and 20.
-- **Secondary:** 60.
-- **Exploratory / support-limited:** 120 and 240.
+All checkpoints must be extracted from the same 240-observation path where available. Do not fit separate unrelated horizon distributions and call them one coherent path process.
 
-Long horizons are not dropped, but cannot dominate the verdict when effective sample support is weak. One source observation is not assumed to equal one calendar day.
+### Walk-forward
 
-## 4. Stage 0 — verify the known bug fixes
+- Expanding training history; every feature, archive, parameter and target quantile is point-in-time.
+- Fixed five-observation forecast-origin cadence.
+- Score a target only after its complete horizon has matured.
+- Preserve exact origin and target-end timestamps.
+- Use the earlier eligible origins for development.
+- Reserve the latest 20% of eligible origins as a sealed final period.
+- Purge at least 240 source observations between the last development origin and first sealed origin.
+- If support is insufficient, report UNRESOLVED. Do not move the split or reduce the purge after viewing results.
+- Freeze source data vintage, code/config hashes, path count, block length, seeds, candidate set and scoring definitions before the run.
 
-The Qwen audit identified two confirmed defects, both already patched in the current `main` baseline:
+The frozen market dataset remains read-only. Raw data, generated arrays and runtime CSV/DB files remain local-only.
 
-1. Quantile-bridge source knots were estimated separately within path chunks. This produced a mixture of chunk-specific transformations and could fail to reproduce the requested scenario quantiles. The current implementation estimates knots on the complete scenario ensemble and applies one common mapping.
-2. Linear extrapolation beyond empirical q05/q95 could manufacture unbounded tail values. The current implementation clips mapped values to the target outer knots and records the affected path fraction. This is winsorization, not a validated tail model.
+## 6. Statistical scorecard and control diagnostics
 
-The audit also identified open structural/reporting limitations, including fixed historical dependence across scenarios, bridge-induced dependence distortion, block-length sensitivity, stale common-panel dates, absence of Monte Carlo uncertainty and missing scenario-specific daily dynamics. These are not silently reclassified as bugs already fixed.
+The scorecard is owned by the Research Agent and is frozen before each WF.
 
-### Stage 0 exit conditions
+### Primary predictive scores
 
-- Run focused regression tests for the two fixes and the related runner/report invariants.
-- Add a minimal synthetic recovery check if an identified invariant is not currently covered.
-- Run a short synthetic smoke generation with deterministic seed and inspect finite values, shape, path counts, quantile constraints, bridge diagnostics and reproducibility.
-- Inspect the final diff and record exact commit, test command and result.
-- Do not refactor unrelated code, tune model parameters or refresh/repair the frozen market dataset.
+**Marginal CRPS** at horizons 5 and 20 is the primary distribution score. Report every series/horizon cell and an equal-weight summary across the four economic domains. Lower is better.
 
-**Current status:** code patches are present; tests and a post-fix generator run have not been verified in the owner's local environment. Stage 0 is therefore open until evidence is recorded.
+**Joint Energy Score** and **Variogram Score** at horizons 5 and 20 are structural guardrails. Energy Score measures joint distribution error; Variogram Score is more sensitive to pairwise dependence. Use variogram power 0.5 as primary and 1.0 as sensitivity. Lower is better.
 
-## 5. Stage 1 — first walk-forward audit
+Define skill relative to the selected unconditional baseline:
 
-### 5.1 Walk-forward protocol
-
-- Use expanding-window estimation. At every forecast origin (t), all inputs, thresholds, empirical archives and model parameters must be computed from observations available no later than (t).
-- Require 756 prior valid observations for the primary EWMA HL20 proxy warm-up. If a series/horizon lacks sufficient matured history, skip that origin and report the reason; never backfill from future data.
-- Generate forecasts on a fixed five-observation cadence. The five-step target is then non-overlapping; longer-horizon targets overlap and their uncertainty calculations must account for that dependence.
-- Score realized outcomes only after the relevant horizon has fully matured.
-- Preserve the native observation clock and actual target-end timestamp for each series.
-- Freeze code, configuration, input-builder version, random-seed policy, path count and scoring definitions before the first run.
-- Store immutable forecast vintages, input JSON hashes, generator/config hashes, data cutoffs and run metadata. Large arrays and raw/runtime data remain local-only.
-
-### 5.2 Development and sealed evaluation periods
-
-A second evaluation after tuning is meaningful only if it is not a replay of the same observations used to choose the fixes.
-
-Therefore split each series chronologically into:
-- **Development WF:** the earlier eligible origins, used for the initial audit and to identify one failure mechanism.
-- **Sealed final WF:** the latest 20% of eligible origins, reserved for the single post-tuning confirmation.
-
-Purge at least 240 source observations between the final development origin and the first sealed evaluation origin so that no development target overlaps the sealed period at the longest horizon. The sealed period is not inspected during diagnosis or tuning.
-
-If the final segment has inadequate effective support, do not shrink the purge or move the boundary after seeing results. The relevant horizon remains UNRESOLVED. Report the exact origin counts and effective support before interpreting scores.
-
-### 5.3 Unconditional Monte Carlo baseline
-
-The baseline is a multivariate moving-block bootstrap of the historical aligned joint-return panel, with:
-- the same as-of cutoff and eligible series;
-- the same path count, horizons and block length as the current generator;
-- joint return vectors sampled together;
-- no scenario-specific quantile bridge and no conditional Probability Input quantile constraints.
-
-This is a genuine unconditional baseline, not a deliberately weak independent-Gaussian straw man. Its limitations must be disclosed: a fixed historical block bootstrap cannot create unseen structural breaks and may not preserve dependence beyond the sampled block structure.
-
-### 5.4 Current conditional generator
-
-At every origin, the proxy builder creates one valid Probability Input JSON and the current generator produces the joint ensemble. The conditional and unconditional runs use the same origin dates, horizons, path count and evaluation targets. Use common random numbers / matched resampling seeds where technically feasible to reduce noise in paired comparisons; record when exact pairing is impossible.
-
-### 5.5 Minimal PIT proxy input v0
-
-The first proxy is deliberately simple. Its purpose is to test the complete input-to-generator chain without introducing a large feature-selection exercise.
-
-Primary state variable:
-- causal EWMA volatility with half-life 20 observations (HL20).
-
-Reference level:
-- median of the previous 756 valid HL20 estimates, using only observations available by (t).
-
-Scale ratio:
 [
-r_t = \frac{\sigma_{HL20,t}}{\operatorname{median}(\sigma_{HL20,t-756:t-1})}.
+mathrm{Skill}=1-rac{mathrm{Score}_{candidate}}{mathrm{Score}_{baseline}}.
 ]
 
-For each instrument and horizon (h), form the historical cumulative-return archive from windows that are fully matured by origin (t). Compute its empirical q05/q25/q50/q75/q95. The proxy forecast quantiles are centered on the historical median and scale the deviations from that median by (r_t):
-[
-q_{p,t,h}=m_{t,h}+r_t(q^{hist}_{p,t,h}-m_{t,h}).
-]
+Positive skill means the candidate scores better.
 
-This is a transparent scale-only proxy, not a claim that volatility rank predicts future returns or that the empirical quantiles are a validated forecast. It uses one neutral scenario with probability 1.0; scenario narratives/probabilities are deliberately excluded from v0 so that scenario-probability quality is not confounded with the first generator audit.
+### Marginal calibration and tail scores
 
-The builder must:
-- use only matured historical windows and past-only volatility estimates;
-- enforce quantile ordering and finite values;
-- record archive size, scale estimate, reference window, scale ratio and exact as-of cutoff;
-- fail closed or omit an unsupported horizon when its archive is inadequate;
-- never use full-sample EDA tables, retrospective regime labels or future observations;
-- emit the existing Probability Input schema without adding fields.
+- Quantile loss at q05/q50/q95, with q25/q75 as supporting diagnostics.
+- Empirical coverage of q05/q95 and central intervals.
+- Randomized PIT / randomized ranks for finite ensembles.
+- Brier score for predeclared tail events using thresholds estimated only from matured history.
+- Kupiec POF for lower/upper 5% exception frequency only when effective tail support is adequate.
+- Ljung–Box on transformed PIT and tail-exception indicators at predeclared lags 5/10/20, with non-overlap or dependence-aware inference.
+- Berkowitz as a joint PIT diagnostic only when sample support and assumptions are adequate.
 
-HL60, RV20/RV60, continuous volatility rank, recent returns and cross-asset dependence may be emitted as diagnostics, but are not additional proxy inputs in v0. They can be considered only after the first audit identifies a specific need.
+Fewer than 30 effective exception clusters is support-limited: show counts and intervals, but do not present tail-test non-rejection as evidence of calibration or safety.
 
-## 6. Audit metrics — what each test answers
+### Path and distribution controls
 
-No single test validates a generator. Metrics are grouped by the question they answer.
+For empirical outcomes and generated paths, report:
+- mean, standard deviation, skewness, excess kurtosis and q05/q25/q50/q75/q95;
+- ACF of signed, absolute and squared returns;
+- non-overlapping block-RMS persistence and volatility clustering;
+- left/right tail frequency, severity and clustering;
+- cross-asset Pearson/Spearman dependence;
+- joint downside frequencies where support permits;
+- cumulative-return and pathwise maximum-drawdown distributions;
+- horizon aggregation consistency across the same paths.
 
-### 6.1 Numerical and contract invariants — hard gates
+These diagnostics locate model failure. They are not substitutes for proper predictive scores. Higher moments and sparse tail cells must carry sample-size and uncertainty warnings.
 
-- Input JSON validates against its pinned schema; scenario probabilities sum to one; quantiles are finite and ordered.
-- Generated paths have the declared shape, finite values, valid labels and exact path counts.
-- Repeated runs with the same input/config/seed are reproducible within declared numerical tolerance.
-- Quantile bridge output matches the declared marginal checkpoint constraints within a predeclared Monte Carlo tolerance.
-- No look-ahead: perturbing observations strictly after (t) must not change the proxy JSON or forecast generated at (t).
-- Memory preflight and configured runtime budgets are respected.
+### Statistical inference
 
-A hard invariant failure blocks scoring and produces DEAD for that implementation version until corrected. It does not imply that the entire modelling family is impossible.
+- Pair forecasts by origin and use paired moving-block bootstrap uncertainty.
+- Primary bootstrap block length is at least the scored horizon; include shorter/longer sensitivity where support permits.
+- Use at least 1,000 replicates and record the bootstrap seed.
+- Apply Holm correction within the predeclared primary marginal-CRPS family.
+- Report raw score differences, relative skill, 95% intervals, origin count, effective support, event counts and exception-cluster counts.
+- A provisional minimum practically useful gain is +2% in the equal-weight primary CRPS summary. It is a predeclared operational margin, not a universal statistical constant.
 
-### 6.2 Marginal predictive distributions
+Statistical significance, practical gain, calibration and structural fidelity remain separate decision dimensions.
 
-**CRPS — Continuous Ranked Probability Score.** Compares the entire forecast distribution with the realized value. Lower is better. It rewards both calibration and useful concentration; it is not just a check that q05/q95 match.
+## 7. GO / DEAD / UNRESOLVED
 
-**Quantile loss.** Scores q05/q50/q95 separately. It tells us whether the lower tail, center and upper tail are being estimated well. Lower is better.
+Verdicts apply to one frozen candidate and declared use.
 
-**PIT — Probability Integral Transform.** For a continuous calibrated forecast, evaluate the forecast CDF at the realized outcome. Across many forecasts, PIT values should be approximately uniform. A U-shaped histogram suggests forecasts are too narrow; a hump suggests forecasts are too wide; skew suggests bias. For finite Monte Carlo ensembles, use randomized ranks / randomized PIT to handle ties.
-
-### 6.3 PIT dependence and calibration tests
-
-**Berkowitz test.** Transform PIT values through the inverse normal CDF. Under correct calibration, the transformed values should have mean zero, variance one and no serial dependence under the test specification. The likelihood-ratio test checks these restrictions jointly. It is a diagnostic, not a magic certificate: overlapping multi-step forecasts and small samples can distort its assumptions.
-
-**Ljung–Box.** Tests whether a sequence has autocorrelation up to selected lags. Apply it to transformed PIT values and tail-exception indicators, not as a generic test that raw returns are normal. Use predeclared lags 5, 10 and 20. For overlapping horizons, use non-overlapping diagnostic origins or dependence-aware bootstrap inference.
-
-**Kupiec POF.** Tests whether the observed frequency of VaR exceptions matches the nominal rate. Apply separately to lower- and upper-tail 5% exceptions. It checks frequency, not whether exceptions cluster. A non-rejection is not proof of calibration, especially with few exceptions.
-
-A tail test is not decision-grade unless there are at least 30 effective exception clusters in the evaluated sample. Below that, show counts and intervals but mark the test support-limited. Never interpret a large p-value from three tail events as evidence of safety.
-
-### 6.4 Joint distribution and cross-asset dependence
-
-**Energy Score.** Multivariate analogue of CRPS. It compares the joint forecast distribution of the four-dimensional return vector with the realized vector. Lower is better. It can be relatively insensitive to some dependence errors, so it is not used alone.
-
-**Variogram Score.** Checks pairwise structure by comparing forecast and realized pairwise distances across instruments. It is more directly sensitive to dependence misspecification. Use a predeclared power (p=0.5) as primary and (p=1) as sensitivity. Lower is better.
-
-Report Pearson and Spearman dependence diagnostics, but do not use sample correlation alone as proof of correct joint tails.
-
-### 6.5 Tail-event probability
-
-**Brier Score.** For a defined event (for example, cumulative return below a past-only q05 threshold), compare the forecast event probability with whether the event occurred. The score is ((p-y)^2), where (p) is the forecast probability and (y) is 0 or 1. Lower is better. Thresholds must be calculated using only matured history at the forecast origin.
-
-### 6.6 Temporal and path diagnostics
-
-**Stylized Facts** are not one statistical test. They are a predeclared checklist of empirical properties that generated paths should reproduce within uncertainty:
-- ACF of absolute and squared returns;
-- non-overlapping block-RMS persistence;
-- volatility clustering and duration;
-- skewness, kurtosis and tail quantiles;
-- left/right tail-event clustering;
-- cross-asset dependence;
-- pathwise maximum drawdown and cumulative-return distributions.
-
-Report the empirical value, generated distribution/interval and discrepancy. Use them to locate structural failures and to reject materially implausible path behavior. Do not tune the model to match every full-sample statistic exactly.
-
-### 6.7 Moment and horizon consistency
-
-Check that 5/20/60/120/240 checkpoint distributions come from the same generated paths and are coherent under temporal aggregation. Compare simulated multi-horizon moments and quantiles with realized outcomes; do not fit each horizon independently and then call the result one coherent process.
-
-Mean, variance, skewness and kurtosis are diagnostics, not sufficient validation. Heavy tails and small effective samples make higher moments noisy.
-
-## 7. Statistical inference and comparison rules
-
-- Primary score family: marginal CRPS at horizons 5 and 20 for the four eligible series. Report every series/horizon cell and an equal-weight summary across the four economic domains; related representations are not double-counted.
-- Joint Energy and Variogram Scores are co-primary structural checks at horizons 5 and 20. Horizon 60 is secondary; 120/240 are exploratory unless support demonstrates otherwise.
-- Quantile loss, Brier, PIT/Berkowitz, Ljung–Box, Kupiec and stylized facts are calibration/diagnostic gates. No metric is allowed to rescue a material failure in another essential layer.
-- Define skill relative to the unconditional baseline as:
-[
-\text{Skill}=1-\frac{\text{Score}_{conditional}}{\text{Score}_{unconditional}}.
-]
-Positive skill means the conditional generator has a lower (better) score.
-- Use paired moving-block bootstrap intervals over forecast origins, preserving temporal dependence and the pairing between baseline and candidate. Primary block length is at least the forecast horizon; run shorter/longer block sensitivity where effective support permits. Use at least 1,000 replicates and record the seed.
-- Apply Holm correction within the predeclared primary marginal-score family. Do not screen extra features/models/horizons and then report unadjusted winners.
-- Report raw score differences, relative skill, 95% intervals, origin count, effective support and event/cluster counts. Statistical significance and practical size are separate.
-
-A provisional minimum practically useful gain is **2% relative improvement** in the equal-weight primary CRPS summary. This is an operational decision margin, not a universal statistical constant. It prevents a tiny but statistically detectable score change from being called a meaningful improvement. The owner may revise it only before the first WF run, never after seeing results.
-
-## 8. GO / DEAD / UNRESOLVED
-
-Verdicts apply to a specific frozen implementation and declared use. They do not prove that every model in a family is good or bad.
-
-### GO — eligible to proceed as a validated candidate
+### GO
 
 All must hold:
-1. Stage 0 hard invariants pass; no unresolved look-ahead or contract defect.
-2. On the sealed evaluation, primary equal-weight CRPS skill is at least +2%, with the paired 95% block-bootstrap interval entirely above zero after the predeclared multiplicity correction.
-3. No primary instrument/domain has a statistically reliable material deterioration; joint Energy and Variogram Scores do not show a material degradation.
-4. PIT/coverage/tail diagnostics show no repeated, material calibration failure in adequately supported primary horizons.
-5. Stylized-fact diagnostics show no material structural contradiction in temporal dependence, cross-asset dependence or pathwise risk.
-6. Results are not driven by one short episode, one series or one arbitrary bootstrap block length.
+1. Numerical, causal and reproducibility invariants pass.
+2. On the sealed period, equal-weight primary CRPS skill is at least +2%, with paired 95% block-bootstrap interval entirely above zero after Holm correction.
+3. No primary series has a reliable material deterioration.
+4. Joint Energy/Variogram scores show no material degradation.
+5. Adequately supported calibration and tail diagnostics show no repeated material failure.
+6. Path diagnostics show no material temporal, dependence or aggregation contradiction.
+7. The result is not driven by one episode, one related representation or one bootstrap block.
 
-GO means "validated research candidate for further controlled use", not automatic production integration or permission to change Portfolio Agent behavior.
+GO means eligible as a validated research candidate, not automatic production or Portfolio Agent promotion.
 
-### DEAD — close this implementation path
+### DEAD
 
-Any one of the following, with adequate support and reproducible evidence:
-- a critical numerical, contract or look-ahead defect remains after the permitted correction;
-- the conditional generator is materially worse than the unconditional baseline on primary proper scores, with the 95% interval supporting deterioration;
-- the conditional generator's primary skill is practically equivalent to the baseline within the predeclared ±2% margin, with adequate support, while adding material complexity and no compensating calibration/path benefit;
-- repeated material miscalibration or path-structure failure persists across primary horizons/domains and is not explained by a documented support limitation.
+Use only with affirmative evidence:
+- a critical causal/contract defect remains;
+- predictive scores materially deteriorate with interval support;
+- the candidate is practically equivalent to the baseline within the predeclared ±2% margin with adequate support and no compensating calibration/path benefit;
+- or repeated material calibration/path failures persist across supported primary horizons.
 
-Non-significance alone is never DEAD. A wide interval crossing both meaningful improvement and meaningful deterioration is UNRESOLVED.
+Non-significance alone is not DEAD.
 
-### UNRESOLVED — evidence cannot distinguish the alternatives
+### UNRESOLVED
 
 Use when:
-- confidence intervals cross zero and the ±2% practical margin;
-- effective support or tail-event counts are inadequate;
-- conclusions change materially with reasonable block lengths or origin choices;
-- marginal scores improve but joint/path diagnostics materially conflict, or vice versa;
-- results depend on one episode, one related representation or one unsupported horizon.
+- intervals cross zero and the practical margin;
+- effective support or tail counts are inadequate;
+- reasonable block/origin choices change the conclusion;
+- marginal scores and joint/path diagnostics materially conflict;
+- or the result depends on one episode/related representation.
 
-UNRESOLVED is a real result. It blocks promotion and does not authorize another tuning cycle.
+UNRESOLVED blocks promotion. It does not grant another tuning iteration.
 
-## 9. Fine-tuning budget and second WF
+## 8. Separate Path 2 — new statistical model selection
 
-The existing generator gets **exactly one consolidated fine-tuning iteration** after the first audit.
+Path 2 opens only if the current MBB/bridge and feature-conditioned route are closed or judged inadequate. It is a separate model-development program with its own frozen candidate set, walk-forward protocol and validation budget.
 
-1. Close the first WF audit and identify the single most important failure mechanism (or a tightly coupled set of defects).
-2. Write a short remediation specification with the exact code/config changes and predicted metric effect.
-3. Implement that one approved remediation batch. No opportunistic feature additions, repeated parameter search or serial "one more tweak".
-4. Freeze code, configuration and scoring before opening the sealed final WF.
-5. Run the second WF once on the sealed period.
-6. Issue GO / DEAD / UNRESOLVED. No further tuning of this implementation after seeing the second WF.
-
-If the current-generator path is DEAD or remains UNRESOLVED after its one allowed iteration, close that path. Do not quietly spend another tuning round. The alternative statistical-model path is a separate model-development program with its own frozen candidate set and walk-forward validation; it is not covered by the old generator's one-iteration budget.
-
-## 10. Alternative model path if the current generator is rejected
-
-Classical statistical/ML methods are valid candidates. Build a small comparison ladder rather than implementing every named technique at once:
-
+Candidate ladder:
 1. **ARMA-GARCH with Student-t innovations** — interpretable conditional mean/scale baseline.
-2. **Filtered Historical Simulation (FHS)** — GARCH-filtered innovations resampled empirically; compare innovation distributions such as Student-t / skew-t only when supported.
-3. **KDE marginals + Student-t copula** — flexible marginal shape with explicit joint tail dependence.
-4. **GARCH + EVT + Vine Copula** — advanced candidate only if threshold stability, tail support and pair-copula estimation are defensible.
-5. **Scenario trees with copulas and moment matching** — later multi-stage representation, after daily process and aggregation consistency are established.
+2. **Filtered Historical Simulation (FHS)** — fit a volatility filter, standardize innovations, resample historical standardized residuals, then re-scale using forecast volatility. This is a new candidate, not the current MBB implementation.
+3. **KDE marginals + Student-t copula** — flexible marginal shape with explicit joint dependence.
+4. **GARCH + EVT + Vine Copula** — advanced only if threshold stability and effective tail support are defensible.
+5. **Scenario trees with copulas and moment matching** — later candidate after daily process and temporal aggregation are established.
 
-Vine copulas can use different pair-copula families, including Student-t; Vine and Student-t are not mutually exclusive at the same abstraction level. KDE does not solve tail estimation by itself. EVT is not accepted merely because the data are heavy-tailed: threshold stability and effective exceedance support are mandatory. Moment matching is a constraint/diagnostic, not proof of realistic paths.
+Do not implement every candidate at once. Start with the simplest candidate that addresses a failure diagnosed in Tests 1–3. KDE does not solve tail estimation by itself. EVT requires threshold-stability and exceedance-support evidence. Moment matching is a constraint/diagnostic, not proof of realistic paths.
 
-The first new-model comparison should keep the candidate count small and compare every frozen candidate against the same unconditional baseline and sealed walk-forward protocol. HMM and the zero-coupon yield curve remain backlog items; they are not part of this sprint.
+HMM and zero-coupon yield-curve work remain deferred.
 
-## 11. Deliverables and checkpoints
+## 9. Checkpoints and deliverables
 
 | Checkpoint | Deliverable | Exit condition |
 |---|---|---|
-| C0 — Bug verification | Regression results, synthetic smoke report, exact code/version hashes | All hard invariants pass |
-| C1 — WF specification freeze | Origin map, development/sealed split, proxy-builder version, frozen config and score plan | No unresolved leakage or scoring ambiguity |
-| C2 — First WF audit | Baseline-vs-current report with all metrics, uncertainty and failure attribution | Audit reviewed; one remediation decision recorded |
-| C3 — One fine-tuning iteration | Approved remediation note, code/config diff and focused tests | One frozen candidate; no further tuning budget |
-| C4 — Second WF | Sealed-period post-tuning report | GO / DEAD / UNRESOLVED issued |
-| C5 — Architecture decision | Close current path or open separate statistical-model program | Owner-approved next scope |
+| C0a — Existing engine regression | Existing bridge/runner tests | Owner-confirmed green; already recorded |
+| C0b — Unconditional MBB control | New function and focused synthetic tests | Owner runs focused tests; numerical invariants pass |
+| C1 — Test 1 freeze | Origin map, target archive rules, bridge-vs-plain comparison config | No ambiguity in pairing, targets or leakage |
+| C2 — Test 1 audit | Bridge incremental-value report | Select plain MBB or MBB+bridge as unconditional reference |
+| C3 — Test 2 freeze/run | Frozen feature-conditioned candidate and development WF | Full scorecard and audit completed |
+| C4 — One remediation | Approved change note, focused tests and frozen candidate | Exactly one remediation batch |
+| C5 — Sealed confirmation | Final WF report | GO / DEAD / UNRESOLVED |
+| C6 — Architecture decision | Close current route or approve Path 2 | Explicit owner checkpoint |
 
-Required human-readable reports live under `docs/reports/` or `docs/research/`. Methods, code, tests and configs are committed before owner-side local runs. Raw data, generated path arrays and runtime CSV/DB files remain local-only.
+## 10. Explicit non-goals
 
-## 12. Explicit non-goals
-
-- No changes to the Probability Input schema or the one-JSON generator boundary.
-- No automatic use of EDA reports as additional generator inputs.
+- No change to the production Probability Input schema or one-JSON boundary.
+- No fake or simulated JSON contract for research experiments.
 - No data refresh, repair, rewrite or broad re-audit.
-- No HMM, yield-curve features, LSTM or Transformer in this sprint.
-- No portfolio optimization, allocation recommendation or production release.
-- No assumption that passing a synthetic test validates the local market dataset.
-- No repeated fine-tuning after the single permitted iteration.
+- No FHS implementation as part of the current MBB control.
+- No HMM, yield-curve feature, LSTM or Transformer in this sequence.
+- No portfolio optimization, allocation recommendation or production promotion.
+- No repeated tuning after the single conditional-model remediation.
+- No claim that synthetic tests validate the owner's local market dataset.
 
-## References supplied for the candidate-model branch
+## References
 
-- He & Zhang (2024), vine-copula scenario-tree generation: https://onlinelibrary.wiley.com/doi/10.1002/for.3112
-- Altun et al. (2018), filtered historical simulation and innovation distributions: https://www.mdpi.com/1911-8074/11/1/7
+- Politis & Romano (1994), stationary bootstrap.
 - Berkowitz (2001), testing density forecasts.
-- Kupiec (1995), techniques for verifying VaR forecasts.
+- Kupiec (1995), techniques for verifying VaR.
 - Christoffersen (1998), evaluating interval forecasts.
 - Gneiting & Raftery (2007), proper scoring rules.
 - Diebold & Mariano (1995), comparing predictive accuracy with dependent forecast errors.
-- Politis & Romano (1994), stationary bootstrap.
+- Altun et al. (2018), filtered historical simulation and innovation distributions: https://www.mdpi.com/1911-8074/11/1/7
+- He & Zhang (2024), vine-copula scenario-tree generation: https://onlinelibrary.wiley.com/doi/10.1002/for.3112
