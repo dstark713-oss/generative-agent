@@ -1,6 +1,6 @@
 # MOEX Futures Behaviour — Descriptive Report
 
-**Run timestamp (UTC):** 2026-12-29T19:32:25.493378+00:00  
+**Run timestamp (UTC):** 2026-12-29T19:36:22.397075+00:00  
 **Scope:** observed daily price, traded volume and open interest for IMOEXF, CNYRUBF, GLDRUBF and RGBIF.  
 **Boundary:** descriptive analysis only. No forecasts, probabilities, target prices, trading signals, regime labels or position recommendations are produced.
 
@@ -33,6 +33,33 @@ Volume and open interest are reported in contracts, as supplied by MOEX ISS. Nat
 | RGBIF | 60 | 60 | 61 | reported | -0.01920 | 1412063.00000 | 23534.38333 | 38392.00000 | 0.10804 | -0.12699 | 0.77762 | -0.06711 | 0.05364 |
 
 Price change is close-to-close over the selected source-observation window. Volume is summed/averaged over the same rows. OI change is the difference between the first and last OI values spanning the same number of session intervals. Correlations are descriptive sample statistics, not stable parameters or causal effects. A row marked insufficient is not interpreted.
+
+## Largest daily OI changes in the latest 60 observations
+
+| secid | trade_date | close | price_change_pct | volume_contracts | oi_level_contracts | oi_change_contracts | oi_change_pct |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| IMOEXF | 2026-10-05 | 2323.00000 | 0.01752 | 1165238.00000 | 2392048.00000 | 163908.00000 | 0.07356 |
+| IMOEXF | 2026-10-09 | 2403.00000 | 0.03958 | 1860003.00000 | 2179402.00000 | -148492.00000 | -0.06379 |
+| IMOEXF | 2026-10-21 | 2448.00000 | -0.01151 | 2090876.00000 | 2487088.00000 | 257536.00000 | 0.11551 |
+| IMOEXF | 2026-11-20 | 2357.00000 | -0.02724 | 2254404.00000 | 2115562.00000 | -159758.00000 | -0.07021 |
+| IMOEXF | 2026-12-22 | 2163.00000 | 0.01621 | 2105685.00000 | 1980562.00000 | -211404.00000 | -0.09644 |
+| CNYRUBF | 2026-10-05 | 12.77800 | 0.02150 | 8642720.00000 | 23011034.00000 | 3824344.00000 | 0.19932 |
+| CNYRUBF | 2026-10-07 | 12.75300 | 0.00252 | 5241706.00000 | 22399904.00000 | -1841280.00000 | -0.07596 |
+| CNYRUBF | 2026-10-13 | 12.56500 | 0.00367 | 4130667.00000 | 18861074.00000 | -1563628.00000 | -0.07656 |
+| CNYRUBF | 2026-10-29 | 12.21900 | 0.01394 | 5570995.00000 | 21393932.00000 | 2037248.00000 | 0.10525 |
+| CNYRUBF | 2026-11-11 | 12.38000 | -0.00234 | 3888816.00000 | 16780976.00000 | -1403506.00000 | -0.07718 |
+| GLDRUBF | 2026-10-12 | 11288.90000 | -0.00929 | 455501.00000 | 1653502.00000 | 132974.00000 | 0.08745 |
+| GLDRUBF | 2026-10-15 | 11271.00000 | 0.02281 | 522221.00000 | 1480588.00000 | -185804.00000 | -0.11150 |
+| GLDRUBF | 2026-11-12 | 10322.00000 | -0.02943 | 655920.00000 | 1691708.00000 | 134312.00000 | 0.08624 |
+| GLDRUBF | 2026-11-16 | 10381.00000 | 0.00387 | 641568.00000 | 1952266.00000 | 262392.00000 | 0.15527 |
+| GLDRUBF | 2026-11-24 | 9485.20000 | -0.02486 | 765405.00000 | 1985924.00000 | -223908.00000 | -0.10132 |
+| RGBIF | 2026-10-28 | 112.27000 | 0.00062 | 26006.00000 | 371948.00000 | 22710.00000 | 0.06503 |
+| RGBIF | 2026-10-29 | 112.06000 | -0.00187 | 26271.00000 | 348508.00000 | -23440.00000 | -0.06302 |
+| RGBIF | 2026-10-30 | 112.06000 | 0.00000 | 15791.00000 | 332720.00000 | -15788.00000 | -0.04530 |
+| RGBIF | 2026-11-03 | 111.88000 | -0.00045 | 15682.00000 | 320984.00000 | -12490.00000 | -0.03745 |
+| RGBIF | 2026-12-17 | 108.78000 | -0.00238 | 28992.00000 | 378950.00000 | 26674.00000 | 0.07572 |
+
+These rows isolate the largest absolute daily percentage changes in open interest within each instrument's latest 60 source observations. They are event diagnostics, not evidence of participant identity, intent or direction. Inspect the dates against contract specifications and any series/roll methodology before interpreting a discontinuity.
 
 ## Price / OI / volume co-movement
 
