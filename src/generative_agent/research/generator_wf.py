@@ -170,6 +170,12 @@ def _corr(left: np.ndarray, right: np.ndarray) -> float | None:
     return float(np.corrcoef(x, y)[0, 1])
 
 
+def _spearman(left: np.ndarray, right: np.ndarray) -> float | None:
+    x = pd.Series(np.asarray(left, dtype=np.float64)).rank(method="average").to_numpy()
+    y = pd.Series(np.asarray(right, dtype=np.float64)).rank(method="average").to_numpy()
+    return _corr(x, y)
+
+
 def _energy(paths: np.ndarray, observation: np.ndarray, rng: np.random.Generator) -> float:
     x = np.asarray(paths, dtype=np.float64)
     first = float(np.mean(np.linalg.norm(x - observation[None, :], axis=1)))
@@ -190,9 +196,17 @@ def _variogram(paths: np.ndarray, observation: np.ndarray, power: float = 0.5) -
     return float(np.mean(terms))
 
 
-def _lag1(paths: np.ndarray, absolute: bool = False) -> float | None:
-    x = np.abs(paths) if absolute else paths
-    return _corr(x[:, :-1].reshape(-1), x[:, 1:].reshape(-1))
+def _lag_acf(
+    paths: np.ndarray, lag: int = 1, *, absolute: bool = False, squared: bool = False,
+) -> float | None:
+    values = np.asarray(paths, dtype=np.float64)
+    if absolute:
+        values = np.abs(values)
+    elif squared:
+        values = np.square(values)
+    if lag <= 0 or values.shape[1] <= lag:
+        return None
+    return _corr(values[:, :-lag].reshape(-1), values[:, lag:].reshape(-1))
 
 
 def _max_drawdown(paths: np.ndarray) -> np.ndarray:
@@ -250,8 +264,12 @@ def _path_diagnostics(
         marginal.append({
             "split": split, "origin_index": origin, "origin_date": date,
             "candidate": candidate, "series": sid,
-            "lag1_return_acf": _lag1(values),
-            "lag1_absolute_return_acf": _lag1(values, absolute=True),
+            "lag1_return_acf": _lag_acf(values, 1),
+            "lag5_return_acf": _lag_acf(values, 5),
+            "lag20_return_acf": _lag_acf(values, 20),
+            "lag1_absolute_return_acf": _lag_acf(values, 1, absolute=True),
+            "lag5_absolute_return_acf": _lag_acf(values, 5, absolute=True),
+            "lag1_squared_return_acf": _lag_acf(values, 1, squared=True),
             "max_drawdown_q05": float(np.quantile(dd, .05)),
             "max_drawdown_q50": float(np.quantile(dd, .50)),
             "max_drawdown_q95": float(np.quantile(dd, .95)),
@@ -265,6 +283,7 @@ def _path_diagnostics(
                     "candidate": candidate, "horizon": horizon,
                     "series_a": SERIES[i], "series_b": SERIES[j],
                     "pearson": _corr(cumulative[:, i], cumulative[:, j]),
+                    "spearman": _spearman(cumulative[:, i], cumulative[:, j]),
                 })
     return marginal, joint
 
@@ -468,7 +487,11 @@ def _path_summaries(marginal: pd.DataFrame, joint: pd.DataFrame) -> tuple[pd.Dat
         mr.append({
             "series": sid, "candidate": candidate, "origins": len(group),
             "mean_lag1_return_acf": float(group.lag1_return_acf.mean()),
+            "mean_lag5_return_acf": float(group.lag5_return_acf.mean()),
+            "mean_lag20_return_acf": float(group.lag20_return_acf.mean()),
             "mean_lag1_absolute_return_acf": float(group.lag1_absolute_return_acf.mean()),
+            "mean_lag5_absolute_return_acf": float(group.lag5_absolute_return_acf.mean()),
+            "mean_lag1_squared_return_acf": float(group.lag1_squared_return_acf.mean()),
             "mean_max_drawdown_q05": float(group.max_drawdown_q05.mean()),
             "mean_max_drawdown_q50": float(group.max_drawdown_q50.mean()),
             "mean_max_drawdown_q95": float(group.max_drawdown_q95.mean()),
@@ -480,6 +503,7 @@ def _path_summaries(marginal: pd.DataFrame, joint: pd.DataFrame) -> tuple[pd.Dat
         jr.append({
             "horizon": int(h), "series_a": a, "series_b": b, "candidate": candidate,
             "origins": len(group), "mean_pearson": float(group.pearson.mean()),
+            "mean_spearman": float(group.spearman.mean()),
         })
     return pd.DataFrame(mr), pd.DataFrame(jr)
 
