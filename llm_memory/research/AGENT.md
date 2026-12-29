@@ -46,15 +46,15 @@ Read `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md` as the canonical cu
 - Stage 1 EDA_1D, Stage 2 PIT Panel and Stage 3A are complete. Stage 3A remains unresolved.
 - Stage 4 Pass A is complete, verdict **UNRESOLVED**. Do not infer conditional predictive utility from its descriptive state evidence.
 - C0a existing generator/bridge regression checks and runner reproducibility tests were owner-confirmed green.
-- C0b adds a direct unconditional multivariate MBB control generator. Its new focused local tests are pending owner execution.
-- Test 1 isolates current MBB + quantile bridge against plain unconditional MBB using the same raw bootstrap paths and past-only unconditional quantile archives. No JSON or scenario wrapper is used.
+- C0b adds a direct unconditional multivariate MBB control generator; the owner confirmed 17 focused tests green on 2026-12-30.
+- Test 1 runner is implemented in `src/generative_agent/research/generator_wf.py` and `scripts/research/run_generator_wf_test1.py`. It reads the frozen local Parquet dataset, constructs the four-series common-clock panel, uses identical raw paths for both candidates, and scores only future realized returns. The report is written to `docs/research/GENERATOR_WF_TEST1_REPORT.md`.
 - Test 2 evaluates a point-in-time feature-conditioned statistical generator against the best unconditional candidate selected by Test 1.
 - Test 3 permits exactly one audited remediation and one sealed confirmation of the feature-conditioned candidate. No repeated tuning.
 - FHS belongs to separate Path 2 model selection; it is not the current generator.
 - The production one-Probability-Input-JSON boundary remains unchanged. Research tests call mathematical functions directly.
 - ChatGPT reasoning contributes fundamental analysis and news; statistical feature construction, selection and generation belong to reproducible mathematical code.
 
-No dataset refresh/mutation, Probability Input schema change, portfolio policy change or production promotion is authorized. Work remains on `main`; owner-side local execution is required for new tests and WF runs.
+Current checkpoint: C0b is closed; Test 1 runner implementation is committed; real-data WF execution and report review are pending owner-side execution. No CI or market-data WF result is claimed. No dataset refresh/mutation, Probability Input schema change, portfolio policy change or production promotion is authorized. Work remains on `main`.
 
 ## Working style and execution contract
 
