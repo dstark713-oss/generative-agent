@@ -444,6 +444,8 @@ def _calibration(scores: pd.DataFrame) -> pd.DataFrame:
             "q05_loss_standardized": float(group.q05_loss_standardized.mean()),
             "q50_loss_standardized": float(group.q50_loss_standardized.mean()),
             "q95_loss_standardized": float(group.q95_loss_standardized.mean()),
+            "q05_exception_count": int(q05_hits.sum()),
+            "q95_exception_count": int(q95_hits.sum()),
             "q05_exception_clusters": q05_clusters,
             "q95_exception_clusters": q95_clusters,
             "q05_kupiec_pof": _kupiec_pof(q05_hits, .05, q05_clusters),
@@ -547,6 +549,7 @@ def _report(
         _md(calibration[calibration.horizon.isin(PRIMARY_HORIZONS)], [
             "horizon", "series", "candidate", "origins", "q05_coverage", "q95_coverage",
             "q05_loss_standardized", "q50_loss_standardized", "q95_loss_standardized",
+            "q05_exception_count", "q95_exception_count",
             "q05_exception_clusters", "q95_exception_clusters", "q05_kupiec_pof", "q95_kupiec_pof",
             "pit_mean", "pit_std", "archive_tail_brier", "median_archive_n",
             "median_archive_ess", "minimum_archive_ess",
