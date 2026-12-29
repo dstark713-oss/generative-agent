@@ -19,14 +19,31 @@ The exact activation phrase is **GO**. On GO, do not jump directly to JSON.
 
 
 
-1. Restore current repository state from GitHub main: shared charter/state, active research checkpoint, current portfolio ledger, latest accepted evidence and this protocol.
-2. Check `llm_memory/system/STATE.md` for an owner-approved active research checkpoint. If none exists, do not supply or run a research-tool command. Data refresh is not automatic: request task-specific owner authorization before any refresh. Supply only commands required by the approved task. ChatGPT does not execute local Windows processes.
-3. Read the resulting reports and current market evidence. Produce an independent market view and proposed scenario probability matrix with rationale, uncertainty and counterarguments.
-4. Qwen audits the probability matrix. Record objections and resolution. Do not prepare final JSON until the owner approves the matrix.
-5. Create one immutable Probability Input JSON under `workbench/probability_inputs/`, validate against `schemas/probability_input/v1.schema.json`, then provide: `python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json`.
-6. The owner runs the generator and pushes the report/artifacts. Interpret the result independently and compare it with the pre-generation view.
-7. Form an allocation recommendation with alternatives and explicit risk trade-offs. Qwen audits the final recommendation. The owner accepts or rejects it. Only accepted target weights are recorded in the ledger.
-8. Register the forecast/decision for five-session review. Do not call the cycle complete until scoring and portfolio tracking are operational or the exact blocker is recorded.
+1. **Restore and capture state before analysis.** Read the current repository state, shared charter/state, portfolio protocol and current state. Record the owner-reported actual portfolio separately from the approved target portfolio, including fills, non-fills and where unfilled capital remains. Do not produce market narrative, news interpretation, quantitative conclusions, scenario probabilities or allocation recommendations at this stage. If execution facts are missing or ambiguous, request only the minimum clarification.
+2. **Prepare the refresh/tool command batch.** Check `llm_memory/system/STATE.md` and the approved tool inventory. Supply one copy-paste command block for all currently authorized refreshers/reasoning tools. Refer to the tool set in plural in the protocol, because more tools may be added later. Run only tools authorized for this daily cycle. At present, the daily batch contains only EDA-State. EDA-State is a read-only report generator over the existing local frozen series; it is not a dataset refresh. Do not run unrelated research tools or modify source data.
+3. **Stop at the owner-push gate.** The owner runs the supplied commands, reviews the outputs, commits and pushes the refreshed report artifacts. Until that push is confirmed, do not read current news, interpret refreshed quantitative results, build or revise scenario probabilities, or write a Probability Input JSON. Report only the state-capture result, command batch and the fact that the workflow is waiting for the owner's push.
+4. **Post-push evidence analysis.** After the owner confirms the push, restore the newly pushed reports from GitHub. Then read timestamped news and macro sources, analyze the quantitative report outputs and changes versus the previous vintage, and build an independent scenario probability matrix with rationale, uncertainty and counterarguments.
+5. Qwen audits the probability matrix. Record objections and resolution. Do not prepare final JSON until the owner approves the matrix.
+6. Create one immutable Probability Input JSON under `workbench/probability_inputs/`, validate against `schemas/probability_input/v1.schema.json`, then provide: `python scripts/generation/run_generator.py --forecast workbench/probability_inputs/<filename>.json`.
+7. The owner runs the generator and pushes the report/artifacts. Interpret the result independently and compare it with the pre-generation view.
+8. Form an allocation recommendation with alternatives and explicit risk trade-offs. Qwen audits the final recommendation. The owner accepts or rejects it. Only accepted target weights are recorded in the ledger.
+9. Register the forecast/decision for five-session review. Do not call the cycle complete until scoring and portfolio tracking are operational or the exact blocker is recorded.
+
+## Daily refresh command handoff
+
+The command block supplied at Stage 2 must be a single copy-pasteable shell block, not scattered commands. It must:
+- synchronize the local working copy with the approved branch without discarding local changes;
+- run every currently authorized daily refresher/reasoning tool in the declared order;
+- show the generated/updated report paths;
+- stage and commit only the expected report artifacts;
+- push the commit to the approved remote branch.
+
+The protocol names the tool collection in plural (refreshers/tools) even when only one tool is currently enabled. The current daily tool set is **EDA-State only**:
+`python scripts/research/run_eda_state.py`
+
+Do not include the MOEX incremental data refresh, research-stage runners, generator, portfolio ledger mutation or other tools unless separately authorized for the current task. EDA-State reads existing local Parquet series and writes `docs/reports/EDA_STATE_REPORT.md`; it does not refresh or mutate the frozen dataset.
+
+The command block must stop on errors and must not commit unrelated working-tree changes. If the expected report is unchanged, the owner should still report the run result and timestamp; do not manufacture a commit. After push, the reasoning layer must read the committed report from GitHub before moving to Stage 4.
 
 GO does not by itself authorize a data refresh or research sprint. Historical rebuilds, incremental refreshes, destructive edits, source/method changes and new research checkpoints require explicit task-specific owner authorization. If an authorized command fails, stop and report the failure rather than proceeding on stale outputs.
 
