@@ -57,7 +57,7 @@ Sources: [SBER](https://finance.mail.ru/currency/moex/sber/), [LKOH](https://fin
 
 ### SBER — strongest fundamental core candidate, conditional
 
-9M 2026 IFRS net profit was RUB 1,529.9bn (+17% y/y), with ROE 24%. The franchise combines scale, diversified revenue, a large deposit base and strong profitability. This is the best-quality bank exposure in this six-name set.
+9M 2026 IFRS net profit was RUB 1,529.9bn (+17% y/y), with ROE 24%. The franchise combines scale, diversified revenue, a large deposit base and strong profitability. This is the best-quality bank exposure in this six-name set. State influence and policy priorities remain governance variables: they can affect lending composition, payout and capital allocation independently of minority-shareholder returns.
 
 The counterweight is capital and credit-cycle risk. The H20.0 capital ratio was 13.7% at 30 September, after a large dividend distribution; loan quality, provisions, capital adequacy and payout capacity need to be tested through a weaker macro regime. High current ROE should not be extrapolated mechanically.
 
@@ -71,7 +71,7 @@ Sources: [Sber 9M 2026 IFRS results](https://www.sberbank.ru/ru/sberpress/all/ar
 
 Lukoil has a large integrated upstream/downstream platform and historically strong cash generation. The 1H 2026 IFRS net profit was RUB 430.9bn, 1.5 times the prior-year period. Russian hydrocarbon production in 1H 2026 was 5.2% lower y/y, mainly due to infrastructure constraints. The 9M 2026 RAS parent-company result is not a substitute for consolidated group IFRS: RAS net profit of RUB 457.5bn and revenue of RUB 1.968tn describe the parent, not the full group.
 
-The central issue is not ordinary oil-price volatility alone. Lukoil's overseas assets and sanctions-related access/transaction uncertainty remain material. On 11 December Reuters reported that Lukoil's co-founder said the West Qurna 2 stake had been sold to Chevron, while Chevron said negotiations with Iraq were still ongoing and commercial agreements remained to be completed. Do not book the asset as a completed cash realization.
+The central issue is not ordinary oil-price volatility alone. Lukoil's overseas assets and sanctions-related access/transaction uncertainty remain material. The terms and value of asset disposals, counterparties and residual control rights are also governance questions, not just a commodity-price discount. On 11 December Reuters reported that Lukoil's co-founder said the West Qurna 2 stake had been sold to Chevron, while Chevron said negotiations with Iraq were still ongoing and commercial agreements remained to be completed. Do not book the asset as a completed cash realization.
 
 The RUB 535/share 9M dividend recommendation is a historical distribution, not a forward yield at the current ex-dividend price. Lukoil's stated dividend framework is linked to adjusted FCF, but prior distributions included adjustments and use of retained earnings.
 
@@ -85,7 +85,7 @@ Sources: [Interfax on 1H IFRS, production and 9M dividend](https://www.interfax.
 
 Gazprom Neft reported 9M 2026 IFRS revenue of RUB 3.078tn (+13.9%), adjusted EBITDA of RUB 1.266tn (+60.4%) and attributable net profit of RUB 495.3bn (2.1x y/y). Production was broadly flat at nearly 98m tonnes of oil equivalent. These are strong reported earnings.
 
-The quality of the earnings rebound needs a cash-flow bridge. 9M operating cash flow was about RUB 704.7bn. Reported capex/investment-program cash use is described around RUB 641.6bn, leaving only about RUB 63bn on a simple OCF-minus-capex basis; other sources distinguish cash purchases of fixed assets from construction-financing payments and therefore report a larger pre-financing FCF. This definition difference must be reconciled before using FCF yield. Net debt was reported around RUB 1.28tn, up y/y, with net debt/EBITDA around 0.94-0.97x.
+The quality of the earnings rebound needs a cash-flow bridge. Gazprom's controlling influence makes group capital allocation, related-party economics and dividend policy relevant to minority holders. 9M operating cash flow was about RUB 704.7bn. Reported capex/investment-program cash use is described around RUB 641.6bn, leaving only about RUB 63bn on a simple OCF-minus-capex basis; other sources distinguish cash purchases of fixed assets from construction-financing payments and therefore report a larger pre-financing FCF. This definition difference must be reconciled before using FCF yield. Net debt was reported around RUB 1.28tn, up y/y, with net debt/EBITDA around 0.94-0.97x.
 
 At a market cap near RUB 2.31tn, the headline multiple appears low, but it is based on a cyclical profit rebound and elevated commodity conditions. The high capex program and rising net debt reduce the attractiveness of the headline P/E.
 
@@ -111,7 +111,7 @@ Sources: [FAKInvest line-by-line 9M RAS analysis](https://fakinvest.ru/blog/tatn
 
 NOVATEK's 1H 2026 revenue was RUB 836.3bn (+4.0%), normalized EBITDA RUB 430.4bn (-8.8%), normalized profit attributable to shareholders RUB 216.5bn (-8.7%), operating cash flow RUB 172.2bn (-12.0%) and capex RUB 91.7bn (+20.0%). Net cash was RUB 43.5bn. Production grew modestly.
 
-The asset base and LNG expertise are strategically valuable, but cash earnings are under pressure. The EU's ban on Russian LNG imports from existing long-term contracts is due to take effect on 1 January 2027. Asian redirection is real: reported June-November 2026 Arctic shipments to Asia increased, with Yamal LNG at 2.63m tonnes and sanctioned Arctic LNG 2 at 1.54m tonnes. That is evidence of partial rerouting, not proof that all European volumes can be replaced at equivalent netbacks, logistics cost or margin.
+The asset base and LNG expertise are strategically valuable, but cash earnings are under pressure. The ownership and control structure around strategic LNG projects, foreign partners and sanctions-sensitive counterparties adds a governance/execution layer to the valuation. The EU's ban on Russian LNG imports from existing long-term contracts is due to take effect on 1 January 2027. Asian redirection is real: reported June-November 2026 Arctic shipments to Asia increased, with Yamal LNG at 2.63m tonnes and sanctioned Arctic LNG 2 at 1.54m tonnes. That is evidence of partial rerouting, not proof that all European volumes can be replaced at equivalent netbacks, logistics cost or margin.
 
 Valuation method: project-level NAV/DCF for producing and development assets, with separate probability-weighted cases for LNG output, shipping capacity, Asian netbacks, sanctions, technology, capex and project delays. A simple P/E multiple misses the long-duration project and sanctions risk.
 
@@ -123,7 +123,7 @@ Sources: [NOVATEK 1H 2026 official results](https://www.novatek.ru/en/investors/
 
 Cian's 9M 2026 revenue was RUB 13.069bn (+18.9%), adjusted EBITDA RUB 4.159bn (+50.7%) with 31.8% margin, and net profit RUB 2.997bn (+45.3%). Operating cash flow was RUB 3.671bn, down 1.9% y/y. Cash at period-end was RUB 3.656bn, down from RUB 6.120bn at year-end after RUB 4.633bn of dividends and RUB 1.224bn of buybacks. Receivables increased; the company attributed part of the cash-flow comparison to a high base and working-capital payment timing.
 
-The core platform has pricing power and operating leverage across listings, lead generation and media advertising; transaction monetization is growing from a smaller base. However, the residential property market has not recovered as much as management expected, and high rates constrain mortgage activity and transaction volumes. The stock rose roughly 43% over the year to 29 December. Market cap was around RUB 66.9bn and provider P/E around 17.3-17.6x, materially above the other five names.
+The core platform has pricing power and operating leverage across listings, lead generation and media advertising; transaction monetization is growing from a smaller base. Review post-restructuring shareholder rights, buyback execution and capital-return policy rather than treating the recent dividend as a permanent yield. However, the residential property market has not recovered as much as management expected, and high rates constrain mortgage activity and transaction volumes. The stock rose roughly 43% over the year to 29 December. Market cap was around RUB 66.9bn and provider P/E around 17.3-17.6x, materially above the other five names.
 
 A data inconsistency needs caution: the company's 18 November release described the RUB 33 interim dividend as a 14.2% yield, which does not reconcile with the 29 December quote near RUB 860 (33/860 is about 3.8%). Do not use the release's stated yield without reconciling the share-price reference or corporate-action basis. The prior RUB 53 distribution also needs to be considered separately from a forward yield.
 
@@ -176,7 +176,7 @@ Important limitations:
 
 This is a current fundamental/risk-adjusted research priority, not a return forecast or portfolio weight. SBER ranks first because the franchise and current book discount offer the clearest combination of quality and valuation, provided sustainable ROE survives credit normalization. TATN ranks second because of integration and net cash, but its recent earnings are exposed to the damper and the consolidated reporting bridge remains incomplete. LKOH ranks third on business quality and valuation, with sanctions/asset uncertainty preventing a higher confidence rating. SIBN ranks fourth because the profit rebound is real but leverage and capex consume a meaningful part of it. CNRU has the strongest growth/sector-diversification role but its price already discounts a good deal of that growth. NVTK has strategic LNG assets but the current operating/cash trend and imminent EU market transition make the thesis more conditional.
 
-**No name is classified as rejected on business quality alone.** SBER and TATN are the only two that pass the preliminary fundamental valuation screen as potentially investable at current prices. This is not a statement that they should be bought immediately: the 5/20/60 tactical entry check is not present in the RS/Ridge report and remains unconfirmed. LKOH, SIBN, CNRU and NVTK remain watchlist-only pending their named evidence gates.
+**No name is classified as rejected on business quality alone.** SBER and TATN are the only two that pass the combined preliminary business-quality, valuation and evidence gate as potentially investable at current prices. This is not a statement that they should be bought immediately: the 5/20/60 tactical entry check is not present in the RS/Ridge report and remains unconfirmed. LKOH, SIBN, CNRU and NVTK remain watchlist-only pending their named evidence gates.
 
 ## 6. Cross-company conclusions
 
