@@ -4,16 +4,29 @@ Updated: 2026-12-29
 
 This file is the canonical quick-read state for the Portfolio Agent. Historical rationale belongs in `decisions/`; the project chronology belongs in `docs/JOURNAL.md`.
 
-## Owner-approved real portfolio
+## Owner-approved target portfolio (2026-12-29)
 
-| Instrument | Weight |
+| Instrument | Target weight |
 |---|---:|
 | SBMM | 76% |
 | SBCN | 21% |
 | SBCB | 3% |
 | **Total** | **100%** |
 
-Status: owner-approved portfolio definition recorded on 2026-12-29. This is not an order or evidence of broker execution. Do not infer a later change unless a newer owner-approved decision is recorded.
+This is the approved target structure, not the executed portfolio.
+
+## Latest owner-reported actual execution (2026-12-29)
+
+| Instrument | Actual weight |
+|---|---:|
+| SBMM | 79% |
+| SBCN | 21% |
+| SBCB | 0% |
+| **Total** | **100%** |
+
+Execution facts supplied by the owner: the full 21% SBCN target was filled; the 3% SBCB limit order was not filled. The unfilled SBCB allocation remains in SBMM. This 79/21/0 split is the current owner-reported actual portfolio for daily reasoning until superseded by a newer execution update. It is not independently verified against broker records or the local ledger.
+
+The reported daily portfolio result is 0% (owner-supplied; calculation basis and ledger reconciliation not independently verified).
 
 ## Model/test portfolio
 
