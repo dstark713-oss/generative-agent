@@ -356,7 +356,7 @@ def _summaries(
     scores: pd.DataFrame, joint: pd.DataFrame, split: str,
     origin_step: int, reps: int, seed: int,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    selected = scores[scores.split == split]
+    selected = scores[scores["split"] == split]
     rows = []
     for h in HORIZONS:
         for sid in SERIES:
@@ -395,7 +395,7 @@ def _summaries(
         summary.loc[mask, "p_holm"] = _holm(summary.loc[mask, "p_value"].tolist())
 
     joint_rows = []
-    js = joint[joint.split == split]
+    js = joint[joint["split"] == split]
     for h in HORIZONS:
         part = js[js.horizon == h]
         for metric in ("energy_score", "variogram_score"):
@@ -477,8 +477,8 @@ def _report(
     calibration: pd.DataFrame, path_marginal: pd.DataFrame, path_joint: pd.DataFrame,
     run_config: dict[str, Any], timestamp: str,
 ) -> str:
-    dev_origins = origins[origins.split == "development"]
-    sealed_origins = origins[origins.split == "sealed"]
+    dev_origins = origins[origins["split"] == "development"]
+    sealed_origins = origins[origins["split"] == "sealed"]
     ranges = origins.groupby("split", as_index=False).agg(
         origins=("origin_date", "count"), first_origin=("origin_date", "min"),
         last_origin=("origin_date", "max"), first_target_end=("target_end_240", "min"),
@@ -503,7 +503,7 @@ def _report(
     lines.extend([f"- {p}: {h}" for p, h in hashes.items()])
     lines += [
         "", "## Walk-forward chronology", "",
-        f"- Eligible origins: {len(origins)}; development: {len(dev_origins)}; purged: {int((origins.split == 'purged').sum())}; sealed: {len(sealed_origins)}.",
+        f"- Eligible origins: {len(origins)}; development: {len(dev_origins)}; purged: {int((origins["split"] == 'purged').sum())}; sealed: {len(sealed_origins)}.",
         f"- Origins every {run_config['origin_step']} common observations. Sealed period is the latest 20% of eligible origins.",
         "- Purge: at least 240 common observations between development and sealed periods.",
         "- At origin t, bootstrap history ends at t. All bridge quantile archives contain only windows ending on/before t. Realized target is t+1 through t+h.", "",
@@ -653,10 +653,10 @@ def run(
     path_marginal, path_joint = pd.DataFrame(path_rows), pd.DataFrame(path_joint_rows)
     dev_summary, dev_joint = _summaries(scores, joint_scores, "development", origin_step, bootstrap_reps, seed)
     sealed_summary, sealed_joint = _summaries(scores, joint_scores, "sealed", origin_step, bootstrap_reps, seed)
-    calibration = _calibration(scores[scores.split == "sealed"])
+    calibration = _calibration(scores[scores["split"] == "sealed"])
     path_marginal_summary, path_joint_summary = _path_summaries(
-        path_marginal[path_marginal.split == "sealed"],
-        path_joint[path_joint.split == "sealed"],
+        path_marginal[path_marginal["split"] == "sealed"],
+        path_joint[path_joint["split"] == "sealed"],
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
