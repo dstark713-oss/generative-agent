@@ -224,6 +224,11 @@ def generate_scenario_ensemble(
     cursor = 0
     for scenario, count in zip(scenarios, counts, strict=True):
         scenario_count = int(count)
+        # Zero-probability scenarios intentionally receive zero paths. Do not
+        # pass n_paths=0 into moving_block_bootstrap, whose public contract
+        # correctly requires a positive path count.
+        if scenario_count == 0:
+            continue
         raw_scenario = moving_block_bootstrap(
             panel, scenario_count, horizon, block_length, rng,
             chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
