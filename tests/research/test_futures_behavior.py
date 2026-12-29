@@ -8,7 +8,7 @@ from generative_agent.research.futures_behavior import enrich, _window_rows, _da
 def sample_frame() -> pd.DataFrame:
     return pd.DataFrame({
         "TRADEDATE": pd.date_range("2026-01-01", periods=6, freq="B"),
-        "SECID": ["IMOEXF"] * 5,
+        "SECID": ["IMOEXF"] * 6,
         "OPEN": [100, 101, 102, 101, 103, 104],
         "HIGH": [101, 102, 103, 102, 104, 105],
         "LOW": [99, 100, 101, 100, 102, 103],
