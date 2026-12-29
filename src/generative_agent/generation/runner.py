@@ -78,6 +78,13 @@ def validate_probability_input(payload: dict[str, Any], schema_path: Path) -> li
         baseline_ids = {"imoex", "mcftr", "rgbi", "rgb_itr", "cny_rub", "gold_rub"}
         if not baseline_ids.issubset(set(ids)):
             messages.append("v1 universe must include baseline series: " + ", ".join(sorted(baseline_ids)))
+        fixed_baseline_ids = {"mcftr", "rgb_itr", "cny_rub", "gold_rub"}
+        missing_baseline_paths = sorted(fixed_baseline_ids - set(forecasted_series))
+        if missing_baseline_paths:
+            messages.append(
+                "v1 scenario paths must include every fixed-baseline series; missing: "
+                + ", ".join(missing_baseline_paths)
+            )
         variants = payload.get("portfolio_variants", [])
         variant_ids = [item["portfolio_id"] for item in variants]
         if len(variant_ids) != len(set(variant_ids)) or "baseline_25" in variant_ids:

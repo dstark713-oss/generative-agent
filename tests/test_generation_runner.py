@@ -57,6 +57,14 @@ def test_probability_input_v1_rejects_diagnostic_only_series_in_portfolio_weight
     assert any("without scenario paths" in message and "imoex" in message for message in errors)
 
 
+def test_probability_input_v1_requires_scenario_paths_for_fixed_baseline():
+    data = _payload()
+    for scenario in data["scenarios"]:
+        scenario["paths"] = [item for item in scenario["paths"] if item["series_id"] != "gold_rub"]
+    errors = validate_probability_input(data, ROOT / "schemas/probability_input/v1.schema.json")
+    assert any("fixed-baseline series" in message and "gold_rub" in message for message in errors)
+
+
 def test_probability_input_v1_rejects_duplicate_scenario_ids():
     data = _payload()
     data["scenarios"][1]["scenario_id"] = "base"
