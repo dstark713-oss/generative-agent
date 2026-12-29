@@ -137,9 +137,9 @@ def _md(frame: pd.DataFrame) -> str:
         "| " + " | ".join(["---"] * len(headers)) + " |",
     ]
     for row in view.itertuples(index=False, name=None):
-        values = [str(value).replace("|", "\\|").replace("\\n", " ") for value in row]
+        values = [str(value).replace("|", "\\|").replace("\n", " ") for value in row]
         lines.append("| " + " | ".join(values) + " |")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def build_report(
@@ -148,7 +148,7 @@ def build_report(
     relationships: pd.DataFrame,
     run_timestamp: str,
 ) -> str:
-    return "\\n".join([
+    return "\n".join([
         "# MOEX Futures Behaviour — Descriptive Report",
         "",
         f"**Run timestamp (UTC):** {run_timestamp}  ",
