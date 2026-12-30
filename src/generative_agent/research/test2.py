@@ -710,7 +710,7 @@ def run(root: Path, config_path: Path) -> Path:
             "pit_cvm": pit_diag["statistic"], "pit_p_raw": pit_diag["p_raw"],
             "berkowitz_lr": berk["lr_statistic"], "berkowitz_lr_p": berk["lr_p"],
             "berkowitz_bootstrap_p_raw": berk["bootstrap_p"],
-            "ljung_box_q": berk.get("ljung_box_q"), "ljung_box_p": berk.get("ljung_box_p"),
+            "ljung_box_q": berk.get("ljung_box_q_lag10"), "ljung_box_p": berk.get("ljung_box_p"),
             "q05_observed": q05_diag["observed"], "q05_ci_low": q05_diag["ci_low"],
             "q05_ci_high": q05_diag["ci_high"], "q05_p_raw": q05_diag["p_raw"],
             "q05_events": int(group.q05_hit.sum()),
@@ -752,7 +752,13 @@ def run(root: Path, config_path: Path) -> Path:
         pbo_match = next((x for x in pbo_rows if x["series"] == row["series"] and x["horizon"] == row["horizon"]), None)
         pbo_ok = pbo_match is not None and pbo_match.get("status") == "ESTIMATED"
         row["pbo"] = pbo_match.get("pbo") if pbo_match else None
-        row["go_eligible"] = bool(row["score_gate"] and row["calibration_status"] == "ABSOLUTELY_PASSING" and pbo_ok)
+        row["sensitivity_gate"] = all(
+            row.get(f"block_{int(v)}_ci_low") is not None
+            and row.get(f"block_{int(v)}_ci_low") > 0
+            for v in cfg["origin_bootstrap_block_lengths"]
+            if int(v) != int(cfg["primary_origin_bootstrap_block"]))
+        row["go_eligible"] = bool(row["score_gate"] and row["sensitivity_gate"]
+            and row["calibration_status"] == "ABSOLUTELY_PASSING" and pbo_ok)
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
