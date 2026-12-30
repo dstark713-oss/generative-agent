@@ -7,7 +7,7 @@
 
 This repository is a reproducible research environment for financial time series. Its purpose is to investigate data properties, formulate falsifiable hypotheses, test statistical models and evaluate predictive distributions against future realized observations.
 
-It is not a portfolio decision system, production forecast service, broker, trading bot or LLM probability generator.
+It is not a production forecast service, broker, trading bot or LLM probability generator.
 
 ## 2. Research lifecycle
 

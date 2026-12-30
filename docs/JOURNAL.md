@@ -612,7 +612,7 @@ The full historical report is preserved at `docs/research/GENERATOR_WF_TEST1_REP
 ## 2026-12-30 — Research Only reset and plain MBB absolute validation implemented
 
 **Research Only reset**
-- Removed the production path-generation service, scenario and daily operational wrappers, Probability Input JSON schemas/examples/vintages, and obsolete operational documentation.
+- Removed the production path-generation service, scenario and daily operational wrappers, legacy JSON input schemas/examples/vintages, and obsolete operational documentation.
 - Removed obsolete multi-role memory. `llm_memory/` now defines one Research Only role.
 - Removed obsolete operational decision records from the journal and learning taxonomy.
 - Preserved frozen data foundations, EDA, PIT Panel, Regimes & Tails, Scale & Shape, Stage 4, futures research and the historical bridge-comparison report.
