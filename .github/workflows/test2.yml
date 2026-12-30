@@ -10,6 +10,10 @@ on:
       - "config/research/test2.yaml"
   workflow_dispatch:
 
+concurrency:
+  group: test2-focused-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test2-synthetic:
     runs-on: ubuntu-latest
