@@ -11,6 +11,8 @@ from generative_agent.research.test2 import (
     _feature_state_init,
     _feature_state_matrix,
     _feature_state_update,
+    _reg_params,
+    simulate_regression,
     holm,
     pbo_cscv,
     pinball,
@@ -102,4 +104,42 @@ def test_training_feature_alignment_is_strictly_lagged() -> None:
     features, targets = training_matrix(history, True)
     assert np.allclose(features[0], feature_vector(history[:240], True), rtol=2e-5, atol=1e-7)
     assert np.allclose(features[-1], feature_vector(history[:-1], True), rtol=2e-5, atol=1e-7)
+    assert np.array_equal(targets, history[240:])
+
+
+
+def test_numba_regression_path_matches_reference_pathwise_recursion() -> None:
+    rng = np.random.default_rng(2029)
+    history = rng.standard_t(7, size=500) * .01
+    p = 10
+    model = {
+        "coef": rng.normal(0.0, 0.015, size=3*p),
+        "x_mean": np.zeros(p-1),
+        "x_scale": np.ones(p-1),
+        "include_tail": True,
+        "p": p,
+    }
+    n_paths, horizon, seed = 12, 5, 9917
+    actual = simulate_regression(model, history, n_paths, horizon, seed)
+
+    reference_rng = np.random.default_rng(seed)
+    state = _feature_state_init(history, n_paths, horizon)
+    expected = np.empty((n_paths, horizon), dtype=np.float32)
+    for step in range(horizon):
+        features = _feature_state_matrix(state, True)
+        sigma, lam, nu = _reg_params(model, features)
+        draw = sigma * fs_rvs(reference_rng, lam, nu)
+        expected[:, step] = draw.astype(np.float32)
+        _feature_state_update(state, draw)
+    assert np.allclose(actual, expected, rtol=2e-6, atol=1e-8)
+
+
+def test_numba_training_matrix_matches_causal_feature_reference() -> None:
+    rng = np.random.default_rng(2030)
+    history = rng.standard_t(6, size=430) * .01
+    features, targets = training_matrix(history, True)
+    for index in (0, 1, 37, len(features)-1):
+        end = 240 + index
+        expected = feature_vector(history[:end], True)
+        assert np.allclose(features[index], expected, rtol=2e-5, atol=1e-7)
     assert np.array_equal(targets, history[240:])
