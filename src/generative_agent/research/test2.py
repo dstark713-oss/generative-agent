@@ -714,10 +714,17 @@ def run(root: Path, config_path: Path) -> Path:
                             int(cfg["optimizer_maxiter"]), float(cfg["optimizer_ftol"]))
                         paths = simulate_regression(fitted, series_history, n_paths, max_h,
                                                      seed0 + j*1009 + len(name))
-                    ledger.append({"origin": origin, "series": sid, "candidate": name,
+                    if kind == "egarch":
+                        parameter_record = {"theta": fitted["theta"].tolist(),
+                                            "last_logv": fitted["last_logv"]}
+                    else:
+                        parameter_record = {"coef": fitted["coef"].tolist(),
+                            "x_mean": fitted["x_mean"].tolist(), "x_scale": fitted["x_scale"].tolist(),
+                            "include_tail": fitted["include_tail"], "ridge": ridge}
+                    ledger.append({"origin": origin, "split": split, "series": sid, "candidate": name,
                         "status": "FIT_OK" if fitted["converged"] else "OPTIMIZER_WARNING",
                         "converged": fitted["converged"], "message": fitted["message"],
-                        "n_train": fitted["n_train"]})
+                        "n_train": fitted["n_train"], "parameters": json.dumps(parameter_record)})
                     for h in HORIZONS:
                         ensemble = np.sum(paths[:, :h], axis=1)
                         actual = float(np.sum(y[:h]))
@@ -733,9 +740,9 @@ def run(root: Path, config_path: Path) -> Path:
                             "q50_loss": pinball(actual, float(q50), .50),
                             "q95_loss": pinball(actual, float(q95), .95)})
                 except Exception as exc:
-                    ledger.append({"origin": origin, "series": sid, "candidate": name,
+                    ledger.append({"origin": origin, "split": split, "series": sid, "candidate": name,
                         "status": "FIT_FAILED", "converged": False,
-                        "message": f"{type(exc).__name__}: {exc}", "n_train": None})
+                        "message": f"{type(exc).__name__}: {exc}", "n_train": None, "parameters": None})
         checkpoint_payload = {"records": records[record_start:], "ledger": ledger[ledger_start:]}
         temporary = checkpoint.with_suffix(".tmp")
         temporary.write_text(json.dumps(checkpoint_payload), encoding="utf-8")
