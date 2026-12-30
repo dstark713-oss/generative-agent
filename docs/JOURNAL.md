@@ -690,7 +690,7 @@ The absolute-validation evidence supports this boundary: development primary cal
 
 **Owner decisions**
 - Candidate A: EGARCH(1,1) with standardized skewed Student-t innovations, both leverage-disabled and leverage-enabled.
-- Candidate B: regularized distributional regression, independently evaluated with volatility-only and volatility-plus-tail/asymmetry features at ridge penalties 0.1 and 1.0.
+- Candidate B: regularized distributional regression, independently evaluated with volatility-only and volatility-plus-tail/asymmetry features at three log-spaced ridge penalties 0.03, 0.3 and 3.0. The standalone registry therefore contains eight candidates total.
 - No directional or cross-market predictors in this experiment. Cross-market interaction remains a separate research stage.
 - Evaluate conditional marginal distributions only. No copula or joint-dependence requirement.
 - Integration C is a second-pass gate only after at least one A and one B candidate independently pass absolute calibration.
@@ -706,7 +706,7 @@ The absolute-validation evidence supports this boundary: development primary cal
 - Added `config/research/test2.yaml`, `src/generative_agent/research/test2.py`, `scripts/research/run_test2.py` and focused synthetic tests in `tests/research/test_test2.py`.
 - A uses a standardized Fernández-Steel skewed Student-t likelihood and EGARCH recursion, with leverage as a predeclared toggle.
 - B estimates conditional scale, skewness and degrees of freedom by ridge-regularized distributional likelihood. Simulated paths recursively update causal features; no point forecasts are interpolated into paths.
-- Candidate comparison uses paired origin-block bootstrap CRPS improvements, a 2% practical threshold and Holm correction across all six candidates × four series for each primary horizon. Unavailable tests occupy their predeclared family slot conservatively but remain explicitly missing.
+- Candidate comparison uses paired origin-block bootstrap CRPS improvements, a 2% practical threshold and Holm correction across all eight candidates × four series (32 slots) for each primary horizon. Unavailable tests occupy their predeclared family slot conservatively but remain explicitly missing.
 - Absolute diagnostics include randomized finite-ensemble PIT CvM, dependence-aware Berkowitz score, q05/q95 coverage intervals and secondary Ljung-Box dynamics. Tail support and fit/convergence coverage are explicit gates.
 - PBO uses CSCV over 10 contiguous development blocks, 5/5 combinations, purging at split boundaries, and separate estimates per series/horizon. PBO above 0.50 is a selection-risk warning, not automatic rejection.
 - Run artifacts are signature-scoped and local-only; origin checkpoints permit restart. Raw data and runtime outputs are not committed.
