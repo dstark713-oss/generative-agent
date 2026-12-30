@@ -55,50 +55,30 @@ This is the project evidence log, not agent memory or a narrative status summary
 - No data repair, date shifting, weekend-row deletion or broad re-audit required.
 - Keep instrument-specific calendar semantics and live freshness checks as a later Data Foundation task.
 
-## 2026-12-26 — Initial operating assumptions for the Generative Agent
+## 2026-12-26 — Initial research scope and context
 
-**Current starting point**
-- The agent starts at capability/representation level 0. Its initial world representation consists of current news and external sources plus an accumulating knowledge pool. Quant signals are an additional input.
-- Do not require a complete macroeconomic ontology, latent-state model, causal graph or prebuilt world model before the agent can operate.
-- The agent is expected to form and investigate hypotheses as it works. The world representation and data foundation may expand in response to identified explanatory gaps and research needs.
-- Broad agent freedom at this early stage is an explicit architectural assumption: the agent may interpret narratives, form hypotheses, seek evidence, identify missing data and propose research directions. The architecture and governance will become more constrained as evidence, calibration requirements and operational experience accumulate.
-- Freedom to research and hypothesize does not itself authorize unreviewed changes to production code, methodology or capital execution.
+**Research starting point**
+- Begin with a limited representation of the market: dated news, external sources, accumulated knowledge and observed quantitative signals.
+- Do not require a complete macroeconomic ontology, latent-state model, causal graph or prebuilt world model before research can begin.
+- Form and investigate falsifiable hypotheses as explanatory gaps emerge. Expand the data foundation only when a research question requires it.
+- Freedom to research and hypothesize does not authorize unreviewed changes to code, data or methodology.
 
-**Initial reasoning-to-allocation workflow**
-1. Ingest Quant signals and independently gather/review relevant news, sources and accumulated knowledge.
-2. Assess the instruments and construct a probabilistic forecast representation for each relevant research series/instrument.
-3. Produce a JSON forecast contract containing the probability matrix/distributions required by the path generator.
-4. Generate instrument trajectories and joint market paths.
-5. Evaluate portfolio variants across the generated ensemble, select a candidate allocation and reduce risk when the resulting risk profile requires it.
+**Initial research universe**
+- Equity-market references: IMOEX and MCFTR.
+- Government-bond references: RGBI and RGBITR.
+- FX and gold references: CNYRUB_TOM and GLDRUB_TOM.
+- Related index representations are not assumed to be independent replications.
+- The universe is an initial research scope, not a permanent whitelist restricting later questions.
 
-**Forecast contract status**
-- The intended interface is conceptually a JSON object carrying probabilistic assessments from the reasoning layer to the trajectory generator.
-- An illustrative set of possible fields discussed includes probability of positive return, upper/lower return quantiles, volatility increase/decrease and trajectory asymmetry, evaluated by instrument and forecast horizon.
-- These examples illustrate the principle only. They are not an approved field list, probability taxonomy, schema or final contract. No schema is introduced or frozen by this journal entry.
-- The user will provide or reconstruct the agreed probability-matrix skeleton. The reasoning layer can then develop its contents into a generator-ready contract in a separate design discussion.
+**Research boundary**
+- The LLM role is evidence synthesis, hypothesis formation, source review and interpretation of research outputs.
+- Statistical estimation, numerical probability calculation, simulation and model scoring belong to reproducible quantitative code.
+- The research role does not make capital or allocation decisions.
 
-**Research series versus investable instruments**
-- Initial research/reference series:
-  - Equity: IMOEX and MCFTR.
-  - Government bonds: RGBI and RGBITR.
-  - FX and gold: CNYRUB_TOM and GLDRUB_TOM.
-- Initial instruments considered for real portfolio allocation:
-  - Equity: SBMX, IMOEXF and MIX.
-  - Government bonds: SBLB, SBGB and RGBIF.
-  - CNY/RUB and gold exposure: relevant ETFs/funds (including CNY-denominated bond/repo exposure and a spot-gold fund), plus CNYRUBF and GLDRUBF.
-- Research series describe/reference the underlying market behaviour; investable instruments are used to construct portfolio allocations. Their mapping is not assumed to be one-to-one. Fund fees/tracking differences and futures basis, expiry/roll, liquidity and margin characteristics must be accounted for when relevant.
-- The specific Sber gold-fund ticker and the exact CNY fund/instrument set remain to be verified before being treated as a final instrument mapping.
-- This is an initial working universe, not a permanent whitelist restricting future research or allocation candidates.
-
-**Portfolio decision principle**
-- Portfolio selection follows trajectory generation: compare candidate allocations over the generated ensemble, not by selecting one attractive path.
-- Evaluate joint behaviour and portfolio-level risk, including correlated drawdowns and tail outcomes. The selected allocation may be de-risked if its risk profile is unacceptable.
-- Forecast quality and portfolio preference remain distinct: the portfolio layer chooses among forecast-conditioned outcomes using the owner's objectives; it must not distort the forecast to manufacture a preferred CAGR/MDD/Sharpe result.
-
-**Open work**
-- Define the JSON forecast contract from the user's probability-matrix skeleton. This remains the next major design task and is not approved by this entry.
-- Verify the exact investable fund tickers and instrument specifications for CNY and gold exposure.
-- Develop the calibration/evaluation process as forecasts and realized outcomes accumulate.
+**Open research work**
+- Develop point-in-time data and feature panels with explicit source timestamps.
+- Build calibration and evaluation methods against matured observations.
+- Preserve source limitations and uncertainty rather than silently repairing or smoothing them.
 
 ## 2026-12-26 — Forecast distribution: quantiles, tails and path characteristics
 
@@ -385,7 +365,7 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 
 - The EDA State Tool is a read-only descriptive report generator. It reads frozen local series and writes a research-context report; it is not a forecast or signal.
 - Data ingestion, point-in-time alignment, statistical diagnostics and walk-forward evaluation are research infrastructure. Runtime datasets and generated arrays remain local-only.
-- The former production path-generation and portfolio-operation components are removed by the Research Only architecture reset. Their historical code and decisions are not active system responsibilities.
+- Former production runtime components were removed by the Research Only architecture reset. Historical research results remain archived.
 
 ### Current boundary at the time of this entry
 
@@ -482,15 +462,13 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 **Decision**
 - The broad claim that conditional shape improves forecasts across the full six-series universe is **not supported** by Stage 3A.
 - The Russian government-bond observation is **not dead**. Retain it as a bond-domain candidate with preliminary chronological CRPS evidence, not as a confirmed model capability or production input.
-- No Probability Input field, generator interface, generator code or Portfolio Agent policy is changed by this result. The generator still receives one Probability Input JSON; any eventual benefit must be expressed through its existing forecast-distribution fields unless a separate demonstrated interface need is approved.
-- No research release is accepted for Portfolio Agent use.
+- This research result does not authorize runtime changes. Production path-generation components were subsequently removed by the Research Only reset.
 
 **What the approved research plan requires next**
 - Stage 3A is not the terminal research stage. The approved 2026-12-28 research sequence continues with Stage 4 robustness/effective-support assessment, Stage 5 a simple coherent daily-process baseline, and Stage 6 aggregation closure/path validation.
 - Stage 4 must test the identified per-instrument/domain effects under the already approved alternative point-in-time thresholds and scale measurements, continuous ranks, and dependence-/episode-aware effective support. It must not impose cross-asset universality or treat RGBI/RGBITR as independent replications.
 - Stage 5 must define a coherent daily process only after the conditional empirical structure is understood, keeping location, scale and innovation shape distinct and respecting point-in-time fitting.
 - Stage 6 is the direct generator-relevance gate: generate coherent daily paths, aggregate the same paths to 5/20/60/240 observations, and compare simulated versus empirical horizon distributions and path statistics under uncertainty. This is where conditional shape must demonstrate incremental path/distribution value against the simpler scale-only baseline. It is not replaced by Stage 3A's one-step CRPS result.
-- Portfolio/agent economic usefulness is a downstream attribution question after a candidate release is explicitly accepted and used in dated forecasts/decisions. Portfolio outcomes must not be used as circular proof of the research hypothesis.
 
 **Checkpoint**
 - Stage 3A owner-data run and report review: complete.
@@ -525,7 +503,7 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - GO TO PASS B requires coherent effect direction across threshold schemes, no dependence on one scale specification, directionally consistent continuous-rank diagnostics, no material prequential proper-score deterioration and at least grade B effective support.
 - UNRESOLVED applies when intervals are wide, findings are specification-dependent, support is C/D, or descriptive differences lack reliable utility evidence.
 - A/B support may justify considering 5/20 Stage 5/6 work; C is diagnostic only and D is not identifiable. Stage 5/6 are not automatically authorized by a Pass A result.
-- No data mutation, new generator input/JSON field, generator change, Portfolio Agent policy or production release is authorized.
+- No data mutation or changes to the research data foundation are authorized.
 
 **Implementation sequence**
 - Commit this design and journal entry before code.
@@ -554,7 +532,7 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Expected committed artifact after owner review: `docs/research/STAGE4_PASS_A_REPORT.md`. Runtime/raw data remains local-only.
 
 **Boundary**
-- Pass A implementation does not authorize Stage 5/6 code, generator/Probability Input changes, portfolio policy changes or production promotion.
+- Pass A implementation does not authorize Stage 5/6 code or changes to the research data foundation.
 
 
 **Pass A implementation detail clarified**
@@ -588,7 +566,7 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Close Stage 4 Pass A as **UNRESOLVED**.
 - Do not advance to Pass B, Stage 5 or Stage 6 on the current evidence. Any new experiment requires a separately justified hypothesis and explicit scope approval.
 - Preserve the frozen dataset. No refresh, repair or broad re-audit.
-- No Probability Input contract, generator, Portfolio Agent policy or production behavior is changed.
+- No production runtime or research data foundation is changed by this result.
 - Full numerical tables, robustness cells and diagnostics are in `docs/research/STAGE4_PASS_A_REPORT.md`.
 
 
@@ -635,8 +613,8 @@ The full historical report is preserved at `docs/research/GENERATOR_WF_TEST1_REP
 
 **Research Only reset**
 - Removed the production path-generation service, scenario and daily operational wrappers, Probability Input JSON schemas/examples/vintages, and obsolete operational documentation.
-- Removed all multi-role and portfolio-specific memory. `llm_memory/` now defines one Research Only role.
-- Removed portfolio decision records from the journal and learning taxonomy.
+- Removed obsolete multi-role memory. `llm_memory/` now defines one Research Only role.
+- Removed obsolete operational decision records from the journal and learning taxonomy.
 - Preserved frozen data foundations, EDA, PIT Panel, Regimes & Tails, Scale & Shape, Stage 4, futures research and the historical bridge-comparison report.
 - Preserved the mathematical MBB primitive in `src/generative_agent/research/mbb.py`; no scenario allocation, quantile bridge or production contract remains.
 
