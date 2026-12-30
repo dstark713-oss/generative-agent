@@ -136,6 +136,16 @@ def _ewma_sigma(x: np.ndarray, half_life: int) -> float:
     return math.sqrt(max(var, 1e-12))
 
 
+def _standardized_history(x: np.ndarray) -> np.ndarray:
+    values = np.asarray(x, dtype=float)
+    out = np.zeros_like(values)
+    init = max(float(np.mean(values[:min(20, len(values))]**2)), 1e-10)
+    variance = init
+    decay = math.exp(math.log(.5)/20)
+    for i, value in enumerate(values):
+        out[i] = value / math.sqrt(max(variance, 1e-10))
+        variance = decay*variance + (1-decay)*value*value
+    return out
 def feature_vector(history: np.ndarray, include_tail: bool) -> np.ndarray:
     x = np.asarray(history, dtype=float)
     if len(x) < 240:
@@ -149,15 +159,14 @@ def feature_vector(history: np.ndarray, include_tail: bool) -> np.ndarray:
             math.log(max(v240r, 1e-10))]
     if not include_tail:
         return np.asarray(base, dtype=float)
-    z = x[-240:] / max(v20, 1e-10)
+    z = _standardized_history(x)[-240:]
     z60 = z[-60:]
     skew60 = float(pd.Series(z60).skew())
     skew240 = float(pd.Series(z).skew())
     down = float(np.mean(z60[z60 < 0] ** 2)) if np.any(z60 < 0) else 1e-10
     up = float(np.mean(z60[z60 > 0] ** 2)) if np.any(z60 > 0) else 1e-10
-    q05, q95 = np.quantile(z, [.05, .95])
-    left = float(np.mean(z <= q05))
-    right = float(np.mean(z >= q95))
+    left = float(np.mean(z < -2.0))
+    right = float(np.mean(z > 2.0))
     return np.asarray(base + [skew60, skew240, math.log((down + 1e-10) / (up + 1e-10)),
                               left - right], dtype=float)
 
