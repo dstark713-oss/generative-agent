@@ -47,7 +47,7 @@ def test_feature_vector_is_finite_and_changes_only_with_supplied_history() -> No
 
 def test_holm_step_down_is_monotone_and_preserves_missing() -> None:
     adjusted = holm([.01, .04, .03, None])
-    assert adjusted[:3] == [.03, .06, .06]
+    assert adjusted[:3] == [.04, .09, .09]
     assert adjusted[3] is None
     with_missing = holm([.01, None, .03])
     assert with_missing == [.03, None, .06]
