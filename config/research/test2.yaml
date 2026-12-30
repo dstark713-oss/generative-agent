@@ -3,20 +3,15 @@ paths: 20000
 seed: 20261230
 origin_step: 5
 minimum_history: 756
-history_window: null
 bootstrap_replicates: 2000
-simulation_chunk_size: 256
-memory_budget_mb: 1024
-optimizer_maxiter: 1200
+optimizer_maxiter: 400
 optimizer_ftol: 1.0e-9
-origin_bootstrap_block_lengths: [4, 8]
-primary_origin_bootstrap_block: 4
-pbo_blocks: 10
-pbo_in_sample_blocks: 5
-pbo_minimum_candidates: 4
 minimum_valid_fit_share: 0.95
 minimum_tail_events: 10
 practical_crps_improvement: 0.02
+pbo_blocks: 10
+pbo_in_sample_blocks: 5
+pbo_minimum_candidates: 4
 horizons: [5, 20]
 series: [mcftr, rgb_itr, cny_rub, gold_rub]
 egarch_leverage_variants: [false, true]
@@ -24,5 +19,6 @@ regression_feature_sets: [volatility, volatility_tail]
 ridge_penalties: [0.1, 1.0]
 mbb_block_length: 5
 data_config: config/research/eda.yaml
+baseline_scores: data/processed/plain_mbb_absolute/marginal_scores.parquet
 output_dir: data/processed/test2
 report: docs/research/TEST_2_REPORT.md
