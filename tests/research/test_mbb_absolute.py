@@ -186,3 +186,14 @@ def test_kupiec_handles_zero_and_all_exception_boundaries(hits):
     result = kupiec_pof(hits, nominal=0.05)
     assert np.isfinite(result["lr_uc"])
     assert 0.0 <= result["p_value"] <= 1.0
+
+
+
+def test_corrupt_origin_checkpoint_is_treated_as_cache_miss(tmp_path):
+    path = tmp_path / "block_5" / "origin_000012"
+    _save_origin_checkpoint(
+        path, "signature-a", 5, 12,
+        [{"origin_index": 12}], [{"origin_index": 12}], [{"origin_index": 12}],
+    )
+    (path / "joint.parquet").write_bytes(b"truncated")
+    assert _load_origin_checkpoint(path, "signature-a", 5, 12) is None

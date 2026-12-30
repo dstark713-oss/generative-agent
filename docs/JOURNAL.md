@@ -634,3 +634,14 @@ The full historical report is preserved at `docs/research/GENERATOR_WF_TEST1_REP
 - `479eccc`, `7c3950e` — removed obsolete operational decision references from the journal and architecture.
 
 **Status:** implementation is on `main`; synthetic execution and the owner's local-data WF run remain pending. No production service, capital workflow or model-adequacy verdict exists.
+
+
+## 2026-12-30 — Plain MBB WF boundary fix and resumable checkpoints
+
+The first local execution completed all 247 origins but failed during tail-diagnostic aggregation. The defect was in the Bernoulli log-likelihood boundary handling shared by Kupiec and Christoffersen tests: using machine `tiny` as an epsilon did not keep `1 - epsilon` below one in floating-point arithmetic, so `log1p(-1)` raised a domain error when an empirical transition probability was exactly one.
+
+The likelihood now handles exact zero/one MLE probabilities directly, omitting zero-count terms and returning the correct finite boundary likelihood. Synthetic cases cover all-zero/all-one exceptions, alternating exceptions and isolated first/last exceptions.
+
+The WF runner now writes an atomic per-origin checkpoint containing marginal, joint and dependence score rows. Cache identity includes source/data/config hashes and run parameters. Matching completed origins are reused after restart; incomplete or unreadable checkpoints are treated as cache misses. The large temporary path ensemble remains separate and is not retained as a checkpoint.
+
+The failed pre-cache execution cannot be recovered: its origin results existed only in process memory and were lost when aggregation raised. The first run with this implementation must therefore calculate the origins once more. Subsequent interruptions resume from the last completed origin. No local tests or empirical rerun are claimed by this commit.
