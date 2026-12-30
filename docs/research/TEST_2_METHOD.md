@@ -9,7 +9,7 @@ Does a feature-conditioned statistical model improve the out-of-sample predictiv
 
 A — EGARCH(1,1) with standardized Fernández-Steel skewed Student-t innovations. Two predeclared variants: leverage disabled and enabled. Leverage is tested, not assumed from unconditional skewness.
 
-B — regularized distributional regression. It estimates conditional scale, skewness and tail thickness, not merely a conditional mean or quantile points. Four predeclared configurations: volatility-only versus volatility-plus-tail/asymmetry features, each with ridge penalties 0.1 and 1.0.
+B — regularized distributional regression. It estimates conditional scale, skewness and tail thickness, not merely a conditional mean or quantile points. Six predeclared configurations: volatility-only versus volatility-plus-tail/asymmetry features, each with ridge penalties 0.03, 0.3 and 3.0.
 
 C — integration is a gated second pass, not part of the initial A/B run. Only if at least one A and one B configuration independently receive ABSOLUTELY_PASSING on the initial run do we implement and run C. EGARCH supplies conditional scale; regression supplies conditional skewness and tail thickness of standardized innovations. C must beat the best eligible standalone model, not merely MBB. A failed component cannot be rescued by integration. Because the historical sealed segment has already been inspected, any C result on this dataset remains exploratory; independent confirmation requires future observations.
 
@@ -54,10 +54,12 @@ The tail/asymmetry group is an ablation, not a mandatory assumption. No return-s
 
 | ID | Features | Ridge penalty |
 | --- | --- | ---: |
-| B-V-01 | V | 0.1 |
-| B-V-10 | V | 1.0 |
-| B-VT-01 | V + T | 0.1 |
-| B-VT-10 | V + T | 1.0 |
+| B-V-003 | V | 0.03 |
+| B-V-03 | V | 0.3 |
+| B-V-30 | V | 3.0 |
+| B-VT-003 | V + T | 0.03 |
+| B-VT-03 | V + T | 0.3 |
+| B-VT-30 | V + T | 3.0 |
 
 Feature standardization is fitted on each origin's training history only. The regularizer applies to slopes, not intercepts. Hyperparameters are fixed; no post-result grid expansion is allowed.
 
@@ -124,7 +126,7 @@ Non-rejection alone is not proof of calibration. If support or uncertainty preve
 
 Multiplicity covers the complete candidate search, not just the final winner.
 
-- Freeze the registry before execution: both A variants and all four B configurations. Add C only under its predeclared eligibility gate.
+- Freeze the registry before execution: both A variants and all six B configurations. Add C only under its predeclared eligibility gate.
 - Maintain an immutable ledger of every attempted configuration, fit failure, feature set, penalty, optimizer status, run signature and score availability.
 - For each primary horizon, the paired candidate-versus-MBB CRPS improvement family includes every registered candidate × every series. Apply Holm step-down correction across the full family. Do not split families after observing results.
 - Calibration families are corrected across every registered candidate × series × primary horizon for each diagnostic family: PIT CvM, Berkowitz score, q05 coverage and q95 coverage. Candidate failures remain visible and are not treated as non-significant tests.
