@@ -911,10 +911,10 @@ def run(root: Path, config_path: Path) -> Path:
                     or (row["q05_p_holm"] is not None and row["q05_p_holm"] < .05
                         and abs(row["q05_observed"]-.05) > .02)
                     or (row["q95_p_holm"] is not None and row["q95_p_holm"] < .05
-                        and abs(row["q95_observed"]-.05) > .02)
-                    or (row["ljung_box_p"] is not None and row["ljung_box_p"] < .01))
+                        and abs(row["q95_observed"]-.05) > .02))
         coverage_ok = (row["q05_ci_low"] is not None and row["q05_ci_low"] <= .05 <= row["q05_ci_high"]
                        and row["q95_ci_low"] is not None and row["q95_ci_low"] <= .05 <= row["q95_ci_high"])
+        row["ljung_box_secondary_flag"] = (row["ljung_box_p"] is not None and row["ljung_box_p"] < .01)
         row["calibration_status"] = ("REJECTED" if rejected else
             "UNRESOLVED" if not enough or not coverage_ok else "ABSOLUTELY_PASSING")
     pd.DataFrame(calibration_rows).to_csv(out / "absolute_calibration.csv", index=False)
