@@ -731,6 +731,14 @@ The absolute-validation evidence supports this boundary: development primary cal
 
 ### Test 2 runtime optimization
 
+### Test 2A — optimizer audit opened
+
+- The first local Test 2A report shows only roughly 20–55% convergence across candidate/series combinations, below the frozen 95% fit/convergence gate. PBO has no eligible candidate support; integration C remains closed.
+- Opened a read-only optimizer/estimation audit in `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. Scope covers ledger census, optimizer telemetry, A/B likelihood and parameterization, numerical checks, and the influence of non-converged fits that nevertheless generated forecast scores.
+- No dataset, model, optimizer settings, thresholds, candidate registry or sealed-sample usage changed as part of opening the audit.
+- Decision: do not launch a second WF before the estimator audit. A corrected rerun of the first WF is required if a material implementation correction changes estimates or scores. A genuinely independent second WF is considered only after the corrected first run passes and choices are frozen, preferably on future unseen observations. The previously inspected sealed segment is not independent confirmation.
+
+
 - Replaced Python loops in EGARCH and distributional-regression likelihood evaluations with Numba-compiled kernels. The EGARCH centering quadrature remains unchanged.
 - Compiled the causal regression training-matrix builder and pathwise conditional-parameter/state updates.
 - Regression training matrices are built once per feature set and reused across the three ridge penalties. Initial 240-observation path state is computed once per origin × series and reused across regression candidates.
