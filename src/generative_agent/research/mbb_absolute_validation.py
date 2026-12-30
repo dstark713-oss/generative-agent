@@ -964,7 +964,7 @@ def main() -> int:
         bootstrap_reps=args.bootstrap_reps or int(cfg["bootstrap_replicates"]),
         chunk_size=args.chunk_size or int(cfg["chunk_size"]),
         memory_budget_mb=args.memory_budget_mb or int(cfg["memory_budget_mb"]),
-        history_window=args.history_window,
+        history_window=args.history_window if args.history_window is not None else cfg.get("history_window"),
     )
     for name, path in outputs.items():
         print(f"{name}: {path}")
