@@ -550,6 +550,9 @@ def run(root: Path, config_path: Path) -> Path:
     data_files = [root / data_cfg["data_dir"] / f"{sid}_candles.parquet" for sid in SERIES]
     input_hashes = {str(path): _sha256_file(path) for path in data_files}
     input_hashes[str(baseline_path)] = _sha256_file(baseline_path)
+    input_hashes[str(manifest_path)] = _sha256_file(manifest_path)
+    universe_path = root / data_cfg["universe_path"]
+    input_hashes[str(universe_path)] = _sha256_file(universe_path)
     input_hashes[str(root / cfg["data_config"])] = _sha256_file(root / cfg["data_config"])
     input_hashes[str(config_path)] = _sha256_file(config_path)
     input_hashes[str(Path(__file__).resolve())] = _sha256_file(Path(__file__).resolve())
