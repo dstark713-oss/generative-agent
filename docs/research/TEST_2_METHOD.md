@@ -100,7 +100,7 @@ Use the eligible EGARCH scale recursion and eligible regression shape equations.
 
 ## 6. Baseline and primary scores
 
-The control is the exact fixed Plain MBB implementation from Test 1, generation block length 5 and identical origin/seed/path-count conventions. Extract corresponding marginal path distributions; do not construct a new or easier baseline.
+The control is the exact fixed Plain MBB implementation from Test 1, generation block length 5 and 20,000 paths. Reuse its saved per-origin marginal scores at data/processed/plain_mbb_absolute/marginal_scores.parquet and validate the origin/split map against origin_manifest.csv. Do not regenerate a superficially similar baseline or construct an easier control.
 
 Primary score: marginal CRPS for cumulative log return at horizons 5 and 20. Lower is better. Report paired per-origin CRPS differences and dependence-aware origin-block-bootstrap 95% intervals.
 
@@ -137,7 +137,7 @@ Multiplicity covers the complete candidate search, not just the final winner.
 
 PBO is computed on the complete candidate score matrix using development origins only. It is a selection-bias diagnostic, not a substitute for chronological walk-forward evaluation, multiplicity correction or absolute calibration.
 
-- Use combinatorially symmetric cross-validation over 10 contiguous, approximately equal-sized development-origin blocks, with 5 blocks assigned in-sample and the complementary 5 out-of-sample.
+- Use combinatorially symmetric cross-validation over 10 contiguous, approximately equal-sized development-origin blocks, with 5 blocks assigned in-sample and the complementary 5 out-of-sample. At every boundary where adjacent blocks are assigned to different sides, purge the overlapping-origin margin implied by the forecast horizon.
 - Preserve within-block chronological order. Purge boundary observations where target windows overlap across adjacent train/test block boundaries; record retained counts for every split.
 - In each split, select the candidate with the lowest mean CRPS in-sample. Rank that candidate's mean CRPS among all candidates on complementary blocks.
 - PBO is the fraction of splits where the in-sample winner ranks below the out-of-sample median (worse than median). Report full rank/logit distribution, valid split count and candidate count.
@@ -167,3 +167,13 @@ No candidate is promoted using the inspected sealed segment. Independent confirm
 - Local-only forecasts, candidate ledger and checkpoints: data/processed/test2/.
 
 The run signature includes data/config/code hashes, candidate registry, feature definitions, optimizer settings, simulation count, seeds, origin schedule, score schema and model version. Raw data, arrays, runtime CSVs and checkpoints are never committed. The frozen dataset is read-only.
+
+
+## 12. Literature and methodological references
+
+- Nelson, D. B. (1991). Conditional Heteroskedasticity in Asset Returns: A New Approach. *Econometrica*, 59(2), 347–370. https://doi.org/10.2307/2938260
+- Harvey, A. C., & Sucarrat, G. (2014). EGARCH models with fat tails, skewness and leverage. *Computational Statistics & Data Analysis*, 76, 320–337. https://doi.org/10.1016/j.csda.2013.09.022
+- Jondeau, E., & Rockinger, M. (2003). Conditional volatility, skewness, and kurtosis: existence, persistence, and comovements. *Journal of Economic Dynamics and Control*, 27(10), 1699–1737. https://doi.org/10.1016/S0165-1889(02)00079-9
+- Rigby, R. A., & Stasinopoulos, D. M. (2005). Generalized additive models for location, scale and shape. *Journal of the Royal Statistical Society: Series C*, 54(3), 507–554. https://doi.org/10.1111/j.1467-9876.2005.00510.x
+- Bailey, D. H., Borwein, J. M., López de Prado, M., & Zhu, Q. J. (2017). The Probability of Backtest Overfitting. *Journal of Computational Finance*, 20(4), 39–69. https://doi.org/10.21314/JCF.2016.322
+- Holm, S. (1979). A Simple Sequentially Rejective Multiple Test Procedure. *Scandinavian Journal of Statistics*, 6(2), 65–70.
