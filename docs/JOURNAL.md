@@ -747,3 +747,12 @@ The absolute-validation evidence supports this boundary: development primary cal
 - Added numerical-equivalence tests for both likelihood objectives, training features and recursive path generation. Added per-candidate fit/simulation timing to the local candidate ledger.
 - Model version incremented to 2 so checkpoints from the pre-optimization implementation cannot be reused. Numba kernels and dependency metadata are included in the run signature.
 - CI is still pending. No runtime speedup or empirical equivalence result is claimed until the focused workflow completes and the owner runs the frozen-data benchmark.
+
+
+### Test 2A audit scope corrected to comprehensive model-failure diagnosis
+
+- The initial optimizer-only audit scope was too narrow and did not answer the research question of why A/B failed to produce sufficiently accurate, calibrated and statistically significant forecasts.
+- Replaced it with a comprehensive audit covering evidence integrity and optimizer/estimation correctness; conceptual adequacy of A and B; point-in-time predictive information in the frozen feature groups; forecast error decomposition by scale, location, asymmetry, tails, dynamics, state, series and horizon; and dependence-aware power / minimum-detectable-effect analysis alongside the registered Holm families.
+- Reaffirmed the roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned and is not cancelled by the first-run failure.
+- If the second run reuses the same historical origins after fine-tuning, it is development evidence rather than independent confirmation. The previously inspected sealed segment remains exploratory.
+- No dataset, candidate registry, primary horizon, MBB baseline, optimizer acceptance gate, 2% practical threshold, multiplicity family or calibration threshold was changed by this documentation update.
