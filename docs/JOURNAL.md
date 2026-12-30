@@ -645,3 +645,17 @@ The likelihood now handles exact zero/one MLE probabilities directly, omitting z
 The WF runner now writes an atomic per-origin checkpoint containing marginal, joint and dependence score rows. Cache identity includes data/configuration hashes, the MBB primitive source hash, explicit origin-scoring/checkpoint schema versions and forecast-generation parameters. Aggregation-only settings and changes elsewhere in the validation module do not invalidate completed origins, allowing aggregation fixes to resume without regenerating forecasts. Matching completed origins are reused after restart; incomplete or unreadable checkpoints are treated as cache misses. The large temporary path ensemble remains separate and is not retained as a checkpoint.
 
 The failed pre-cache execution cannot be recovered: its origin results existed only in process memory and were lost when aggregation raised. The first run with this implementation must therefore calculate the origins once more. Subsequent interruptions resume from the last completed origin. No local tests or empirical rerun are claimed by this commit.
+
+
+
+## 2026-12-30 — Plain MBB coverage inference and aggregation/report correction
+
+The first committed absolute-validation report was reviewed against the current runner. Two implementation defects were identified:
+
+- Quantile-coverage null bootstrap samples were centered at the nominal rate rather than the observed hit rate. The corrected test centers the empirical hit process at its observed mean and compares the null bootstrap distribution with the observed deviation from nominal.
+- Constant all-zero/all-one hit sequences have a degenerate empirical block-bootstrap distribution. The runner now withholds the dependent-bootstrap p-value and interval for these cases instead of emitting the artificial minimum p-value; exact binomial intervals remain descriptive iid references.
+- Joint-distribution, dependence and joint-event summaries were outside the per-split aggregation loop and therefore only included the final split. They now run independently for development and sealed.
+- Reports now distinguish the MBB generation block length from the origin-resampling block length and include dependence and event-calibration summaries.
+- Added synthetic tests for null-sized, over-frequency and under-frequency hit processes, degenerate hit sequences and invalid inputs.
+
+This is an aggregation/inference/reporting correction only. Per-origin forecast generation and scoring are unchanged; origin-scoring and checkpoint schema versions remain unchanged. The owner should rerun the report generator with identical data/config/forecast parameters. Matching cached per-origin records should be loaded, so the 247 origins should not be regenerated. The prior report is marked superseded until that corrected aggregation run is pushed. No local test or empirical rerun is claimed here.
