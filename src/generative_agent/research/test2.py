@@ -582,38 +582,53 @@ def run(root: Path, config_path: Path) -> Path:
         base = group[group.candidate == "MBB"].set_index("origin").crps
         candidates = sorted(set(group.candidate) - {"MBB"})
         score_cols = []
+        expected_dev_n = int((np.asarray(list(split_map.values())) == "development").sum())
+        minimum_fit_n = int(math.ceil(expected_dev_n * float(cfg["minimum_valid_fit_share"])))
         for candidate in candidates:
-            vals = group[group.candidate == candidate].set_index("origin").crps
+            cgroup = group[group.candidate == candidate]
+            vals = cgroup.set_index("origin").crps
             common = base.index.intersection(vals.index)
             if len(common) < 30:
                 continue
-            score_cols.append((candidate, vals.loc[common], base.loc[common]))
-        if len(score_cols) >= 4:
-            common_idx = score_cols[0][1].index
-            for item in score_cols[1:]:
+            fit_coverage = len(common) / max(expected_dev_n, 1)
+            convergence_share = float(cgroup.set_index("origin").reindex(common).fit_converged.mean())
+            score_cols.append((candidate, vals.loc[common], base.loc[common],
+                               fit_coverage, convergence_share))
+        pbo_cols = [item for item in score_cols
+                    if len(item[1]) >= minimum_fit_n
+                    and item[3] >= float(cfg["minimum_valid_fit_share"])
+                    and item[4] >= float(cfg["minimum_valid_fit_share"])]
+        if len(pbo_cols) >= int(cfg["pbo_minimum_candidates"]):
+            common_idx = pbo_cols[0][1].index
+            for item in pbo_cols[1:]:
                 common_idx = common_idx.intersection(item[1].index)
             if len(common_idx) >= 40:
-                matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in score_cols])
+                matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in pbo_cols])
                 pbo = pbo_cscv(matrix, int(cfg["pbo_blocks"]), int(cfg["pbo_in_sample_blocks"]),
                                purge=max(1, int(math.ceil(int(horizon)/int(cfg["origin_step"]))) - 1))
             else:
                 pbo = {"status": "INSUFFICIENT_COMMON_ORIGINS", "pbo": None,
-                       "valid_splits": 0, "candidate_count": len(score_cols),
+                       "valid_splits": 0, "candidate_count": len(pbo_cols),
                        "common_origins": len(common_idx)}
         else:
             pbo = {"status": "INSUFFICIENT_SUPPORT", "pbo": None,
-                   "valid_splits": 0, "candidate_count": len(score_cols)}
+                   "valid_splits": 0, "candidate_count": len(pbo_cols),
+                   "nominal_candidate_count": len(candidates)}
         pbo_rows.append({"series": sid, "horizon": horizon, **pbo})
-        for candidate, vals, base_vals in score_cols:
+        for candidate, vals, base_vals, fit_coverage, convergence_share in score_cols:
             common = vals.index.intersection(base_vals.index)
             imp = (base_vals.loc[common] - vals.loc[common]).to_numpy()
             block = max(4, int(math.ceil(int(horizon)/int(cfg["origin_step"]))))
             test = paired_block_test(imp, block, int(cfg["bootstrap_replicates"]),
                 int(cfg["seed"]) + horizon*101 + len(test_rows))
             relative = float(imp.mean() / base_vals.loc[common].mean())
+            fit_gate = (len(common) >= minimum_fit_n
+                        and fit_coverage >= float(cfg["minimum_valid_fit_share"])
+                        and convergence_share >= float(cfg["minimum_valid_fit_share"]))
             test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
-                "origins": len(common), "relative_crps_improvement": relative,
-                **test})
+                "origins": len(common), "fit_coverage": fit_coverage,
+                "converged_share": convergence_share, "fit_gate": fit_gate,
+                "relative_crps_improvement": relative, **test})
     adjusted = [None] * len(test_rows)
     for horizon in HORIZONS:
         idxs = [i for i, row in enumerate(test_rows) if row["horizon"] == horizon]
@@ -624,7 +639,7 @@ def run(root: Path, config_path: Path) -> Path:
         row["p_holm"] = p_adj
         row["practical_gate"] = row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"])
         row["statistical_gate"] = p_adj is not None and p_adj < .05
-        row["score_gate"] = row["practical_gate"] and row["statistical_gate"]
+        row["score_gate"] = row["fit_gate"] and row["practical_gate"] and row["statistical_gate"]
         summaries.append(row)
     calibration_rows = []
     for (sid, horizon, candidate), group in dev.groupby(
