@@ -7,6 +7,7 @@ from generative_agent.research.test2 import (
     crps_ensemble,
     feature_vector,
     fs_logpdf,
+    fs_abs_mean,
     fs_rvs,
     _feature_state_init,
     _feature_state_matrix,
@@ -143,3 +144,43 @@ def test_numba_training_matrix_matches_causal_feature_reference() -> None:
         expected = feature_vector(history[:end], True)
         assert np.allclose(features[index], expected, rtol=2e-5, atol=1e-7)
     assert np.array_equal(targets, history[240:])
+
+
+
+def test_numba_regression_likelihood_matches_numpy_reference() -> None:
+    from generative_agent.research.test2_kernels import regression_nll
+
+    rng = np.random.default_rng(2031)
+    design = np.column_stack([np.ones(120), rng.normal(size=(120, 5))])
+    y = rng.standard_t(7, size=120) * .01
+    theta = rng.normal(0.0, .03, size=18)
+    ridge, p = .3, 6
+    bs, bl, bn = theta[:p], theta[p:2*p], theta[2*p:]
+    sigma = np.exp(np.clip(design @ bs, -12, 5))
+    lam = .95*np.tanh(design @ bl)
+    nu = 2.1+np.logaddexp(0, np.clip(design @ bn, -8, 8))
+    expected = -np.mean(fs_logpdf(y/sigma, lam, nu)-np.log(sigma))
+    expected += ridge*(np.sum(bs[1:]**2)+np.sum(bl[1:]**2)+np.sum(bn[1:]**2))
+    actual = regression_nll(design, y, theta, ridge, p)
+    assert np.isclose(actual, expected, rtol=2e-12, atol=2e-12)
+
+
+def test_numba_egarch_likelihood_matches_numpy_reference() -> None:
+    from generative_agent.research.test2_kernels import egarch_nll
+
+    rng = np.random.default_rng(2032)
+    x = rng.standard_t(7, size=180)*.01
+    theta = np.array([-5.0, .08, .90, -.04, .1, 1.4])
+    leverage = True
+    lam = .95*np.tanh(theta[4])
+    nu = 2.1+np.logaddexp(0, theta[5])
+    abs_mean = fs_abs_mean(lam, nu)
+    logv = np.empty(len(x))
+    logv[0] = np.log(max(float(np.mean(x*x)), 1e-8))
+    for i in range(1, len(x)):
+        zprev = x[i-1]/np.sqrt(np.exp(np.clip(logv[i-1], -25, 10)))
+        logv[i] = theta[0]+theta[2]*logv[i-1]+theta[1]*(abs(zprev)-abs_mean)+theta[3]*zprev
+    sigma = np.sqrt(np.exp(np.clip(logv, -25, 10)))
+    expected = -np.mean(fs_logpdf(x/sigma, lam, nu)-np.log(sigma))
+    actual = egarch_nll(x, theta, leverage, abs_mean)
+    assert np.isclose(actual, expected, rtol=2e-12, atol=2e-12)
