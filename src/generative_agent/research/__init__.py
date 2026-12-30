@@ -1,1 +1,1 @@
-"""Research tooling for Generative Agent."""
+"""Reproducible statistical research methods for financial time series."""

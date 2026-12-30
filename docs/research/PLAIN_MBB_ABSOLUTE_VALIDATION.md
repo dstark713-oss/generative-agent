@@ -75,9 +75,9 @@ Drawdown thresholds and event definitions are frozen at -10% and -20% before run
 - Main configuration: block length 5.
 - Sensitivity: 3/10/20; these are not a competition for selecting the best configuration on the inspected sealed period.
 - Additional history-window sensitivity: expanding by default, with rolling 756 and rolling 1260 available through `--history-window 756` or `--history-window 1260`. Run each configuration into a separate output/report directory.
-- Use moving-block bootstrap over forecast origins for score and calibration intervals. The origin block is max(4, ceil(horizon / origin_step)); report the resulting block size and its sensitivity.
+- Use moving-block bootstrap over forecast origins for score and calibration intervals. The origin block is max(4, ceil(horizon / origin_step)); report the resulting block size and its sensitivity. The current runner reports CRPS, q05/q50/q95 quantile-loss, FZ0 and drawdown-score intervals; joint Energy/Variogram/Brier and dependence-error intervals are also produced.
 - Block length for origin resampling must account for target overlap; predeclare the rule and report sensitivity.
-- Apply Holm correction within the primary marginal-calibration family. Secondary diagnostics are labeled and not silently promoted to primary evidence.
+- Apply Holm correction separately to PIT CvM, Berkowitz score, q05 coverage and q95 coverage families, within each chronological split and block-length configuration. Secondary diagnostics are labeled and not silently promoted to primary evidence.
 - Report origin count, effective support, event/cluster counts, intervals and multiplicity-adjusted p-values.
 
 ## 9. Interpretation and verdict
@@ -93,4 +93,4 @@ The previously inspected sealed period cannot provide independent confirmation. 
 
 ## 10. Run artifacts
 
-The runner is `scripts/research/run_plain_mbb_absolute.py`. The focused synthetic suite is `tests/research/test_mbb_absolute.py`. It writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Main block length is 5; sensitivity can be run with `--block-lengths 3,5,10,20`. The default history is expanding; rolling-window sensitivity is available with `--history-window 756` or `--history-window 1260`. Commit only the compact report and frozen method/config/code metadata.
+The runner is `scripts/research/run_plain_mbb_absolute.py`. The focused synthetic suite is `tests/research/test_mbb_absolute.py`. It writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Main block length is 5; sensitivity can be run with `--block-lengths 3,5,10,20`. The default history is expanding; rolling-window sensitivity is available with `--history-window 756` or `--history-window 1260`. Example main run: `python scripts/research/run_plain_mbb_absolute.py --paths 20000 --block-length 5 --seed 20261230 --origin-step 5 --minimum-history 756 --bootstrap-reps 1000`. Commit only the compact report and frozen method/config/code metadata.
