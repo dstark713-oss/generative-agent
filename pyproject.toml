@@ -23,7 +23,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
-performance = ["numba>=0.60"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
