@@ -146,34 +146,52 @@ def block_bootstrap_conditional_mean_ci(
 
 def quantile_coverage_test(
     hits: np.ndarray, nominal: float, block: int, reps: int, seed: int,
-) -> dict[str, float | int | None]:
-    h = np.asarray(hits, dtype=np.float64)
-    h = h[np.isfinite(h)]
+) -> dict[str, float | int | str | None]:
+    raw = np.asarray(hits, dtype=np.float64)
+    if raw.ndim != 1:
+        raise ValueError("hits must be a one-dimensional binary array")
+    h = raw[np.isfinite(raw)]
+    if np.any((h != 0.0) & (h != 1.0)):
+        raise ValueError("hits must contain only zero/one values")
+    if not 0.0 < nominal < 1.0:
+        raise ValueError("nominal coverage must be strictly between zero and one")
     n = len(h)
     if n == 0:
-        return {"n": 0, "observed": None, "ci95_low": None, "ci95_high": None, "p_value": None}
+        return {"n": 0, "observed": None, "exact_ci95_low": None,
+                "exact_ci95_high": None, "ci95_low": None, "ci95_high": None,
+                "p_value": None, "status": "INSUFFICIENT_SUPPORT"}
     observed = float(h.mean())
     exact_low, exact_high = exact_binomial_interval(int(h.sum()), n)
     if n < max(12, 4 * block) or reps < 100:
         return {"n": n, "observed": observed, "exact_ci95_low": exact_low,
                 "exact_ci95_high": exact_high, "ci95_low": None, "ci95_high": None,
-                "p_value": None}
+                "p_value": None, "status": "INSUFFICIENT_SUPPORT"}
+
     rng = np.random.default_rng(seed)
-    centered = h - nominal
     draws = np.empty(reps, dtype=np.float64)
+    for i in range(reps):
+        draws[i] = float(h[_block_indices(n, block, rng)].mean())
+
+    # Under H0, recenter at the empirical hit rate, not at the nominal rate.
+    centered = h - observed
+    if np.all(centered == 0.0):
+        # A constant sequence has no empirical block-bootstrap variation.
+        # Withhold inference rather than report the artificial minimum p-value.
+        return {"n": n, "observed": observed, "exact_ci95_low": exact_low,
+                "exact_ci95_high": exact_high, "ci95_low": None, "ci95_high": None,
+                "p_value": None, "status": "DEGENERATE_NULL_SUPPORT"}
+
     null = np.empty(reps, dtype=np.float64)
     for i in range(reps):
-        idx = _block_indices(n, block, rng)
-        draws[i] = float(h[idx].mean())
-        null[i] = float(centered[idx].mean())
+        null[i] = float(centered[_block_indices(n, block, rng)].mean())
     return {
         "n": n, "observed": observed, "exact_ci95_low": exact_low,
         "exact_ci95_high": exact_high,
         "ci95_low": float(np.quantile(draws, .025)),
         "ci95_high": float(np.quantile(draws, .975)),
         "p_value": float((1 + np.count_nonzero(np.abs(null) >= abs(observed - nominal))) / (reps + 1)),
+        "status": "ESTIMATED",
     }
-
 
 def berkowitz_diagnostics(
     transformed_pit: np.ndarray, block: int, reps: int, seed: int,
@@ -449,7 +467,7 @@ def _dependence_summary(
             s_ci = (float(np.quantile(s_draws, .025)), float(np.quantile(s_draws, .975)))
         rows.append({
             "split": str(group.split.iloc[0]), "block_length": int(group.block_length.iloc[0]),
-            "horizon": int(horizon), "series_a": series_a, "series_b": series_b,
+            "origin_block": block, "horizon": int(horizon), "series_a": series_a, "series_b": series_b,
             "origins": len(group), "forecast_pearson_mean": float(np.mean(forecast_p)),
             "realized_pearson": realized_p,
             "pearson_error": (float(np.mean(forecast_p)) - realized_p) if realized_p is not None else None,
@@ -931,12 +949,13 @@ def run(
                                                 group.forecast_es05.to_numpy()) if side == "q05" else {
                                                     "status": "NOT_APPLICABLE", "exceptions": int(hits.sum())}
                     tail_rows.append({
-                        "block_length": block_length, "split": split, "horizon": int(horizon),
+                        "block_length": block_length, "origin_block": origin_block,
+                        "split": split, "horizon": int(horizon),
                         "series": sid, "tail": side, "exceptions": int(hits.sum()),
                         "observed_rate": float(hits.mean()), "exact_ci95_low": coverage.get("exact_ci95_low"),
                         "exact_ci95_high": coverage.get("exact_ci95_high"),
                         "block_ci95_low": coverage.get("ci95_low"), "block_ci95_high": coverage.get("ci95_high"),
-                        "block_p_value": coverage.get("p_value"),
+                        "block_p_value": coverage.get("p_value"), "coverage_status": coverage.get("status"),
                         "kupiec_lr_uc": kupiec.get("lr_uc"), "kupiec_p_value": kupiec.get("p_value"),
                         "christoffersen_lr_ind": christ.get("lr_ind"),
                         "christoffersen_p_ind": christ.get("lr_ind_p_value"),
@@ -957,35 +976,37 @@ def run(
                         origin_block, bootstrap_reps, seed_base + 71,
                     )
                     event_calibration_rows.append({
-                        "block_length": block_length, "split": split, "horizon": int(horizon),
+                        "block_length": block_length, "origin_block": origin_block,
+                        "split": split, "horizon": int(horizon),
                         "series": sid, "event": threshold, **calibrated,
                     })
-        dsub = dependence[(dependence.block_length == block_length) & (dependence.split == split)]
-        if not dsub.empty:
-            dependence_summaries.append(_dependence_summary(
-                dsub, max(4, int(math.ceil(20 / origin_step))), bootstrap_reps,
-                seed + block_length * 100_003 + (10_000 if split == "sealed" else 0),
-            ))
-        jsub = joint[(joint.block_length == block_length) & (joint.split == split)]
-        for horizon, group in jsub.groupby("horizon", sort=True):
-            block = max(4, int(math.ceil(int(horizon) / origin_step)))
-            calibrated = logistic_calibration(
-                group.sort_values("origin_index").joint_tail_event.to_numpy(),
-                group.sort_values("origin_index").joint_tail_probability.to_numpy(),
-                block, bootstrap_reps, seed + block_length * 100_003 + int(horizon) * 317,
-            )
-            event_calibration_rows.append({
-                "block_length": block_length, "split": split, "horizon": int(horizon),
-                "event": "joint_standardized_5pct_downside", **calibrated,
-            })
-            block = max(4, int(math.ceil(int(horizon) / origin_step)))
-            for metric in ("energy_score", "variogram_score", "joint_tail_brier"):
-                ci = block_bootstrap_mean_ci(group[metric].to_numpy(), block, bootstrap_reps,
-                                             seed + block_length * 100_003 + int(horizon) * 313)
-                joint_summary_rows.append({
-                    "block_length": block_length, "split": split, "horizon": int(horizon),
-                    "metric": metric, **ci,
+            dsub = dependence[(dependence.block_length == block_length) & (dependence.split == split)]
+            if not dsub.empty:
+                dependence_summaries.append(_dependence_summary(
+                    dsub, max(4, int(math.ceil(20 / origin_step))), bootstrap_reps,
+                    seed + block_length * 100_003 + (10_000 if split == "sealed" else 0),
+                ))
+            jsub = joint[(joint.block_length == block_length) & (joint.split == split)]
+            for horizon, group in jsub.groupby("horizon", sort=True):
+                block = max(4, int(math.ceil(int(horizon) / origin_step)))
+                calibrated = logistic_calibration(
+                    group.sort_values("origin_index").joint_tail_event.to_numpy(),
+                    group.sort_values("origin_index").joint_tail_probability.to_numpy(),
+                    block, bootstrap_reps, seed + block_length * 100_003 + int(horizon) * 317,
+                )
+                event_calibration_rows.append({
+                    "block_length": block_length, "origin_block": block,
+                    "split": split, "horizon": int(horizon),
+                    "event": "joint_standardized_5pct_downside", **calibrated,
                 })
+                block = max(4, int(math.ceil(int(horizon) / origin_step)))
+                for metric in ("energy_score", "variogram_score", "joint_tail_brier"):
+                    ci = block_bootstrap_mean_ci(group[metric].to_numpy(), block, bootstrap_reps,
+                                                 seed + block_length * 100_003 + int(horizon) * 313)
+                    joint_summary_rows.append({
+                        "block_length": block_length, "split": split, "horizon": int(horizon),
+                        "metric": metric, "origin_block": block, **ci,
+                    })
 
     test_frame = pd.DataFrame(test_rows)
     if not test_frame.empty:
@@ -1058,14 +1079,20 @@ def run(
         "CRPS is reported as a score with origin-block-bootstrap 95% intervals. It is not treated as a null-hypothesis test and has no universal absolute pass threshold.",
         "", _format_table(summary), "",
         "## Primary calibration tests", "",
-        "PIT CvM uses a centered empirical-process moving-block bootstrap. Quantile coverage reports exact binomial intervals and origin-block intervals/tests. Berkowitz LR is reported with its asymptotic p-value; a dependence-aware block-bootstrap score test for its three PIT moment restrictions is reported separately. Holm adjustment is applied within each predeclared family, split and block length.",
+        "PIT CvM uses a centered empirical-process moving-block bootstrap. Quantile-coverage null draws are centered at the observed hit rate and tested against the nominal deviation. Constant all-zero/all-one hit sequences have no empirical block-bootstrap variation: their dependent-bootstrap p-value and interval are withheld, while exact binomial intervals remain a descriptive iid reference. Berkowitz LR is reported with its asymptotic p-value; a dependence-aware block-bootstrap score test for its three PIT moment restrictions is reported separately. Holm adjustment is applied within each predeclared family, split and MBB block length.",
         "", _format_table(test_frame[test_frame.horizon.isin(PRIMARY_HORIZONS)]), "",
         "## Tail and VaR diagnostics", "",
-        "Kupiec and Christoffersen LR tests are secondary because forecast targets overlap. Exact binomial intervals and origin-block intervals are reported alongside counts. ES is explicitly marked insufficient when fewer than 30 exceptions are observed.",
+        "Kupiec and Christoffersen LR tests are secondary because forecast targets overlap. Exact binomial intervals and origin-block intervals are reported alongside counts. Coverage bootstrap status is explicit; degenerate hit sequences do not receive artificial minimum p-values. ES is explicitly marked insufficient when fewer than 30 exceptions are observed.",
         "", _format_table(tails[tails.horizon.isin(PRIMARY_HORIZONS)]), "",
         "## Joint distribution", "",
-        "Energy Score and Variogram Score are proper joint scores with origin-block intervals. Joint-tail Brier uses a past-only 5% threshold on the standardized equal-weight four-series cumulative return.",
+        "Energy Score and Variogram Score are proper joint scores with origin-block intervals. Joint-tail Brier uses a past-only 5% threshold on the standardized equal-weight four-series cumulative return. MBB generation and origin-resampling block lengths are shown separately.",
         "", _format_table(joint_summary), "",
+        "## Cross-series dependence", "",
+        "Forecast Pearson/Spearman dependence is compared with realized cross-origin dependence. Intervals use the origin-resampling block length shown separately from the MBB generation block length.",
+        "", _format_table(dependence_summary), "",
+        "## Event calibration", "",
+        "Calibration intercept/slope and origin-block-bootstrap intervals are reported for joint downside and fixed-threshold drawdown events. Rows with insufficient event support are labeled accordingly.",
+        "", _format_table(event_calibration), "",
         "## Drawdown distribution and risk events", "",
         "Per-series maximum-drawdown CRPS and q05/q50/q95 quantile losses are included in the proper-score table. Drawdown-event Brier scores use fixed -10% and -20% thresholds declared before the run. The FZ0 score jointly evaluates q05 VaR and ES forecasts; lower is better and the score is comparative, not a universal threshold.",
         "", "## Interpretation limits", "",
