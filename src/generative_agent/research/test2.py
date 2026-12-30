@@ -689,25 +689,34 @@ def run(root: Path, config_path: Path) -> Path:
         row["score_gate"] = row["fit_gate"] and row["practical_gate"] and row["statistical_gate"]
         summaries.append(row)
     calibration_rows = []
+    expected_dev_n = int((np.asarray(list(split_map.values())) == "development").sum())
     for (sid, horizon, candidate), group in dev.groupby(
             ["series", "horizon", "candidate"], sort=True):
         group = group.sort_values("origin")
-        block = max(4, int(math.ceil(int(horizon)/int(cfg["origin_step"]))))
+        block = int(cfg["primary_origin_bootstrap_block"])
         pit_diag = _pit_cvm_diagnostic(group.pit.to_numpy(), block,
             int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+len(calibration_rows))
         q05_diag = _coverage_diagnostic(group.q05_hit.to_numpy(), .05, block,
             int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+101+len(calibration_rows))
         q95_diag = _coverage_diagnostic(group.q95_hit.to_numpy(), .05, block,
             int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+202+len(calibration_rows))
+        berk = berkowitz_diagnostic(group.pit.to_numpy(), block,
+            int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+303+len(calibration_rows))
         calibration_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
             "pit_cvm": pit_diag["statistic"], "pit_p_raw": pit_diag["p_raw"],
+            "berkowitz_lr": berk["lr_statistic"], "berkowitz_lr_p": berk["lr_p"],
+            "berkowitz_bootstrap_p_raw": berk["bootstrap_p"],
+            "ljung_box_q": berk.get("ljung_box_q"), "ljung_box_p": berk.get("ljung_box_p"),
             "q05_observed": q05_diag["observed"], "q05_ci_low": q05_diag["ci_low"],
             "q05_ci_high": q05_diag["ci_high"], "q05_p_raw": q05_diag["p_raw"],
             "q05_events": int(group.q05_hit.sum()),
             "q95_observed": q95_diag["observed"], "q95_ci_low": q95_diag["ci_low"],
             "q95_ci_high": q95_diag["ci_high"], "q95_p_raw": q95_diag["p_raw"],
-            "q95_events": int(group.q95_hit.sum()), "origins": len(group)})
+            "q95_events": int(group.q95_hit.sum()), "origins": len(group),
+            "fit_coverage": len(group)/max(expected_dev_n, 1),
+            "converged_share": float(group.fit_converged.mean())})
     for raw_col, adj_col in [("pit_p_raw", "pit_p_holm"),
+                             ("berkowitz_bootstrap_p_raw", "berkowitz_bootstrap_p_holm"),
                              ("q05_p_raw", "q05_p_holm"),
                              ("q95_p_raw", "q95_p_holm")]:
         adjusted_cal = holm([row[raw_col] for row in calibration_rows])
@@ -716,21 +725,30 @@ def run(root: Path, config_path: Path) -> Path:
     for row in calibration_rows:
         min_events = int(cfg["minimum_tail_events"])
         enough = (row["q05_events"] >= min_events and row["q95_events"] >= min_events
-                  and row["pit_p_holm"] is not None
-                  and row["q05_p_holm"] is not None and row["q95_p_holm"] is not None)
+                  and row["fit_coverage"] >= float(cfg["minimum_valid_fit_share"])
+                  and row["converged_share"] >= float(cfg["minimum_valid_fit_share"])
+                  and all(row[k] is not None for k in
+                      ("pit_p_holm", "berkowitz_bootstrap_p_holm", "q05_p_holm", "q95_p_holm")))
         rejected = ((row["pit_p_holm"] is not None and row["pit_p_holm"] < .05)
+                    or (row["berkowitz_bootstrap_p_holm"] is not None and row["berkowitz_bootstrap_p_holm"] < .05)
                     or (row["q05_p_holm"] is not None and row["q05_p_holm"] < .05
                         and abs(row["q05_observed"]-.05) > .02)
                     or (row["q95_p_holm"] is not None and row["q95_p_holm"] < .05
-                        and abs(row["q95_observed"]-.05) > .02))
+                        and abs(row["q95_observed"]-.05) > .02)
+                    or (row["ljung_box_p"] is not None and row["ljung_box_p"] < .01))
+        coverage_ok = (row["q05_ci_low"] is not None and row["q05_ci_low"] <= .05 <= row["q05_ci_high"]
+                       and row["q95_ci_low"] is not None and row["q95_ci_low"] <= .05 <= row["q95_ci_high"])
         row["calibration_status"] = ("REJECTED" if rejected else
-            "UNRESOLVED" if not enough else "NO_REJECTION_ONLY")
+            "UNRESOLVED" if not enough or not coverage_ok else "ABSOLUTELY_PASSING")
     pd.DataFrame(calibration_rows).to_csv(out / "absolute_calibration.csv", index=False)
     for row in summaries:
         match = next((x for x in calibration_rows if x["series"] == row["series"]
                       and x["horizon"] == row["horizon"] and x["candidate"] == row["candidate"]), None)
         row["calibration_status"] = match["calibration_status"] if match else "UNRESOLVED"
-        row["go_eligible"] = False
+        pbo_match = next((x for x in pbo_rows if x["series"] == row["series"] and x["horizon"] == row["horizon"]), None)
+        pbo_ok = pbo_match is not None and pbo_match.get("status") == "ESTIMATED"
+        row["pbo"] = pbo_match.get("pbo") if pbo_match else None
+        row["go_eligible"] = bool(row["score_gate"] and row["calibration_status"] == "ABSOLUTELY_PASSING" and pbo_ok)
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
@@ -747,7 +765,7 @@ def run(root: Path, config_path: Path) -> Path:
         f"- Fit records: {len(led)}; failed fits: {int((led.status == 'FIT_FAILED').sum())}; optimizer warnings: {int((led.status == 'OPTIMIZER_WARNING').sum())}.",
         "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
         "- Calibration rows marked NO_REJECTION_ONLY are not proof of calibration. Sparse q05/q95 events or missing tests yield UNRESOLVED.",
-        "- Berkowitz and Ljung-Box diagnostics are not yet included in this implementation checkpoint; GO is therefore disabled for every candidate.",
+        "- Absolute GO requires PIT, dependence-aware Berkowitz score, q05/q95 coverage, fit-coverage and PBO gates. PBO above 0.50 is flagged as selection risk, not an automatic rejection.",
         "- Integration is not attempted in this implementation checkpoint; it is gated on independently passing A and B families.",
         "", "## Local artifacts", "", "- origin_scores.csv", "- candidate_ledger.csv",
         "- candidate_comparison.csv", "- pbo.csv", ""]
