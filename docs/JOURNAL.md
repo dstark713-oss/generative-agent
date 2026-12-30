@@ -716,3 +716,14 @@ The absolute-validation evidence supports this boundary: development primary cal
 - The focused GitHub Actions workflow was added and runs are queued. No CI success is claimed yet.
 - No owner-side local-data execution has been performed. Test 2A empirical conclusions remain unavailable.
 - Integration C is intentionally not implemented/run in this first pass. It is eligible only after independent A/B absolute-calibration review.
+
+
+### Test 2A implementation hardening addendum
+
+- The origin calendar now reproduces Test 1's warm-up offset exactly and validates every origin/split against the frozen origin manifest before running.
+- The runner consumes the cached Test 1 marginal scores directly, so the baseline is not regenerated with a different seed or path count.
+- Regression path features are updated incrementally from causal EWMA, rolling-volatility and standardized-shape state. A focused synthetic invariant compares incremental state against full causal feature recomputation after each simulated step.
+- Origin checkpoints are atomic, signature-scoped and schema-versioned. The candidate ledger records fitted parameter vectors, convergence status, split, and failures.
+- Candidate decisions are explicitly GO / DEAD / UNRESOLVED. DEAD requires a calibration rejection or a sufficiently tight upper confidence bound below the 2% practical CRPS threshold; lack of power remains UNRESOLVED.
+- The initial ridge grid is three log-spaced values (0.03, 0.3, 3.0), yielding eight standalone candidates and Holm families of 32 CRPS comparisons per horizon and 72 calibration diagnostics per family.
+- Focused CI remains queued; no synthetic test success or empirical result is claimed until the workflow completes.
