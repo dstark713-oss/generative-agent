@@ -14,6 +14,7 @@ from generative_agent.research.test2 import (
     holm,
     pbo_cscv,
     pinball,
+    training_matrix,
 )
 
 
@@ -92,3 +93,13 @@ def test_incremental_recursive_features_match_full_causal_recalculation() -> Non
     updated = _feature_state_matrix(state, True)[0]
     expected = feature_vector(np.concatenate([history, draw[:1]]), True)
     assert np.allclose(updated, expected, rtol=2e-5, atol=1e-7)
+
+
+
+def test_training_feature_alignment_is_strictly_lagged() -> None:
+    rng = np.random.default_rng(2028)
+    history = rng.standard_t(6, size=420) * .01
+    features, targets = training_matrix(history, True)
+    assert np.allclose(features[0], feature_vector(history[:240], True), rtol=2e-5, atol=1e-7)
+    assert np.allclose(features[-1], feature_vector(history[:-1], True), rtol=2e-5, atol=1e-7)
+    assert np.array_equal(targets, history[240:])
