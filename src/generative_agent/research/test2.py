@@ -522,6 +522,8 @@ def _sha256_file(path: Path) -> str:
 def run(root: Path, config_path: Path) -> Path:
     with config_path.open(encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
+    if tuple(cfg["series"]) != SERIES or tuple(cfg["horizons"]) != HORIZONS:
+        raise ValueError("Test 2 universe and horizons must match the frozen method specification")
     panel, dates = _load_panel(root, root / cfg["data_config"])
     origins, split_map = origin_design(len(panel), int(cfg["minimum_history"]), int(cfg["origin_step"]))
     baseline_path = root / cfg["baseline_scores"]
@@ -534,6 +536,13 @@ def run(root: Path, config_path: Path) -> Path:
         & baseline_frame.series.isin(SERIES)
     ].copy()
     baseline_frame = baseline_frame.set_index(["origin_index", "series", "horizon"])
+    manifest_path = baseline_path.parent / "origin_manifest.csv"
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Test 1 origin manifest not found: {manifest_path}")
+    baseline_manifest = pd.read_csv(manifest_path)
+    baseline_split = {int(row.origin_index): str(row.split) for row in baseline_manifest.itertuples()}
+    if baseline_split != split_map:
+        raise ValueError("Reconstructed Test 2 origin/split map differs from the frozen Test 1 manifest")
     with (root / cfg["data_config"]).open(encoding="utf-8") as handle:
         data_cfg = yaml.safe_load(handle)
     data_files = [root / data_cfg["data_dir"] / f"{sid}_candles.parquet" for sid in SERIES]
