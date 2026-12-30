@@ -376,7 +376,7 @@ def _load_panel(root: Path, data_config: Path) -> tuple[np.ndarray, pd.DatetimeI
 
 
 def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
-             in_sample_blocks: int = 5) -> dict[str, Any]:
+             in_sample_blocks: int = 5, purge: int = 3) -> dict[str, Any]:
     scores = np.asarray(score_matrix, dtype=float)
     if scores.ndim != 2:
         raise ValueError("PBO score matrix must be origins x candidates")
@@ -387,8 +387,22 @@ def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
     blocks = [b for b in np.array_split(np.arange(n), n_blocks) if len(b)]
     ranks, logits = [], []
     for chosen in combinations(range(n_blocks), in_sample_blocks):
-        ins = np.concatenate([blocks[i] for i in chosen])
-        oos = np.concatenate([blocks[i] for i in range(n_blocks) if i not in chosen])
+        labels = np.zeros(n_blocks, dtype=bool)
+        labels[list(chosen)] = True
+        ins_parts, oos_parts = [], []
+        for bidx, block_idx in enumerate(blocks):
+            keep = np.ones(len(block_idx), dtype=bool)
+            if bidx > 0 and labels[bidx] != labels[bidx-1]:
+                keep[:purge] = False
+            if bidx < n_blocks-1 and labels[bidx] != labels[bidx+1]:
+                keep[max(0, len(block_idx)-purge):] = False
+            selected = block_idx[keep]
+            (ins_parts if labels[bidx] else oos_parts).append(selected)
+        if not ins_parts or not oos_parts:
+            continue
+        ins, oos = np.concatenate(ins_parts), np.concatenate(oos_parts)
+        if len(ins) < 20 or len(oos) < 20:
+            continue
         winner = int(np.argmin(scores[ins].mean(axis=0)))
         oos_means = scores[oos].mean(axis=0)
         # Mid-rank percentile: 1 is best, 0 is worst.
