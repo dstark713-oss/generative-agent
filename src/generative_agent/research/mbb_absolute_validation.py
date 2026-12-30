@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import yaml
+from scipy.optimize import minimize
 from scipy.stats import beta, chi2, norm
 from tqdm import tqdm
 
@@ -231,6 +232,55 @@ def ljung_box_diagnostics(values: np.ndarray, lags: tuple[int, ...] = (1, 5, 10)
         result[f"q_{lag}"] = q
         result[f"p_{lag}"] = float(chi2.sf(q, lag))
     return result
+
+
+
+def logistic_calibration(
+    events: np.ndarray, probabilities: np.ndarray, block: int, reps: int, seed: int,
+) -> dict[str, Any]:
+    """Estimate calibration intercept/slope with origin-block-bootstrap intervals."""
+    y = np.asarray(events, dtype=np.float64)
+    p = np.asarray(probabilities, dtype=np.float64)
+    valid = np.isfinite(y) & np.isfinite(p)
+    y, p = y[valid], p[valid]
+    n = len(y)
+    if n < max(30, 4 * block) or np.unique(y).size < 2 or np.std(p) < 1e-6:
+        return {"n": n, "status": "INSUFFICIENT_SUPPORT",
+                "intercept": None, "slope": None}
+    x = np.log(np.clip(p, 1e-5, 1 - 1e-5) / np.clip(1 - p, 1e-5, 1))
+
+    def fit(indices: np.ndarray) -> np.ndarray | None:
+        yy, xx = y[indices], x[indices]
+        if np.unique(yy).size < 2 or np.std(xx) < 1e-6:
+            return None
+        def objective(params: np.ndarray) -> float:
+            eta = params[0] + params[1] * xx
+            return float(np.sum(np.logaddexp(0.0, eta) - yy * eta) + 1e-7 * np.dot(params, params))
+        result = minimize(objective, np.array([0.0, 1.0]), method="BFGS")
+        return result.x if result.success and np.isfinite(result.x).all() else None
+
+    all_indices = np.arange(n)
+    estimate = fit(all_indices)
+    if estimate is None:
+        return {"n": n, "status": "FIT_FAILED", "intercept": None, "slope": None}
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(reps):
+        params = fit(_block_indices(n, block, rng))
+        if params is not None:
+            draws.append(params)
+    if len(draws) < max(100, reps // 2):
+        return {"n": n, "status": "BOOTSTRAP_SUPPORT_LIMITED",
+                "intercept": float(estimate[0]), "slope": float(estimate[1])}
+    values = np.asarray(draws)
+    return {
+        "n": n, "status": "ESTIMATED",
+        "intercept": float(estimate[0]), "slope": float(estimate[1]),
+        "intercept_ci95_low": float(np.quantile(values[:, 0], .025)),
+        "intercept_ci95_high": float(np.quantile(values[:, 0], .975)),
+        "slope_ci95_low": float(np.quantile(values[:, 1], .025)),
+        "slope_ci95_high": float(np.quantile(values[:, 1], .975)),
+    }
 
 
 def kupiec_pof(hits: np.ndarray, nominal: float = .05) -> dict[str, float | int | None]:
@@ -644,6 +694,7 @@ def run(
     joint_summary_rows: list[dict[str, Any]] = []
     tail_rows: list[dict[str, Any]] = []
     dependence_summaries: list[pd.DataFrame] = []
+    event_calibration_rows: list[dict[str, Any]] = []
     for block_length in block_lengths:
         for split in ("development", "sealed"):
             subset = scores[(scores.block_length == block_length) & (scores.split == split)]
@@ -714,6 +765,18 @@ def run(
                         "es_backtest_status": es.get("status"), "es_exceptions": es.get("exceptions"),
                         "es_statistic": es.get("statistic"),
                     })
+                for threshold, prob_col, event_col in [
+                    ("mdd_le_minus10", "drawdown_prob_le_minus10", "drawdown_event_le_minus10"),
+                    ("mdd_le_minus20", "drawdown_prob_le_minus20", "drawdown_event_le_minus20"),
+                ]:
+                    calibrated = logistic_calibration(
+                        group[event_col].to_numpy(), group[prob_col].to_numpy(),
+                        origin_block, bootstrap_reps, seed_base + 71,
+                    )
+                    event_calibration_rows.append({
+                        "block_length": block_length, "split": split, "horizon": int(horizon),
+                        "series": sid, "event": threshold, **calibrated,
+                    })
         dsub = dependence[(dependence.block_length == block_length) & (dependence.split == split)]
         if not dsub.empty:
             dependence_summaries.append(_dependence_summary(
@@ -722,6 +785,16 @@ def run(
             ))
         jsub = joint[(joint.block_length == block_length) & (joint.split == split)]
         for horizon, group in jsub.groupby("horizon", sort=True):
+            block = max(4, int(math.ceil(int(horizon) / origin_step)))
+            calibrated = logistic_calibration(
+                group.sort_values("origin_index").joint_tail_event.to_numpy(),
+                group.sort_values("origin_index").joint_tail_probability.to_numpy(),
+                block, bootstrap_reps, seed + block_length * 100_003 + int(horizon) * 317,
+            )
+            event_calibration_rows.append({
+                "block_length": block_length, "split": split, "horizon": int(horizon),
+                "event": "joint_standardized_5pct_downside", **calibrated,
+            })
             block = max(4, int(math.ceil(int(horizon) / origin_step)))
             for metric in ("energy_score", "variogram_score", "joint_tail_brier"):
                 ci = block_bootstrap_mean_ci(group[metric].to_numpy(), block, bootstrap_reps,
@@ -745,6 +818,7 @@ def run(
     joint_summary = pd.DataFrame(joint_summary_rows)
     tails = pd.DataFrame(tail_rows)
     dependence_summary = pd.concat(dependence_summaries, ignore_index=True) if dependence_summaries else pd.DataFrame()
+    event_calibration = pd.DataFrame(event_calibration_rows)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
@@ -755,6 +829,7 @@ def run(
         "tail_tests": output_dir / "tail_tests.csv",
         "dependence_scores": output_dir / "dependence_scores.parquet",
         "dependence_summary": output_dir / "dependence_summary.csv",
+        "event_calibration": output_dir / "event_calibration.csv",
     }
     scores.to_parquet(outputs["marginal_scores"], index=False)
     joint.to_parquet(outputs["joint_scores"], index=False)
@@ -763,6 +838,7 @@ def run(
     tails.to_csv(outputs["tail_tests"], index=False)
     dependence.to_parquet(outputs["dependence_scores"], index=False)
     dependence_summary.to_csv(outputs["dependence_summary"], index=False)
+    event_calibration.to_csv(outputs["event_calibration"], index=False)
 
     config_hash = _sha256_file(data_config)
     module_hash = _sha256_file(Path(__file__))
