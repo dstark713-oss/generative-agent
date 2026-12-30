@@ -4,6 +4,8 @@ seed: 20261230
 origin_step: 5
 minimum_history: 756
 bootstrap_replicates: 2000
+origin_bootstrap_block_lengths: [4, 8]
+primary_origin_bootstrap_block: 4
 optimizer_maxiter: 400
 optimizer_ftol: 1.0e-9
 minimum_valid_fit_share: 0.95
