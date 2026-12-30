@@ -693,7 +693,7 @@ The absolute-validation evidence supports this boundary: development primary cal
 - Candidate B: regularized distributional regression, independently evaluated with volatility-only and volatility-plus-tail/asymmetry features at three log-spaced ridge penalties 0.03, 0.3 and 3.0. The standalone registry therefore contains eight candidates total.
 - No directional or cross-market predictors in this experiment. Cross-market interaction remains a separate research stage.
 - Evaluate conditional marginal distributions only. No copula or joint-dependence requirement.
-- Integration C is a second-pass gate only after at least one A and one B candidate independently pass absolute calibration.
+- Integration C is a second-pass gate only on series × horizon cells where at least one A and one B candidate independently pass absolute calibration in that same cell.
 - Multiple-comparison correction and PBO are mandatory across the full candidate search.
 
 **Specification**
