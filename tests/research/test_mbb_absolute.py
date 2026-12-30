@@ -15,6 +15,8 @@ from generative_agent.research.mbb_absolute_validation import (
     pit_cvm_block_test,
     quantile_coverage_test,
     _origin_design,
+    _max_drawdown,
+    _max_drawdown_checkpoints,
 )
 
 
@@ -121,3 +123,15 @@ def test_event_logistic_calibration_returns_block_bootstrap_intervals():
     if result["status"] == "ESTIMATED":
         assert result["intercept_ci95_low"] <= result["intercept_ci95_high"]
         assert result["slope_ci95_low"] <= result["slope_ci95_high"]
+
+
+
+def test_drawdown_checkpoints_match_direct_pathwise_calculation():
+    rng = np.random.default_rng(77)
+    paths = rng.normal(0.0, 0.01, size=(128, 40, 3))
+    cumulative = np.cumsum(paths, axis=1)
+    checkpoints = _max_drawdown_checkpoints(cumulative, (5, 20, 40))
+    for asset in range(3):
+        for horizon in (5, 20, 40):
+            expected = _max_drawdown(paths[:, :horizon, asset])
+            assert np.allclose(checkpoints[(horizon, asset)], expected)
