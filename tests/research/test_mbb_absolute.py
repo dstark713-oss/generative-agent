@@ -7,11 +7,13 @@ from generative_agent.research.mbb import generate_unconditional_mbb, moving_blo
 from generative_agent.research.mbb_absolute_validation import (
     berkowitz_diagnostics,
     block_bootstrap_mean_ci,
+    fissler_ziegel_score,
     christoffersen_tests,
     crps_ensemble,
     exact_binomial_interval,
     pit_cvm_block_test,
     quantile_coverage_test,
+    _origin_design,
 )
 
 
@@ -88,3 +90,20 @@ def test_berkowitz_and_christoffersen_return_valid_diagnostics():
     tests = christoffersen_tests(hits)
     assert 0.0 <= tests["lr_ind_p_value"] <= 1.0
     assert 0.0 <= tests["lr_cc_p_value"] <= 1.0
+
+
+
+def test_existing_walk_forward_calendar_is_reused_without_split_changes():
+    eligible, split_map, manifest = _origin_design(2466, 756, 5)
+    assert len(eligible) == 247
+    assert sum(value == "development" for value in split_map.values()) == 149
+    assert sum(value == "purged" for value in split_map.values()) == 48
+    assert sum(value == "sealed" for value in split_map.values()) == 50
+    assert manifest.training_observations.iloc[0] == 995
+
+
+def test_fz0_joint_var_es_score_is_finite_and_validates_es():
+    score = fissler_ziegel_score(loss=0.12, var_forecast=0.10, es_forecast=0.15)
+    assert np.isfinite(score)
+    with pytest.raises(ValueError, match="ES must be positive"):
+        fissler_ziegel_score(loss=0.12, var_forecast=0.10, es_forecast=0.0)
