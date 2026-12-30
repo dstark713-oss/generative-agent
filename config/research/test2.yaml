@@ -18,7 +18,7 @@ horizons: [5, 20]
 series: [mcftr, rgb_itr, cny_rub, gold_rub]
 egarch_leverage_variants: [false, true]
 regression_feature_sets: [volatility, volatility_tail]
-ridge_penalties: [0.1, 1.0]
+ridge_penalties: [0.03, 0.3, 3.0]
 mbb_block_length: 5
 data_config: config/research/eda.yaml
 baseline_scores: data/processed/plain_mbb_absolute/marginal_scores.parquet
