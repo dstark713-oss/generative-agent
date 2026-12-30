@@ -669,6 +669,7 @@ def run(root: Path, config_path: Path) -> Path:
             pbo = {"status": "INSUFFICIENT_SUPPORT", "pbo": None,
                    "valid_splits": 0, "candidate_count": len(pbo_cols),
                    "nominal_candidate_count": len(candidates)}
+        pbo["nominal_candidate_count"] = len(candidate_registry)
         pbo_rows.append({"series": sid, "horizon": horizon, **pbo})
         for candidate, vals, base_vals, fit_coverage, convergence_share in score_cols:
             common = vals.index.intersection(base_vals.index)
@@ -732,6 +733,22 @@ def run(root: Path, config_path: Path) -> Path:
             "q95_events": int(group.q95_hit.sum()), "origins": len(group),
             "fit_coverage": len(group)/max(expected_dev_n, 1),
             "converged_share": float(group.fit_converged.mean())})
+    calibration_registry = ["MBB"] + candidate_registry
+    for sid in SERIES:
+        for horizon in HORIZONS:
+            for candidate in calibration_registry:
+                exists = any(row["series"] == sid and row["horizon"] == horizon
+                             and row["candidate"] == candidate for row in calibration_rows)
+                if not exists:
+                    calibration_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
+                        "pit_cvm": None, "pit_p_raw": None, "berkowitz_lr": None,
+                        "berkowitz_lr_p": None, "berkowitz_bootstrap_p_raw": None,
+                        "ljung_box_q": None, "ljung_box_p": None,
+                        "q05_observed": None, "q05_ci_low": None, "q05_ci_high": None,
+                        "q05_p_raw": None, "q05_events": 0, "q95_observed": None,
+                        "q95_ci_low": None, "q95_ci_high": None, "q95_p_raw": None,
+                        "q95_events": 0, "origins": 0, "fit_coverage": 0.0,
+                        "converged_share": 0.0})
     for raw_col, adj_col in [("pit_p_raw", "pit_p_holm"),
                              ("berkowitz_bootstrap_p_raw", "berkowitz_bootstrap_p_holm"),
                              ("q05_p_raw", "q05_p_holm"),
