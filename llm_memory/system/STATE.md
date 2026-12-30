@@ -18,11 +18,11 @@ The repository has been reset to **Research Only**. Production path generation a
 - EDA, PIT Panel, Regimes & Tails, Scale & Shape, futures behaviour and Stage 4 research artifacts remain.
 - The dataset is not to be refreshed, rewritten or broadly re-audited. Only a demonstrated critical defect can justify a narrowly scoped review, with owner authorization.
 - The historical MBB + quantile-bridge comparison remains an archived research result. The bridge and production wrapper are removed from active code.
-- Plain unconditional MBB is the current research candidate under independent absolute validation. It is not yet certified as statistically adequate or fit for any operational use.
+- Plain unconditional MBB absolute validation is closed. Decision: suitable only as the research baseline; not suitable for standalone calibrated marginal forecasting, tail-risk/VaR/ES inference, joint dependence modelling, or drawdown/path-risk estimation. It is retained as the fixed control for Test 2. It is not approved for operational use.
 
-## Active checkpoint: Plain MBB Absolute Validation
+## Active checkpoint: Test 2 — Feature-conditioned statistical generator vs Plain MBB baseline
 
-Question: does plain multivariate moving-block bootstrap provide an adequately calibrated standalone predictive distribution for the declared market universe and horizons?
+Question: does a feature-conditioned statistical generator add predictive value over the fixed unconditional Plain MBB baseline?
 
 The validation must assess its own absolute forecast quality, not merely compare it with another model.
 
@@ -67,4 +67,5 @@ Risk utility:
 
 - Owner confirmed 17 focused synthetic tests green for the former unconditional MBB control on 2026-12-30. These tests are historical implementation evidence only.
 - Test 1 real-data WF report was pushed and reviewed. Bridge showed no demonstrated incremental value and plain MBB was retained as the unconditional research candidate.
-- Absolute MBB WF implementation is committed; synthetic test execution and the owner's local-data run are pending.
+- Plain MBB absolute WF report was pushed and reviewed on 2026-12-31; the 247-origin run completed from cached checkpoints. The baseline decision and four excluded task categories are recorded in docs/JOURNAL.md.
+- Next approved experiment is Test 2: feature-conditioned statistical generator versus the fixed Plain MBB baseline. Test 3 remediation and sealed confirmation remain gated on review of Test 2.
