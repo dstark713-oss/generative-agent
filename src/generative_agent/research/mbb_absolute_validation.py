@@ -634,6 +634,10 @@ def _load_origin_checkpoint(
                 or metadata.get("origin_index") != origin
                 or metadata.get("status") != "complete"):
             return None
+        expected_hashes = metadata.get("files_sha256", {})
+        for filename in ("marginal.parquet", "joint.parquet", "dependence.parquet"):
+            if expected_hashes.get(filename) != _sha256_file(path / filename):
+                return None
         marginal = pd.read_parquet(path / "marginal.parquet")
         joint = pd.read_parquet(path / "joint.parquet")
         dependence = pd.read_parquet(path / "dependence.parquet")
@@ -664,11 +668,15 @@ def _save_origin_checkpoint(
     pd.DataFrame(marginal_rows).to_parquet(temporary / "marginal.parquet", index=False)
     pd.DataFrame(joint_rows).to_parquet(temporary / "joint.parquet", index=False)
     pd.DataFrame(dependence_rows).to_parquet(temporary / "dependence.parquet", index=False)
+    file_hashes = {
+        filename: _sha256_file(temporary / filename)
+        for filename in ("marginal.parquet", "joint.parquet", "dependence.parquet")
+    }
     _atomic_json(temporary / "metadata.json", {
         "status": "complete", "signature": signature,
         "block_length": block_length, "origin_index": origin,
         "marginal_rows": len(marginal_rows), "joint_rows": len(joint_rows),
-        "dependence_rows": len(dependence_rows),
+        "dependence_rows": len(dependence_rows), "files_sha256": file_hashes,
     })
     if path.exists():
         shutil.rmtree(path)

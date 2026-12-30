@@ -197,3 +197,15 @@ def test_corrupt_origin_checkpoint_is_treated_as_cache_miss(tmp_path):
     )
     (path / "joint.parquet").write_bytes(b"truncated")
     assert _load_origin_checkpoint(path, "signature-a", 5, 12) is None
+
+
+
+def test_checkpoint_checksum_detects_modified_cache_file(tmp_path):
+    path = tmp_path / "block_5" / "origin_000012"
+    _save_origin_checkpoint(
+        path, "signature-a", 5, 12,
+        [{"origin_index": 12}], [{"origin_index": 12}], [{"origin_index": 12}],
+    )
+    with (path / "marginal.parquet").open("ab") as handle:
+        handle.write(b"corruption")
+    assert _load_origin_checkpoint(path, "signature-a", 5, 12) is None
