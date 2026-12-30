@@ -123,7 +123,7 @@ def fs_rvs(rng: np.random.Generator, lam: np.ndarray | float,
 
 def fs_abs_mean(lam: float, nu: float) -> float:
     # Fixed quantile quadrature keeps the EGARCH likelihood deterministic.
-    u = (np.arange(4096, dtype=float) + .5) / 4096
+    u = (np.arange(1024, dtype=float) + .5) / 1024
     raw = student_t.ppf(u, nu)
     mean, sd = _fs_moments(lam, nu)
     return float(np.mean(np.abs((raw * (1 + lam*np.sign(raw)) - mean) / sd)))
@@ -409,7 +409,7 @@ def berkowitz_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> d
     residual = lag_y - intercept - rho*lag_x
     variance = max(float(np.mean(residual**2)), 1e-10)
     ll1 = -.5*len(lag_y)*(math.log(2*math.pi)+math.log(variance)) - .5*np.sum(residual**2)/variance
-    ll0 = -.5*len(z)*(math.log(2*math.pi)+float(np.mean(z*z)))
+    ll0 = -.5*len(lag_y)*(math.log(2*math.pi)+float(np.mean(lag_y*lag_y)))
     lr = max(0.0, float(2*(ll1-ll0)))
     moment = np.column_stack([lag_y, lag_y*lag_y-1, lag_x*lag_y])
     cov = np.cov(moment, rowvar=False, ddof=1) + np.eye(3)*1e-8
@@ -425,16 +425,20 @@ def berkowitz_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> d
         null[i] = len(moment)*float(m @ inv @ m)
     boot_p = float((1+np.sum(null >= observed))/(reps+1))
     acf = []
-    for lag in (1, 5, 10):
+    for lag in range(1, 11):
         if len(z) <= lag+2 or np.std(z[:-lag]) == 0 or np.std(z[lag:]) == 0:
-            acf.append(None)
+            acf.append(0.0)
         else:
             acf.append(float(np.corrcoef(z[:-lag], z[lag:])[0, 1]))
-    valid_lags = [k for k, v in zip((1, 5, 10), acf) if v is not None]
-    q = float(len(z)*(len(z)+2)*sum(v*v/(len(z)-k) for k, v in zip((1,5,10), acf) if v is not None))
-    lb_p = float(chi2.sf(q, df=len(valid_lags))) if valid_lags else None
+    lb_values = {}
+    for lag in (1, 5, 10):
+        q = float(len(z)*(len(z)+2)*sum(acf[k-1]**2/(len(z)-k) for k in range(1, lag+1)))
+        lb_values[lag] = (q, float(chi2.sf(q, df=lag)))
     return {"n": len(z), "lr_statistic": lr, "lr_p": float(chi2.sf(lr, 3)),
-            "bootstrap_p": boot_p, "ljung_box_q": q, "ljung_box_p": lb_p}
+            "bootstrap_p": boot_p,
+            "ljung_box_q_lag1": lb_values[1][0], "ljung_box_p_lag1": lb_values[1][1],
+            "ljung_box_q_lag5": lb_values[5][0], "ljung_box_p_lag5": lb_values[5][1],
+            "ljung_box_q_lag10": lb_values[10][0], "ljung_box_p": lb_values[10][1]}
 
 def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
     first = minimum_history - 1
