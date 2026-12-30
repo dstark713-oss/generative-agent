@@ -592,77 +592,66 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Full numerical tables, robustness cells and diagnostics are in `docs/research/STAGE4_PASS_A_REPORT.md`.
 
 
-## 2026-12-29 — Generator Validation & Model Selection design approved
+## 2026-12-29 — Statistical model validation program initially approved
 
-**Owner decision**
-- The current generator must be validated before further reliance or feature tuning. It was assembled quickly, had not completed a walk-forward validation, and Qwen's audit identified two confirmed implementation defects.
-- The owner approved a research program to compare unconditional Monte Carlo with the current generator driven by a causal EDA-derived proxy Probability Input, audit both the input-building tool and generator, then choose between one bounded improvement of the current engine or a separate statistical-model program.
-- Fine-tuning budget clarified: exactly **one consolidated fine-tuning iteration** for the current generator. This is not a one-WF cap for the entire project. After that iteration, run the second WF and issue a final verdict for that implementation. No further tuning after the second WF.
+The owner approved a bounded research program to evaluate the existing multivariate moving-block resampling approach, test whether point-in-time conditioning adds predictive information, and preserve a separate model-selection path if the current method is inadequate.
 
-**Current implementation facts**
-- Qwen's two confirmed defects are already patched on `main`: quantile knots are estimated on the complete scenario ensemble rather than separately per path chunk; unbounded linear extrapolation beyond empirical q05/q95 is replaced by bounded mapping to target outer knots with diagnostics.
-- The patch is not yet locally verified: regression tests and a post-fix generator run remain pending. The Qwen audit also lists unresolved structural limitations; the patch is not a calibrated forecast-model release.
+The initial plan bundled multiple components and was subsequently revised. Its durable principles remain:
+- statistical methods must be tested on future realized observations, not judged from plausible simulated paths;
+- use chronological walk-forward origins and strict point-in-time inputs;
+- distinguish predictive scores, calibration, dependence, tail support and path behaviour;
+- allow only bounded, predeclared remediation;
+- preserve unresolved and negative results;
+- do not treat synthetic tests as evidence of empirical model adequacy.
 
-**Approved research design**
-- Method: `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md`.
-- Stage 0 verifies existing fixes and hard invariants without unrelated refactoring or data mutation.
-- Stage 1 uses an expanding-window development WF to compare unconditional aligned multivariate moving-block Monte Carlo against the current conditional generator.
-- The proxy builder is tested separately. Proxy v0 is deliberately minimal: past-only EWMA HL20, a past-only 756-observation reference, one neutral scenario and expanding empirical matured horizon-return quantiles scaled around their median. It is not a narrative model or a claim that EDA features are predictive.
-- The generator continues to receive exactly one Probability Input JSON. No new schema fields or secondary inputs are introduced.
-- Primary horizons are 5/20, 60 is secondary, and 120/240 are exploratory unless effective support justifies stronger inference. Primary universe is MCFTR, RGBITR, CNY/RUB and gold/RUB; related representations are not independent replications.
-- Metrics: marginal CRPS and quantile loss; randomized PIT; Berkowitz; Ljung–Box; Kupiec POF; Brier; joint Energy and Variogram Scores; stylized-fact/path diagnostics; moment and horizon aggregation consistency.
-- A 2% relative primary CRPS skill is the provisional minimum practically useful effect. GO also requires a paired 95% block-bootstrap interval above zero and no material calibration/joint/path contradiction. DEAD requires affirmative evidence of failure or practical equivalence with adequate support. Otherwise UNRESOLVED. Non-significance alone is not DEAD.
-- Chronological development/sealed split is required. Reserve the latest 20% of eligible origins for final confirmation and purge at least 240 source observations at the boundary. If the sealed segment lacks support, keep the relevant verdict UNRESOLVED.
-- If the current generator is rejected after its one permitted iteration, close that path. ARMA-GARCH, FHS, KDE/copulas, GARCH-EVT-Vine and scenario-tree/moment-matching candidates belong to a separate program with their own WF validation. HMM and yield-curve work are deferred.
+The detailed original sequence is superseded by the Research Only absolute MBB validation plan in `docs/research/PLAIN_MBB_ABSOLUTE_VALIDATION.md`.
+## 2026-12-29 — Research memory and documentation structure established
 
-**Checkpoint status**
-- Research design and documentation: approved.
-- Stage 0 verification: open.
-- First development WF: not started.
-- No generator code beyond the already committed Qwen-audit patches, no Probability Input schema change, no data mutation, no portfolio-policy change and no production promotion are authorized by this journal entry.
+- Established a compact repository-owned memory index, role instructions, governance, current state and learning policy.
+- Separated current research state, historical evidence and chronological journal entries.
+- Kept assistant collaboration calibration distinct from research method records.
+- The 2026-12-30 Research Only reset supersedes the earlier multi-role structure and removes obsolete operational responsibilities.
+## 2026-12-30 — MBB validation sequence revised
 
+The first statistical experiment isolated the quantile bridge by comparing MBB with bridge against plain unconditional MBB on identical raw paths. The owner reviewed the real-data walk-forward report and rejected the bridge as an active component: it showed no demonstrated incremental value and several negative signals.
 
-## 2026-12-29 — Memory and documentation structure corrected
+Plain unconditional MBB was retained as a research candidate, not certified as an adequate model. The owner explicitly required a separate absolute validation of MBB's own calibration and predictive properties. A relative comparison alone cannot establish that the winning candidate is good, and a weak comparator can hide an acceptable model.
 
-**Change**
-- Moved the append-only project chronology to `docs/JOURNAL.md`; `docs/` root is reserved for this journal.
-- Moved daily technical operations guidance to `docs/operations/DAILY_OPERATIONS.md`.
-- Established `llm_memory/portfolio/CURRENT_STATE.md` as the canonical quick-read record for the owner-approved portfolio and model/test portfolio.
-- Moved the dated portfolio decision to `llm_memory/portfolio/decisions/2026-12-29.md`.
-- Kept the dated collaboration/decision learning episode in the existing `/learning/shared/` evidence taxonomy; assistant-specific operating lessons are captured in `llm_memory/assistant/WORKING_MODEL.md`.
-- Categorized the generator audit under `docs/reports/audits/`.
+The current validation question, metrics, tests and interpretation limits are specified in `docs/research/PLAIN_MBB_ABSOLUTE_VALIDATION.md`. The previously inspected sealed period is exploratory, not untouched confirmation. FHS remains a candidate for a separate model-selection program, not part of this MBB implementation.
+## 2026-12-30 — Historical MBB bridge comparison completed
 
-**Governance**
-- `llm_memory/README.md` defines load order and canonical ownership.
-- Current state, historical decision rationale and chronology are separate records.
-- Older research checkpoint instructions were superseded by the owner override in `llm_memory/system/STATE.md`; no research sprint is active without new owner approval.
+The owner ran the real-data walk-forward comparison between plain unconditional MBB and MBB with a quantile bridge, using identical raw MBB paths at every origin. The report was reviewed and the bridge was removed from the active research path.
 
+Key findings:
+- No primary marginal-CRPS comparison survived Holm correction.
+- Bridge CRPS was worse in six of eight primary series/horizon cells and all eight development cells.
+- The short-horizon Energy Score also deteriorated in the sealed segment.
+- Calibration and tail support were insufficient for strong claims at several horizons.
+- The operational decision was to retain plain MBB as the unconditional research candidate by parsimony, not to certify its absolute adequacy.
 
-## 2026-12-30 — Generator validation sequence revised
+The full historical report is preserved at `docs/research/GENERATOR_WF_TEST1_REPORT.md`. It is an archived experiment result; its former production wrapper and bridge implementation are no longer active code.
 
-The first approved design compared unconditional MBB with the full current generator driven by a causal EWMA-HL20 proxy Probability Input. Review of the implementation and EDA showed that this bundled the bridge, scenario allocation and conditional inputs, so the first result would not isolate the source of any gain or failure. The code is MBB plus a marginal quantile bridge, not FHS. Volatility clustering and short-horizon state-conditioned tail exposure justify a later conditional-model test, but sparse joint-tail support and rolling-RV overlap do not justify jumping directly to a copula or latent-state model.
+## 2026-12-30 — Research Only reset and plain MBB absolute validation implemented
 
-The owner therefore reordered the work into three tests: (1) isolate the bridge by comparing current MBB + bridge with plain unconditional MBB on identical raw paths and past-only unconditional quantile targets; (2) compare a point-in-time feature-conditioned statistical generator with the best unconditional candidate; (3) allow one audited remediation and one sealed confirmation of that conditional candidate. FHS remains a candidate in separate Path 2 model selection. Research calls mathematical functions directly; the production one-JSON interface is unchanged.
+**Research Only reset**
+- Removed the production path-generation service, scenario and daily operational wrappers, Probability Input JSON schemas/examples/vintages, and obsolete operational documentation.
+- Removed all multi-role and portfolio-specific memory. `llm_memory/` now defines one Research Only role.
+- Removed portfolio decision records from the journal and learning taxonomy.
+- Preserved frozen data foundations, EDA, PIT Panel, Regimes & Tails, Scale & Shape, Stage 4, futures research and the historical bridge-comparison report.
+- Preserved the mathematical MBB primitive in `src/generative_agent/research/mbb.py`; no scenario allocation, quantile bridge or production contract remains.
 
-Implemented `generate_unconditional_mbb` with descriptive marginal, temporal and cross-asset controls and focused synthetic tests. New local tests await owner execution. See `docs/research/GENERATOR_VALIDATION_MODEL_SELECTION.md` for the complete specification and decision history.
+**Plain MBB absolute validation**
+- Added `src/generative_agent/research/mbb_absolute_validation.py` and `scripts/research/run_plain_mbb_absolute.py`.
+- Reuses the existing frozen-data loader, common panel and Test 1 origin calendar. No new data audit or refresh is performed.
+- Primary tests: dependence-aware randomized PIT CvM; q05/q95 coverage with exact binomial and origin-block intervals; Berkowitz LR plus a separate block-bootstrap score test; Holm correction within predeclared test families.
+- Additional diagnostics: CRPS and q05/q50/q95 quantile-loss intervals; Ljung–Box; q01/q99 coverage; Kupiec and Christoffersen; tail severity; ES support gate; FZ0 VaR/ES score; Energy and Variogram scores; joint-tail Brier; drawdown distribution scores and event Brier; cross-series Pearson/Spearman dependence error with block-bootstrap intervals.
+- Main block length is 5; sensitivity lengths 3/10/20 are available through the CLI. The previously inspected sealed period remains exploratory.
+- Added focused synthetic tests for the MBB primitive, scoring functions, calibration tests and fixed origin split. No test or CI result is claimed until execution is reported.
 
+**Commits**
+- `b6bbade` — Research Only reset.
+- `1197b58` — Research Only architecture docs and restored historical bridge WF report.
+- `091f256` — MBB research primitive and initial tests.
+- `292c715`, `ddd58c5`, `7a35ce2`, `fc68db1`, `3df0643`, `6e9a45a` — absolute WF implementation, inference refinements, dependence diagnostics and tests.
 
-## 2026-12-30 — Test 1 real-data WF runner implemented
-
-**Owner direction**
-The owner confirmed 17 focused MBB control tests green and explicitly required a statistical walk-forward on actual market data, not another synthetic correctness exercise.
-
-**Implementation**
-- Added `src/generative_agent/research/generator_wf.py` and `scripts/research/run_generator_wf_test1.py`.
-- Test compares plain unconditional MBB with the current MBB + quantile bridge using identical raw MBB paths at every origin.
-- Uses the frozen local Parquet dataset; intersects MCFTR, RGBITR, CNY/RUB and RUB gold price timestamps before computing common-clock log returns.
-- Forecast origins every five common observations. Bridge target quantiles use only fully matured historical cumulative-return windows.
-- Reserves the latest 20% of eligible origins as sealed and purges at least 240 source observations before the sealed segment.
-- Primary metrics: standardized marginal CRPS at 5/20 observations, paired moving-block bootstrap intervals and Holm correction. Additional metrics: raw/standardized quantile loss, Energy Score, Variogram Score, randomized PIT, q05/q95 coverage, archive-tail Brier, conditional Kupiec POF when at least 30 exception clusters are available, effective archive sample size, path autocorrelation, drawdown and cross-asset dependence.
-- Input data are hashed for reproducibility. Raw market data and per-origin Parquet score files remain local-only.
-- Report destination: `docs/research/GENERATOR_WF_TEST1_REPORT.md`.
-
-**Status**
-- Runner implementation committed; real-data execution is pending owner-side run.
-- No forecast result, CI result or model verdict is claimed.
-- The 17 green synthetic tests close only the technical C0b checkpoint, not statistical validation.
+**Status:** implementation is on `main`; synthetic execution and the owner's local-data WF run remain pending. No production service, capital workflow or model-adequacy verdict exists.
