@@ -637,10 +637,16 @@ def run(root: Path, config_path: Path) -> Path:
             cgroup = group[group.candidate == candidate]
             vals = cgroup.set_index("origin").crps
             common = base.index.intersection(vals.index)
-            if len(common) < 30:
-                continue
             fit_coverage = len(common) / max(expected_dev_n, 1)
-            convergence_share = float(cgroup.set_index("origin").reindex(common).fit_converged.mean())
+            convergence_share = (float(cgroup.set_index("origin").reindex(common).fit_converged.mean())
+                                 if len(common) else 0.0)
+            if len(common) < 30:
+                test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
+                    "origins": len(common), "fit_coverage": fit_coverage,
+                    "converged_share": convergence_share, "fit_gate": False,
+                    "relative_crps_improvement": None, "p_raw": None,
+                    "ci_low": None, "ci_high": None, "status": "INSUFFICIENT_ORIGINS"})
+                continue
             score_cols.append((candidate, vals.loc[common], base.loc[common],
                                fit_coverage, convergence_share))
         pbo_cols = [item for item in score_cols
@@ -684,7 +690,8 @@ def run(root: Path, config_path: Path) -> Path:
             test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
                 "origins": len(common), "fit_coverage": fit_coverage,
                 "converged_share": convergence_share, "fit_gate": fit_gate,
-                "relative_crps_improvement": relative, **test, **sensitivity})
+                "relative_crps_improvement": relative, "status": "ESTIMATED",
+                **test, **sensitivity})
     adjusted = [None] * len(test_rows)
     for horizon in HORIZONS:
         idxs = [i for i, row in enumerate(test_rows) if row["horizon"] == horizon]
@@ -693,7 +700,7 @@ def run(root: Path, config_path: Path) -> Path:
             adjusted[i] = value
     for row, p_adj in zip(test_rows, adjusted):
         row["p_holm"] = p_adj
-        row["holm_family_size"] = sum(1 for item in test_rows if item["horizon"] == row["horizon"])
+        row["holm_family_size"] = len(candidate_registry) * len(SERIES)
         row["practical_gate"] = row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"])
         row["statistical_gate"] = p_adj is not None and p_adj < .05
         row["score_gate"] = row["fit_gate"] and row["practical_gate"] and row["statistical_gate"]
