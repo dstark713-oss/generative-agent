@@ -272,18 +272,23 @@ def _feature_matrix(histories: np.ndarray, include_tail: bool) -> np.ndarray:
             np.log(np.maximum(np.sqrt(np.mean(tail**2, axis=1)), 1e-10))]
     if not include_tail:
         return np.column_stack(base)
-    z = tail / np.maximum(np.sqrt(v20)[:, None], 1e-10)
+    z = np.zeros_like(x)
+    decay = math.exp(math.log(.5)/20)
+    variance = np.mean(x[:, :20]**2, axis=1)
+    for j in range(width):
+        z[:, j] = x[:, j] / np.sqrt(np.maximum(variance, 1e-10))
+        variance = decay*variance + (1-decay)*x[:, j]**2
+    z = z[:, -240:]
     z60 = z[:, -60:]
     m60, m240 = z60.mean(axis=1), z.mean(axis=1)
     s60 = z60.std(axis=1) + 1e-10
     s240 = z.std(axis=1) + 1e-10
-    skew60 = np.mean(((z60-m60[:, None])/s60[:, None])**3, axis=1)
-    skew240 = np.mean(((z-m240[:, None])/s240[:, None])**3, axis=1)
+    skew60 = np.sqrt(60*59)/58 * np.mean((z60-m60[:, None])**3, axis=1)/(s60**3)
+    skew240 = np.sqrt(240*239)/238 * np.mean((z-m240[:, None])**3, axis=1)/(s240**3)
     down = np.mean(np.where(z60 < 0, z60*z60, 0), axis=1)
     up = np.mean(np.where(z60 > 0, z60*z60, 0), axis=1)
-    q05, q95 = np.quantile(z, [.05, .95], axis=1)
-    left = np.mean(z <= q05[:, None], axis=1)
-    right = np.mean(z >= q95[:, None], axis=1)
+    left = np.mean(z < -2.0, axis=1)
+    right = np.mean(z > 2.0, axis=1)
     return np.column_stack(base + [skew60, skew240,
         np.log((down+1e-10)/(up+1e-10)), left-right])
 
