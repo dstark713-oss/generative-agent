@@ -295,8 +295,8 @@ def _feature_matrix(histories: np.ndarray, include_tail: bool) -> np.ndarray:
     s240 = z.std(axis=1) + 1e-10
     skew60 = np.sqrt(60*59)/58 * np.mean((z60-m60[:, None])**3, axis=1)/(s60**3)
     skew240 = np.sqrt(240*239)/238 * np.mean((z-m240[:, None])**3, axis=1)/(s240**3)
-    down = np.mean(np.where(z60 < 0, z60*z60, 0), axis=1)
-    up = np.mean(np.where(z60 > 0, z60*z60, 0), axis=1)
+    down = np.sum(np.where(z60 < 0, z60*z60, 0), axis=1) / np.maximum(np.sum(z60 < 0, axis=1), 1)
+    up = np.sum(np.where(z60 > 0, z60*z60, 0), axis=1) / np.maximum(np.sum(z60 > 0, axis=1), 1)
     left = np.mean(z < -2.0, axis=1)
     right = np.mean(z > 2.0, axis=1)
     return np.column_stack(base + [skew60, skew240,
@@ -374,10 +374,10 @@ def _pit_cvm_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> di
 
 def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
     first = minimum_history - 1
-    last = n_obs - max(HORIZONS) - 1
+    last = n_obs - 240 - 1
     eligible = np.arange(first, last + 1, step, dtype=np.int64)
     sealed_start = int(math.floor(.8 * len(eligible)))
-    purge_n = int(math.ceil(max(HORIZONS) / step))
+    purge_n = int(math.ceil(240 / step))
     dev_end = sealed_start - purge_n
     if dev_end < 30:
         raise ValueError("insufficient development origins")
@@ -454,9 +454,10 @@ def run(root: Path, config_path: Path) -> Path:
     for origin in tqdm(origins, desc="Test 2 walk-forward", unit="origin"):
         origin = int(origin)
         history = panel[:origin+1]
-        seed0 = int((int(cfg["seed"]) + origin*1_000_003) % (2**32-1))
-        mbb = generate_unconditional_mbb(history, n_paths, max_h,
-            int(cfg["mbb_block_length"]), seed0, chunk_size=int(cfg["simulation_chunk_size"]),
+        mbb_block = int(cfg["mbb_block_length"])
+        seed0 = int((int(cfg["seed"]) + origin*1_000_003 + mbb_block*97_409) % (2**32-1))
+        mbb = generate_unconditional_mbb(history, n_paths, 240,
+            mbb_block, seed0, chunk_size=int(cfg["simulation_chunk_size"]),
             memory_budget_mb=int(cfg["memory_budget_mb"]))
         split = split_map[origin]
         for j, sid in enumerate(SERIES):
@@ -559,8 +560,12 @@ def run(root: Path, config_path: Path) -> Path:
             test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
                 "origins": len(common), "relative_crps_improvement": relative,
                 **test})
-    raw = [r["p_raw"] for r in test_rows]
-    adjusted = holm(raw)
+    adjusted = [None] * len(test_rows)
+    for horizon in HORIZONS:
+        idxs = [i for i, row in enumerate(test_rows) if row["horizon"] == horizon]
+        vals = holm([test_rows[i]["p_raw"] for i in idxs])
+        for i, value in zip(idxs, vals):
+            adjusted[i] = value
     for row, p_adj in zip(test_rows, adjusted):
         row["p_holm"] = p_adj
         row["practical_gate"] = row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"])
