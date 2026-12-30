@@ -823,15 +823,20 @@ def run(root: Path, config_path: Path) -> Path:
                     int(cfg["seed"]) + horizon*1009 + sens_block*17 + len(test_rows))
                 sensitivity[f"block_{sens_block}_ci_low"] = sens["ci_low"]
                 sensitivity[f"block_{sens_block}_ci_high"] = sens["ci_high"]
-            relative = float(imp.mean() / base_vals.loc[common].mean())
+            base_mean = float(base_vals.loc[common].mean())
+            relative = float(imp.mean() / base_mean)
+            relative_ci_low = (test["ci_low"]/base_mean if test["ci_low"] is not None else None)
+            relative_ci_high = (test["ci_high"]/base_mean if test["ci_high"] is not None else None)
             fit_gate = (len(common) >= minimum_fit_n
                         and fit_coverage >= float(cfg["minimum_valid_fit_share"])
                         and convergence_share >= float(cfg["minimum_valid_fit_share"]))
             test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
                 "origins": len(common), "fit_coverage": fit_coverage,
                 "converged_share": convergence_share, "fit_gate": fit_gate,
-                "relative_crps_improvement": relative, "status": "ESTIMATED",
-                **qloss_improvements, **test, **sensitivity})
+                "relative_crps_improvement": relative,
+                "relative_crps_ci_low": relative_ci_low,
+                "relative_crps_ci_high": relative_ci_high,
+                "status": "ESTIMATED", **qloss_improvements, **test, **sensitivity})
     adjusted = [None] * len(test_rows)
     for horizon in HORIZONS:
         idxs = [i for i, row in enumerate(test_rows) if row["horizon"] == horizon]
@@ -934,6 +939,15 @@ def run(root: Path, config_path: Path) -> Path:
             if int(v) != int(cfg["primary_origin_bootstrap_block"]))
         row["go_eligible"] = bool(row["score_gate"] and row["sensitivity_gate"]
             and row["calibration_status"] == "ABSOLUTELY_PASSING" and pbo_ok)
+        if row["calibration_status"] == "REJECTED":
+            row["decision"] = "DEAD"
+        elif (not row["fit_gate"] or row["calibration_status"] != "ABSOLUTELY_PASSING"
+              or not pbo_ok or row.get("relative_crps_ci_high") is None):
+            row["decision"] = "UNRESOLVED"
+        elif row["relative_crps_ci_high"] < float(cfg["practical_crps_improvement"]):
+            row["decision"] = "DEAD"
+        else:
+            row["decision"] = "GO" if row["go_eligible"] else "UNRESOLVED"
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
