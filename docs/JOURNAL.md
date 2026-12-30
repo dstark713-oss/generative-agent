@@ -727,3 +727,15 @@ The absolute-validation evidence supports this boundary: development primary cal
 - Candidate decisions are explicitly GO / DEAD / UNRESOLVED. DEAD requires a calibration rejection or a sufficiently tight upper confidence bound below the 2% practical CRPS threshold; lack of power remains UNRESOLVED.
 - The initial ridge grid is three log-spaced values (0.03, 0.3, 3.0), yielding eight standalone candidates and Holm families of 32 CRPS comparisons per horizon and 72 calibration diagnostics per family.
 - Focused CI remains queued; no synthetic test success or empirical result is claimed until the workflow completes.
+
+
+### Test 2 runtime optimization
+
+- Replaced Python loops in EGARCH and distributional-regression likelihood evaluations with Numba-compiled kernels. The EGARCH centering quadrature remains unchanged.
+- Compiled the causal regression training-matrix builder and pathwise conditional-parameter/state updates.
+- Regression training matrices are built once per feature set and reused across the three ridge penalties. Initial 240-observation path state is computed once per origin × series and reused across regression candidates.
+- Removed per-path copies of the common 240-observation history. The simulator stores one shared historical window plus path-specific simulated observations, preserving the rolling 20/60/240 state transitions.
+- Numba path kernels are capped at four threads. RNG draws remain generated serially from the existing deterministic candidate seeds; independent path calculations are parallelized without changing candidate/origin orchestration.
+- Added numerical-equivalence tests for both likelihood objectives, training features and recursive path generation. Added per-candidate fit/simulation timing to the local candidate ledger.
+- Model version incremented to 2 so checkpoints from the pre-optimization implementation cannot be reused. Numba kernels and dependency metadata are included in the run signature.
+- CI is still pending. No runtime speedup or empirical equivalence result is claimed until the focused workflow completes and the owner runs the frozen-data benchmark.
