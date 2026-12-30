@@ -128,8 +128,8 @@ Multiplicity covers the complete candidate search, not just the final winner.
 
 - Freeze the registry before execution: both A variants and all six B configurations. Add C only under its predeclared eligibility gate.
 - Maintain an immutable ledger of every attempted configuration, fit failure, feature set, penalty, optimizer status, run signature and score availability.
-- For each primary horizon, the paired candidate-versus-MBB CRPS improvement family includes every registered candidate × every series. Apply Holm step-down correction across the full family. Do not split families after observing results.
-- Calibration families are corrected across every registered candidate × series × primary horizon for each diagnostic family: PIT CvM, Berkowitz score, q05 coverage and q95 coverage. Candidate failures remain visible and are not treated as non-significant tests.
+- There are eight standalone candidates: two A variants and six B configurations. For each primary horizon, the paired candidate-versus-MBB CRPS improvement family contains 8 × 4 = 32 slots. Apply Holm step-down correction across the full family. Do not split families after observing results.
+- Calibration families include the MBB diagnostic control and contain 9 × 4 × 2 = 72 slots for each diagnostic: PIT CvM, Berkowitz score, q05 coverage and q95 coverage. Candidate failures remain visible. An unavailable registered test occupies its family slot conservatively as p=1 for adjustment, while its reported p-value remains missing and it cannot pass the fit gate.
 - Integration-versus-best-standalone tests form a separately predeclared family, Holm-corrected across series and primary horizons.
 - Report raw and adjusted p-values, family size, test counts, failed tests and missing support. No unadjusted p-value may drive GO.
 - Paired inference uses moving-block bootstrap over forecast origins, with origin block length max(4, ceil(horizon / origin_step)); primary and sensitivity block lengths are frozen in config.
