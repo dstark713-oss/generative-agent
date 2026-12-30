@@ -331,19 +331,110 @@ def _feature_matrix(histories: np.ndarray, include_tail: bool) -> np.ndarray:
         np.log((down+1e-10)/(up+1e-10)), left-right])
 
 
+def _ewma_variance(history: np.ndarray, half_life: int) -> float:
+    x = np.asarray(history, dtype=float)
+    variance = max(float(np.mean(x[:min(20, len(x))]**2)), 1e-10)
+    decay = math.exp(math.log(.5)/half_life)
+    for value in x:
+        variance = decay*variance + (1-decay)*float(value*value)
+    return max(variance, 1e-10)
+
+def _feature_state_init(history: np.ndarray, n_paths: int) -> dict[str, Any]:
+    x = np.asarray(history, dtype=float)
+    z = _standardized_history(x)
+    raw_tail = x[-240:].astype(np.float32)
+    z_tail = z[-240:].astype(np.float32)
+    raw_queue = np.repeat(raw_tail[None, :], n_paths, axis=0)
+    z_queue = np.repeat(z_tail[None, :], n_paths, axis=0)
+    z60 = z[-60:]
+    return {
+        "raw": raw_queue, "z": z_queue, "ptr": 0,
+        "var20": np.full(n_paths, _ewma_variance(x, 20)),
+        "var60": np.full(n_paths, _ewma_variance(x, 60)),
+        "rv20": np.full(n_paths, float(np.sum(x[-20:]**2))),
+        "rv60": np.full(n_paths, float(np.sum(x[-60:]**2))),
+        "rv240": np.full(n_paths, float(np.sum(x[-240:]**2))),
+        "sum240": np.full(n_paths, float(z[-240:].sum())),
+        "sum2_240": np.full(n_paths, float(np.sum(z[-240:]**2))),
+        "sum3_240": np.full(n_paths, float(np.sum(z[-240:]**3))),
+        "sum60": np.full(n_paths, float(z60.sum())),
+        "sum2_60": np.full(n_paths, float(np.sum(z60**2))),
+        "sum3_60": np.full(n_paths, float(np.sum(z60**3))),
+        "down_sum": np.full(n_paths, float(np.sum(z60[z60 < 0]**2))),
+        "down_count": np.full(n_paths, int(np.sum(z60 < 0)), dtype=np.int32),
+        "up_sum": np.full(n_paths, float(np.sum(z60[z60 > 0]**2))),
+        "up_count": np.full(n_paths, int(np.sum(z60 > 0)), dtype=np.int32),
+        "left_count": np.full(n_paths, int(np.sum(z[-240:] < -2.0)), dtype=np.int32),
+        "right_count": np.full(n_paths, int(np.sum(z[-240:] > 2.0)), dtype=np.int32),
+        "decay20": math.exp(math.log(.5)/20), "decay60": math.exp(math.log(.5)/60),
+    }
+
+def _feature_state_matrix(state: dict[str, Any], include_tail: bool) -> np.ndarray:
+    n = 240
+    v20 = np.sqrt(np.maximum(state["var20"], 1e-10))
+    v60 = np.sqrt(np.maximum(state["var60"], 1e-10))
+    base = [np.log(v20), np.log(v60),
+            np.log(np.maximum(np.sqrt(state["rv20"]/20), 1e-10)),
+            np.log(np.maximum(np.sqrt(state["rv60"]/60), 1e-10)),
+            np.log(np.maximum(np.sqrt(state["rv240"]/n), 1e-10))]
+    if not include_tail:
+        return np.column_stack(base)
+    def skew(s1: np.ndarray, s2: np.ndarray, s3: np.ndarray, count: int) -> np.ndarray:
+        mean = s1/count
+        m2 = np.maximum(s2/count - mean*mean, 1e-10)
+        m3 = s3/count - 3*mean*s2/count + 2*mean**3
+        return math.sqrt(count*(count-1))/(count-2) * m3/(m2**1.5)
+    sk60 = skew(state["sum60"], state["sum2_60"], state["sum3_60"], 60)
+    sk240 = skew(state["sum240"], state["sum2_240"], state["sum3_240"], 240)
+    down = state["down_sum"]/np.maximum(state["down_count"], 1)
+    up = state["up_sum"]/np.maximum(state["up_count"], 1)
+    semi = np.log((down+1e-10)/(up+1e-10))
+    tail = (state["left_count"]-state["right_count"])/240
+    return np.column_stack(base + [sk60, sk240, semi, tail])
+
+def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
+    ptr = int(state["ptr"])
+    old240_raw = state["raw"][:, ptr].astype(float)
+    old240_z = state["z"][:, ptr].astype(float)
+    old60_idx = (ptr-60) % 240
+    old20_idx = (ptr-20) % 240
+    old60_z = state["z"][:, old60_idx].astype(float)
+    old20_raw = state["raw"][:, old20_idx].astype(float)
+    old60_raw = state["raw"][:, old60_idx].astype(float)
+    new_z = draw/np.sqrt(np.maximum(state["var20"], 1e-10))
+    state["rv20"] += draw*draw - old20_raw*old20_raw
+    state["rv60"] += draw*draw - old60_raw*old60_raw
+    state["rv240"] += draw*draw - old240_raw*old240_raw
+    state["sum240"] += new_z-old240_z
+    state["sum2_240"] += new_z*new_z-old240_z*old240_z
+    state["sum3_240"] += new_z**3-old240_z**3
+    state["sum60"] += new_z-old60_z
+    state["sum2_60"] += new_z*new_z-old60_z*old60_z
+    state["sum3_60"] += new_z**3-old60_z**3
+    state["down_sum"] += np.where(new_z < 0, new_z*new_z, 0)-np.where(old60_z < 0, old60_z*old60_z, 0)
+    state["down_count"] += (new_z < 0).astype(np.int32)-(old60_z < 0).astype(np.int32)
+    state["up_sum"] += np.where(new_z > 0, new_z*new_z, 0)-np.where(old60_z > 0, old60_z*old60_z, 0)
+    state["up_count"] += (new_z > 0).astype(np.int32)-(old60_z > 0).astype(np.int32)
+    state["left_count"] += (new_z < -2).astype(np.int32)-(old240_z < -2).astype(np.int32)
+    state["right_count"] += (new_z > 2).astype(np.int32)-(old240_z > 2).astype(np.int32)
+    state["raw"][:, ptr] = draw
+    state["z"][:, ptr] = new_z
+    state["ptr"] = (ptr+1) % 240
+    state["var20"] = state["decay20"]*state["var20"] + (1-state["decay20"])*draw*draw
+    state["var60"] = state["decay60"]*state["var60"] + (1-state["decay60"])*draw*draw
+
 def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
                         horizon: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     tail = model["include_tail"]
     paths = np.empty((n_paths, horizon), dtype=np.float32)
-    state = np.repeat(np.asarray(history[-600:], dtype=float)[None, :], n_paths, axis=0)
+    state = _feature_state_init(history, n_paths)
     for step in range(horizon):
-        features = _feature_matrix(state, tail)
+        features = _feature_state_matrix(state, tail)
         sigma, lam, nu = _reg_params(model, features)
         draw = sigma * fs_rvs(rng, lam, nu)
         paths[:, step] = draw.astype(np.float32)
-        state[:, :-1] = state[:, 1:]
-        state[:, -1] = draw
+        _feature_state_update(state, draw)
     return paths
 
 
