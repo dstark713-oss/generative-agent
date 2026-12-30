@@ -59,7 +59,7 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 ### Integration gate
 
 - Do not implement/run C in the initial A/B pass.
-- Only if at least one A and one B candidate independently receive ABSOLUTELY_PASSING may C be implemented as a separate predeclared second pass.
+- Integration eligibility is cell-specific: at least one A and one B candidate must independently receive ABSOLUTELY_PASSING on the same series × horizon cell before C is implemented for that cell as a separate predeclared second pass.
 - C uses EGARCH conditional scale and regression conditional shape. It must beat the best eligible standalone model, not merely MBB.
 - Any C result on the inspected historical sample is exploratory; future observations are required for independent confirmation.
 
