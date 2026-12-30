@@ -991,7 +991,7 @@ def run(root: Path, config_path: Path) -> Path:
         "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
         "- ABSOLUTELY_PASSING requires adequate tail support, coverage intervals consistent with nominal and no Holm-adjusted PIT/Berkowitz rejection. Missing support yields UNRESOLVED.",
         "- Absolute GO requires PIT, dependence-aware Berkowitz score, q05/q95 coverage, fit-coverage and PBO gates. PBO above 0.50 is flagged as selection risk, not an automatic rejection.",
-        "- Integration is not attempted in this implementation checkpoint; it is gated on independently passing A and B families.",
+        "- Integration is not attempted in Test 2A; the gate opens only for a series × horizon cell where both A and B have an ABSOLUTELY_PASSING candidate.",
         "", "## Local artifacts", "", "- run_manifest.json", "- checkpoints/origin_*.json",
         "- origin_scores.csv", "- candidate_ledger.csv", "- candidate_comparison.csv",
         "- absolute_calibration.csv", "- pbo.csv", "- integration_gate.json", ""]
