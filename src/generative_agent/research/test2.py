@@ -596,6 +596,9 @@ def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
         ranks.append(rank)
         clipped = min(max(rank, 1e-6), 1-1e-6)
         logits.append(math.log(clipped/(1-clipped)))
+    if not ranks:
+        return {"status": "INSUFFICIENT_PURGED_SPLITS", "pbo": None,
+                "valid_splits": 0, "candidate_count": k}
     return {"status": "ESTIMATED", "pbo": float(np.mean(np.asarray(ranks) < .5)),
             "valid_splits": len(ranks), "candidate_count": k,
             "median_oos_rank": float(np.median(ranks)),
