@@ -6,6 +6,7 @@ import hashlib
 import json
 from itertools import combinations
 import math
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ from generative_agent.research.eda_1d import load_prices
 
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 HORIZONS = (5, 20)
-MODEL_VERSION = 1
+MODEL_VERSION = 2
 
 
 def crps_ensemble(values: np.ndarray, observation: float) -> float:
@@ -176,42 +177,16 @@ def feature_vector(history: np.ndarray, include_tail: bool) -> np.ndarray:
 
 
 def training_matrix(history: np.ndarray, include_tail: bool) -> tuple[np.ndarray, np.ndarray]:
-    x = np.asarray(history, dtype=float)
+    x = np.asarray(history, dtype=np.float64)
     if len(x) <= 340:
         raise ValueError("insufficient effective observations after feature warm-up")
-    z = _standardized_history(x)
-    decay20, decay60 = math.exp(math.log(.5)/20), math.exp(math.log(.5)/60)
-    v20 = np.empty(len(x)); v60 = np.empty(len(x))
-    a20 = a60 = max(float(np.mean(x[:20]**2)), 1e-10)
-    for i, value in enumerate(x):
-        a20 = decay20*a20 + (1-decay20)*value*value
-        a60 = decay60*a60 + (1-decay60)*value*value
-        v20[i], v60[i] = a20, a60
-    cs = np.concatenate([[0.0], np.cumsum(x*x)])
-    rows = []
-    for i in range(240, len(x)):
-        base = [math.log(max(math.sqrt(v20[i-1]), 1e-10)),
-                math.log(max(math.sqrt(v60[i-1]), 1e-10)),
-                math.log(max(math.sqrt((cs[i]-cs[i-20])/20), 1e-10)),
-                math.log(max(math.sqrt((cs[i]-cs[i-60])/60), 1e-10)),
-                math.log(max(math.sqrt((cs[i]-cs[i-240])/240), 1e-10))]
-        if include_tail:
-            zz, z60 = z[i-240:i], z[i-60:i]
-            m60, m240 = float(z60.mean()), float(zz.mean())
-            s60, s240 = float(z60.std())+1e-10, float(zz.std())+1e-10
-            sk60 = math.sqrt(60*59)/58 * float(np.mean((z60-m60)**3))/(s60**3)
-            sk240 = math.sqrt(240*239)/238 * float(np.mean((zz-m240)**3))/(s240**3)
-            dn = float(np.mean(z60[z60 < 0]**2)) if np.any(z60 < 0) else 1e-10
-            up = float(np.mean(z60[z60 > 0]**2)) if np.any(z60 > 0) else 1e-10
-            base += [sk60, sk240, math.log((dn+1e-10)/(up+1e-10)),
-                     float(np.mean(zz < -2.0)-np.mean(zz > 2.0))]
-        rows.append(base)
-    return np.asarray(rows), x[240:].copy()
+    return training_matrix_kernel(x, include_tail)
 
 
 def _fit_regression(history: np.ndarray, include_tail: bool, ridge: float,
-                    maxiter: int, ftol: float) -> dict[str, Any]:
-    x, y = training_matrix(history, include_tail)
+                    maxiter: int, ftol: float,
+                    prepared: tuple[np.ndarray, np.ndarray] | None = None) -> dict[str, Any]:
+    x, y = prepared if prepared is not None else training_matrix(history, include_tail)
     mean, scale = x.mean(axis=0), x.std(axis=0)
     scale[scale < 1e-8] = 1.0
     xs = (x - mean) / scale
@@ -222,14 +197,7 @@ def _fit_regression(history: np.ndarray, include_tail: bool, ridge: float,
     init[p] = 0.0
     init[2 * p] = math.log(math.expm1(6.0))
     def objective(theta: np.ndarray) -> float:
-        bs, bl, bn = theta[:p], theta[p:2*p], theta[2*p:]
-        sigma = np.exp(np.clip(design @ bs, -12, 5))
-        lam = .95 * np.tanh(design @ bl)
-        nu = 2.1 + np.logaddexp(0, np.clip(design @ bn, -8, 8))
-        z = y / sigma
-        ll = fs_logpdf(z, lam, nu) - np.log(sigma)
-        penalty = ridge * (np.sum(bs[1:]**2) + np.sum(bl[1:]**2) + np.sum(bn[1:]**2))
-        return float(-np.mean(ll) + penalty)
+        return float(regression_nll(design, y, theta, ridge, p))
     fit = minimize(objective, init, method="L-BFGS-B",
                    options={"maxiter": maxiter, "ftol": ftol})
     if not np.isfinite(fit.fun) or not np.isfinite(fit.x).all():
@@ -254,22 +222,11 @@ def _fit_egarch(history: np.ndarray, leverage: bool, maxiter: int,
     x = np.asarray(history, dtype=float)
     init_var = max(float(np.mean(x*x)), 1e-8)
     def objective(theta: np.ndarray) -> float:
-        omega, alpha, beta, gamma, eta, kappa = theta
-        lam = .95 * math.tanh(eta)
-        nu = 2.1 + _softplus(kappa)
-        # Fixed quantile quadrature avoids Monte Carlo noise in the likelihood.
+        lam = .95 * math.tanh(float(theta[4]))
+        nu = 2.1 + _softplus(float(theta[5]))
+        # Keep the existing deterministic 1,024-quantile centering calculation.
         abs_mean = fs_abs_mean(lam, nu)
-        logv = np.empty(len(x))
-        logv[0] = math.log(init_var)
-        for i in range(1, len(x)):
-            zprev = x[i-1] / math.sqrt(math.exp(np.clip(logv[i-1], -25, 10)))
-            logv[i] = omega + beta*logv[i-1] + alpha*(abs(zprev)-abs_mean)
-            if leverage:
-                logv[i] += gamma*zprev
-        sigma = np.sqrt(np.exp(np.clip(logv, -25, 10)))
-        z = x / sigma
-        ll = fs_logpdf(z, lam, nu) - np.log(sigma)
-        return float(-np.mean(ll))
+        return float(egarch_nll(x, theta, leverage, abs_mean))
     start = np.array([math.log(init_var)*.05, .08, .90, -.05 if leverage else 0.0,
                       0.0, math.log(math.expm1(6.0))])
     bounds = [(-12, 2), (0, 1.5), (0, .999),
@@ -339,16 +296,17 @@ def _ewma_variance(history: np.ndarray, half_life: int) -> float:
         variance = decay*variance + (1-decay)*float(value*value)
     return max(variance, 1e-10)
 
-def _feature_state_init(history: np.ndarray, n_paths: int) -> dict[str, Any]:
+def _feature_state_init(history: np.ndarray, n_paths: int, horizon: int = 20) -> dict[str, Any]:
     x = np.asarray(history, dtype=float)
     z = _standardized_history(x)
-    raw_tail = x[-240:].astype(np.float32)
-    z_tail = z[-240:].astype(np.float32)
-    raw_queue = np.repeat(raw_tail[None, :], n_paths, axis=0)
-    z_queue = np.repeat(z_tail[None, :], n_paths, axis=0)
     z60 = z[-60:]
     return {
-        "raw": raw_queue, "z": z_queue, "ptr": 0,
+        # The common 240-observation warm history is stored once, not copied per path.
+        "raw_history": x[-240:].astype(np.float32),
+        "z_history": z[-240:].astype(np.float32),
+        "sim_raw": np.empty((n_paths, horizon), dtype=np.float32),
+        "sim_z": np.empty((n_paths, horizon), dtype=np.float32),
+        "step": 0,
         "var20": np.full(n_paths, _ewma_variance(x, 20)),
         "var60": np.full(n_paths, _ewma_variance(x, 60)),
         "rv20": np.full(n_paths, float(np.sum(x[-20:]**2))),
@@ -369,14 +327,14 @@ def _feature_state_init(history: np.ndarray, n_paths: int) -> dict[str, Any]:
         "decay20": math.exp(math.log(.5)/20), "decay60": math.exp(math.log(.5)/60),
     }
 
+
 def _feature_state_matrix(state: dict[str, Any], include_tail: bool) -> np.ndarray:
-    n = 240
     v20 = np.sqrt(np.maximum(state["var20"], 1e-10))
     v60 = np.sqrt(np.maximum(state["var60"], 1e-10))
     base = [np.log(v20), np.log(v60),
             np.log(np.maximum(np.sqrt(state["rv20"]/20), 1e-10)),
             np.log(np.maximum(np.sqrt(state["rv60"]/60), 1e-10)),
-            np.log(np.maximum(np.sqrt(state["rv240"]/n), 1e-10))]
+            np.log(np.maximum(np.sqrt(state["rv240"]/240), 1e-10))]
     if not include_tail:
         return np.column_stack(base)
     def skew(s1: np.ndarray, s2: np.ndarray, s3: np.ndarray, count: int) -> np.ndarray:
@@ -392,19 +350,18 @@ def _feature_state_matrix(state: dict[str, Any], include_tail: bool) -> np.ndarr
     tail = (state["left_count"]-state["right_count"])/240
     return np.column_stack(base + [sk60, sk240, semi, tail])
 
+
 def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
-    ptr = int(state["ptr"])
-    old240_raw = state["raw"][:, ptr].astype(float)
-    old240_z = state["z"][:, ptr].astype(float)
-    old60_idx = (ptr-60) % 240
-    old20_idx = (ptr-20) % 240
-    old60_z = state["z"][:, old60_idx].astype(float)
-    old20_raw = state["raw"][:, old20_idx].astype(float)
-    old60_raw = state["raw"][:, old60_idx].astype(float)
+    step = int(state["step"])
+    old240_raw = float(state["raw_history"][step]) if step < 240 else state["sim_raw"][:, step-240].astype(float)
+    old240_z = float(state["z_history"][step]) if step < 240 else state["sim_z"][:, step-240].astype(float)
+    old60_raw = float(state["raw_history"][180+step]) if step < 60 else state["sim_raw"][:, step-60].astype(float)
+    old60_z = float(state["z_history"][180+step]) if step < 60 else state["sim_z"][:, step-60].astype(float)
+    old20_raw = float(state["raw_history"][220+step]) if step < 20 else state["sim_raw"][:, step-20].astype(float)
     new_z = draw/np.sqrt(np.maximum(state["var20"], 1e-10))
-    state["rv20"] += draw*draw - old20_raw*old20_raw
-    state["rv60"] += draw*draw - old60_raw*old60_raw
-    state["rv240"] += draw*draw - old240_raw*old240_raw
+    state["rv20"] += draw*draw-old20_raw*old20_raw
+    state["rv60"] += draw*draw-old60_raw*old60_raw
+    state["rv240"] += draw*draw-old240_raw*old240_raw
     state["sum240"] += new_z-old240_z
     state["sum2_240"] += new_z*new_z-old240_z*old240_z
     state["sum3_240"] += new_z**3-old240_z**3
@@ -417,24 +374,36 @@ def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
     state["up_count"] += (new_z > 0).astype(np.int32)-(old60_z > 0).astype(np.int32)
     state["left_count"] += (new_z < -2).astype(np.int32)-(old240_z < -2).astype(np.int32)
     state["right_count"] += (new_z > 2).astype(np.int32)-(old240_z > 2).astype(np.int32)
-    state["raw"][:, ptr] = draw
-    state["z"][:, ptr] = new_z
-    state["ptr"] = (ptr+1) % 240
+    state["sim_raw"][:, step] = draw
+    state["sim_z"][:, step] = new_z
+    state["step"] = step+1
     state["var20"] = state["decay20"]*state["var20"] + (1-state["decay20"])*draw*draw
     state["var60"] = state["decay60"]*state["var60"] + (1-state["decay60"])*draw*draw
+
 
 def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
                         horizon: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    tail = model["include_tail"]
+    state = _feature_state_init(history, n_paths, horizon)
     paths = np.empty((n_paths, horizon), dtype=np.float32)
-    state = _feature_state_init(history, n_paths)
     for step in range(horizon):
-        features = _feature_state_matrix(state, tail)
-        sigma, lam, nu = _reg_params(model, features)
-        draw = sigma * fs_rvs(rng, lam, nu)
+        sigma, lam, nu = regression_parameters(
+            state["var20"], state["var60"], state["rv20"], state["rv60"], state["rv240"],
+            state["sum240"], state["sum2_240"], state["sum3_240"],
+            state["sum60"], state["sum2_60"], state["sum3_60"],
+            state["down_sum"], state["down_count"], state["up_sum"], state["up_count"],
+            state["left_count"], state["right_count"], model["coef"],
+            model["x_mean"], model["x_scale"], model["include_tail"])
+        raw_t = rng.standard_t(nu)
+        draw = regression_step(
+            raw_t, sigma, lam, nu, state["raw_history"], state["z_history"],
+            state["sim_raw"], state["sim_z"], step,
+            state["var20"], state["var60"], state["rv20"], state["rv60"], state["rv240"],
+            state["sum240"], state["sum2_240"], state["sum3_240"],
+            state["sum60"], state["sum2_60"], state["sum3_60"],
+            state["down_sum"], state["down_count"], state["up_sum"], state["up_count"],
+            state["left_count"], state["right_count"], state["decay20"], state["decay60"])
         paths[:, step] = draw.astype(np.float32)
-        _feature_state_update(state, draw)
     return paths
 
 
@@ -656,6 +625,9 @@ def run(root: Path, config_path: Path) -> Path:
     input_hashes[str(root / cfg["data_config"])] = _sha256_file(root / cfg["data_config"])
     input_hashes[str(config_path)] = _sha256_file(config_path)
     input_hashes[str(Path(__file__).resolve())] = _sha256_file(Path(__file__).resolve())
+    kernel_path = Path(__file__).with_name("test2_kernels.py")
+    input_hashes[str(kernel_path)] = _sha256_file(kernel_path)
+    input_hashes[str(root / "pyproject.toml")] = _sha256_file(root / "pyproject.toml")
     signature = hashlib.sha256(json.dumps(input_hashes, sort_keys=True).encode()).hexdigest()
     out = root / cfg["output_dir"] / signature[:16]
     out.mkdir(parents=True, exist_ok=True)
@@ -713,18 +685,30 @@ def run(root: Path, config_path: Path) -> Path:
                 for ridge in cfg["ridge_penalties"]:
                     candidates.append((f"B-{feature_set}-R{ridge}", "regression",
                         feature_set == "volatility_tail", float(ridge)))
+            prepared_matrices = {
+                feature_set == "volatility_tail": training_matrix(
+                    series_history, feature_set == "volatility_tail")
+                for feature_set in cfg["regression_feature_sets"]
+            }
             for name, kind, option, ridge in candidates:
                 try:
+                    fit_started = time.perf_counter()
                     if kind == "egarch":
                         fitted = _fit_egarch(series_history, option, int(cfg["optimizer_maxiter"]),
                                              float(cfg["optimizer_ftol"]))
+                    else:
+                        fitted = _fit_regression(series_history, option, ridge,
+                            int(cfg["optimizer_maxiter"]), float(cfg["optimizer_ftol"]),
+                            prepared=prepared_matrices[option])
+                    fit_seconds = time.perf_counter() - fit_started
+                    simulation_started = time.perf_counter()
+                    if kind == "egarch":
                         paths = simulate_egarch(fitted, series_history, n_paths, max_h,
                                                 seed0 + j*1009 + len(name))
                     else:
-                        fitted = _fit_regression(series_history, option, ridge,
-                            int(cfg["optimizer_maxiter"]), float(cfg["optimizer_ftol"]))
                         paths = simulate_regression(fitted, series_history, n_paths, max_h,
                                                      seed0 + j*1009 + len(name))
+                    simulation_seconds = time.perf_counter() - simulation_started
                     if kind == "egarch":
                         parameter_record = {"theta": fitted["theta"].tolist(),
                                             "last_logv": fitted["last_logv"]}
@@ -735,7 +719,9 @@ def run(root: Path, config_path: Path) -> Path:
                     ledger.append({"origin": origin, "split": split, "series": sid, "candidate": name,
                         "status": "FIT_OK" if fitted["converged"] else "OPTIMIZER_WARNING",
                         "converged": fitted["converged"], "message": fitted["message"],
-                        "n_train": fitted["n_train"], "parameters": json.dumps(parameter_record)})
+                        "n_train": fitted["n_train"], "fit_seconds": fit_seconds,
+                        "simulation_seconds": simulation_seconds,
+                        "parameters": json.dumps(parameter_record)})
                     for h in HORIZONS:
                         ensemble = np.sum(paths[:, :h], axis=1)
                         actual = float(np.sum(y[:h]))
@@ -753,7 +739,8 @@ def run(root: Path, config_path: Path) -> Path:
                 except Exception as exc:
                     ledger.append({"origin": origin, "split": split, "series": sid, "candidate": name,
                         "status": "FIT_FAILED", "converged": False,
-                        "message": f"{type(exc).__name__}: {exc}", "n_train": None, "parameters": None})
+                        "message": f"{type(exc).__name__}: {exc}", "n_train": None,
+                        "fit_seconds": None, "simulation_seconds": None, "parameters": None})
         checkpoint_payload = {"schema_version": MODEL_VERSION, "origin": origin,
             "records": records[record_start:], "ledger": ledger[ledger_start:]}
         temporary = checkpoint.with_suffix(".tmp")
