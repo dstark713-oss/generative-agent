@@ -509,10 +509,11 @@ def _pit(values: np.ndarray, observation: float, uniform: float) -> float:
     return float((less + uniform * (equal + 1)) / (len(values) + 1))
 
 
-def _holm(values: list[float | None]) -> list[float | None]:
+def _holm(values: list[float | None]) -> list[float]:
+    """Holm-adjust finite p-values; represent unavailable values as NaN."""
     valid = sorted([(i, p) for i, p in enumerate(values) if p is not None and np.isfinite(p)],
                    key=lambda item: item[1])
-    result: list[float | None] = [None] * len(values)
+    result: list[float] = [float("nan")] * len(values)
     running = 0.0
     for rank, (index, p) in enumerate(valid):
         running = max(running, (len(valid) - rank) * float(p))
