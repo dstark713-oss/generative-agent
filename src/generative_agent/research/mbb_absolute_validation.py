@@ -606,22 +606,25 @@ def _test_score_group(
             ("Berkowitz_LR_asymptotic", berk.get("lr_statistic"), berk.get("asymptotic_p_value")),
             ("Berkowitz_score_block", berk.get("block_bootstrap_score_statistic"), berk.get("block_bootstrap_p_value")),
         ]:
-            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
-                         "series": sid, "horizon": int(part.horizon.iloc[0]), "test": test,
+            rows.append({"block_length": int(part.block_length.iloc[0]), "origin_block": block,
+                         "split": str(part.split.iloc[0]), "series": sid,
+                         "horizon": int(part.horizon.iloc[0]), "test": test,
                          "n": len(pit), "statistic": stat, "p_value": p})
         for lag in (1, 5, 10):
-            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
-                         "series": sid, "horizon": int(part.horizon.iloc[0]),
+            rows.append({"block_length": int(part.block_length.iloc[0]), "origin_block": block,
+                         "split": str(part.split.iloc[0]), "series": sid,
+                         "horizon": int(part.horizon.iloc[0]),
                          "test": f"Ljung_Box_lag{lag}", "n": len(pit),
                          "statistic": lb.get(f"q_{lag}"), "p_value": lb.get(f"p_{lag}")})
         for side, column in [("q05", "q05_hit"), ("q95", "q95_hit")]:
             coverage = quantile_coverage_test(part.sort_values("origin_index")[column].to_numpy(),
                                               .05, block, reps, seed + (31 if side == "q05" else 37))
-            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
-                         "series": sid, "horizon": int(part.horizon.iloc[0]),
+            rows.append({"block_length": int(part.block_length.iloc[0]), "origin_block": block,
+                         "split": str(part.split.iloc[0]), "series": sid,
+                         "horizon": int(part.horizon.iloc[0]),
                          "test": f"{side}_coverage_block", "n": coverage["n"],
                          "statistic": (coverage["observed"] - .05) if coverage["observed"] is not None else None,
-                         "p_value": coverage["p_value"],
+                         "p_value": coverage["p_value"], "status": coverage.get("status"),
                          "ci95_low": coverage.get("ci95_low"), "ci95_high": coverage.get("ci95_high"),
                          "exact_ci95_low": coverage.get("exact_ci95_low"),
                          "exact_ci95_high": coverage.get("exact_ci95_high")})
