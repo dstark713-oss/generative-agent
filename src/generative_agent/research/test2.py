@@ -670,6 +670,8 @@ def run(root: Path, config_path: Path) -> Path:
                    "valid_splits": 0, "candidate_count": len(pbo_cols),
                    "nominal_candidate_count": len(candidates)}
         pbo["nominal_candidate_count"] = len(candidate_registry)
+        pbo["selection_risk"] = ("WARNING" if pbo.get("pbo") is not None and pbo["pbo"] > .5
+                                 else "NOT_FLAGGED" if pbo.get("pbo") is not None else "UNRESOLVED")
         pbo_rows.append({"series": sid, "horizon": horizon, **pbo})
         for candidate, vals, base_vals, fit_coverage, convergence_share in score_cols:
             common = vals.index.intersection(base_vals.index)
