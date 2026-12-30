@@ -19,6 +19,10 @@ from scipy.stats import chi2, norm, t as student_t
 from tqdm import tqdm
 
 from generative_agent.research.eda_1d import load_prices
+from generative_agent.research.test2_kernels import (
+    egarch_nll, regression_nll, regression_parameters, regression_step,
+    training_matrix_kernel, warmup,
+)
 
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 HORIZONS = (5, 20)
@@ -639,6 +643,7 @@ def run(root: Path, config_path: Path) -> Path:
     records: list[dict[str, Any]] = []
     ledger: list[dict[str, Any]] = []
     n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
+    warmup()
     for origin in tqdm(origins, desc="Test 2 walk-forward", unit="origin"):
         origin = int(origin)
         split = split_map[origin]
