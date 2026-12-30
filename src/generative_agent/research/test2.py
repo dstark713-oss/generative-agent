@@ -509,6 +509,8 @@ def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
             "valid_splits": len(ranks), "candidate_count": k,
             "median_oos_rank": float(np.median(ranks)),
             "logit_median": float(np.median(logits)),
+            "oos_rank_distribution": [float(v) for v in ranks],
+            "logit_distribution": [float(v) for v in logits],
             "rank_below_median_share": float(np.mean(np.asarray(ranks) < .5))}
 
 
