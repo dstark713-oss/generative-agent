@@ -174,6 +174,7 @@ The run signature includes data/config/code hashes, candidate registry, feature 
 ## 12. Literature and methodological references
 
 - Nelson, D. B. (1991). Conditional Heteroskedasticity in Asset Returns: A New Approach. *Econometrica*, 59(2), 347–370. https://doi.org/10.2307/2938260
+- Fernández, C., & Steel, M. F. J. (1998). On Bayesian Modeling of Fat Tails and Skewness. *Journal of the American Statistical Association*, 93(441), 359–371. https://doi.org/10.1080/01621459.1998.10474117
 - Harvey, A. C., & Sucarrat, G. (2014). EGARCH models with fat tails, skewness and leverage. *Computational Statistics & Data Analysis*, 76, 320–337. https://doi.org/10.1016/j.csda.2013.09.022
 - Jondeau, E., & Rockinger, M. (2003). Conditional volatility, skewness, and kurtosis: existence, persistence, and comovements. *Journal of Economic Dynamics and Control*, 27(10), 1699–1737. https://doi.org/10.1016/S0165-1889(02)00079-9
 - Rigby, R. A., & Stasinopoulos, D. M. (2005). Generalized additive models for location, scale and shape. *Journal of the Royal Statistical Society: Series C*, 54(3), 507–554. https://doi.org/10.1111/j.1467-9876.2005.00510.x
