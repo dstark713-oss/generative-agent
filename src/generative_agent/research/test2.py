@@ -244,13 +244,23 @@ def _fit_egarch(history: np.ndarray, leverage: bool, maxiter: int,
         return float(-np.mean(ll))
     start = np.array([math.log(init_var)*.05, .08, .90, -.05 if leverage else 0.0,
                       0.0, math.log(math.expm1(6.0))])
-    bounds = [(-12, 2), (0, 1.5), (0, .999), (-1.5, 1.5), (-2, 2), (-2, 5)]
+    bounds = [(-12, 2), (0, 1.5), (0, .999),
+              (-1.5, 1.5) if leverage else (0, 0), (-2, 2), (-2, 5)]
     fit = minimize(objective, start, method="L-BFGS-B", bounds=bounds,
                    options={"maxiter": maxiter, "ftol": ftol})
     if not np.isfinite(fit.fun) or not np.isfinite(fit.x).all():
         raise ValueError("EGARCH optimizer returned invalid parameters")
-    return {"theta": fit.x, "leverage": leverage, "converged": bool(fit.success),
-            "message": str(fit.message), "n_train": len(x)}
+    omega, alpha, beta, gamma, eta, kappa = fit.x
+    lam, nu = .95*math.tanh(eta), 2.1+_softplus(kappa)
+    abs_mean = fs_abs_mean(lam, nu)
+    logv = math.log(init_var)
+    for value in x:
+        zprev = value / math.sqrt(math.exp(np.clip(logv, -25, 10)))
+        logv = omega + beta*logv + alpha*(abs(zprev)-abs_mean)
+        if leverage:
+            logv += gamma*zprev
+    return {"theta": fit.x, "last_logv": float(logv), "leverage": leverage,
+            "converged": bool(fit.success), "message": str(fit.message), "n_train": len(x)}
 
 
 def _feature_matrix(histories: np.ndarray, include_tail: bool) -> np.ndarray:
@@ -315,8 +325,7 @@ def simulate_egarch(model: dict[str, Any], history: np.ndarray, n_paths: int,
     omega, alpha, beta, gamma, eta, kappa = model["theta"]
     lam, nu = .95*math.tanh(eta), 2.1+_softplus(kappa)
     abs_mean = fs_abs_mean(lam, nu)
-    var = max(float(np.mean(np.asarray(history[-20:])**2)), 1e-10)
-    logv = np.full(n_paths, math.log(var))
+    logv = np.full(n_paths, float(model["last_logv"]))
     paths = np.empty((n_paths, horizon), dtype=np.float32)
     for step in range(horizon):
         sigma = np.sqrt(np.exp(np.clip(logv, -25, 10)))
