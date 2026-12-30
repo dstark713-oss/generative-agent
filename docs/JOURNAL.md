@@ -659,3 +659,9 @@ The first committed absolute-validation report was reviewed against the current 
 - Added synthetic tests for null-sized, over-frequency and under-frequency hit processes, degenerate hit sequences and invalid inputs.
 
 This is an aggregation/inference/reporting correction only. Per-origin forecast generation and scoring are unchanged; origin-scoring and checkpoint schema versions remain unchanged. The owner should rerun the report generator with identical data/config/forecast parameters. Matching cached per-origin records should be loaded, so the 247 origins should not be regenerated. The prior report is marked superseded until that corrected aggregation run is pushed. No local test or empirical rerun is claimed here.
+
+## 2026-12-30 — Holm aggregation missing-value dtype fix
+
+The owner-side absolute-validation rerun successfully reused all 247 origin checkpoints, then failed while assigning Holm-adjusted p-values. The Holm helper returned None for unavailable p-values, while pandas had inferred the destination p_holm column as float64; current pandas rejects assigning a mixed float/None list into that numeric column.
+
+Changed the helper to return NaN for unavailable adjusted p-values. This preserves the statistical meaning of an uncomputable adjustment, keeps the column numeric, and avoids changing origin-level scoring or checkpoint signatures. Added a regression test that reproduces assignment into a float DataFrame column. No local pytest, empirical rerun or CI success is claimed.
