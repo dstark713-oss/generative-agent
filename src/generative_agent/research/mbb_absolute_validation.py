@@ -299,6 +299,62 @@ def variogram_score(ensemble: np.ndarray, observation: np.ndarray, power: float 
     return float(np.mean(terms))
 
 
+
+def _correlation(left: np.ndarray, right: np.ndarray) -> float | None:
+    x = np.asarray(left, dtype=np.float64)
+    y = np.asarray(right, dtype=np.float64)
+    if x.size < 3 or np.std(x) <= np.finfo(float).eps or np.std(y) <= np.finfo(float).eps:
+        return None
+    return float(np.corrcoef(x, y)[0, 1])
+
+
+def _rank_correlation(left: np.ndarray, right: np.ndarray) -> float | None:
+    x = pd.Series(np.asarray(left, dtype=np.float64)).rank(method="average").to_numpy()
+    y = pd.Series(np.asarray(right, dtype=np.float64)).rank(method="average").to_numpy()
+    return _correlation(x, y)
+
+
+def _dependence_summary(
+    frame: pd.DataFrame, block: int, reps: int, seed: int,
+) -> pd.DataFrame:
+    rows = []
+    for (horizon, series_a, series_b), group in frame.groupby(
+        ["horizon", "series_a", "series_b"], sort=True,
+    ):
+        group = group.sort_values("origin_index")
+        a = group.actual_a.to_numpy(dtype=np.float64)
+        b = group.actual_b.to_numpy(dtype=np.float64)
+        forecast_p = group.forecast_pearson.to_numpy(dtype=np.float64)
+        forecast_s = group.forecast_spearman.to_numpy(dtype=np.float64)
+        realized_p = _correlation(a, b)
+        realized_s = _rank_correlation(a, b)
+        if len(group) < max(12, 4 * block) or realized_p is None or realized_s is None:
+            p_ci = s_ci = (None, None)
+        else:
+            rng = np.random.default_rng(seed + int(horizon))
+            p_draws = np.empty(reps)
+            s_draws = np.empty(reps)
+            for i in range(reps):
+                idx = _block_indices(len(group), block, rng)
+                p_draws[i] = float(np.mean(forecast_p[idx]) - (_correlation(a[idx], b[idx]) or 0.0))
+                s_draws[i] = float(np.mean(forecast_s[idx]) - (_rank_correlation(a[idx], b[idx]) or 0.0))
+            p_ci = (float(np.quantile(p_draws, .025)), float(np.quantile(p_draws, .975)))
+            s_ci = (float(np.quantile(s_draws, .025)), float(np.quantile(s_draws, .975)))
+        rows.append({
+            "split": str(group.split.iloc[0]), "block_length": int(group.block_length.iloc[0]),
+            "horizon": int(horizon), "series_a": series_a, "series_b": series_b,
+            "origins": len(group), "forecast_pearson_mean": float(np.mean(forecast_p)),
+            "realized_pearson": realized_p,
+            "pearson_error": (float(np.mean(forecast_p)) - realized_p) if realized_p is not None else None,
+            "pearson_error_ci95_low": p_ci[0], "pearson_error_ci95_high": p_ci[1],
+            "forecast_spearman_mean": float(np.mean(forecast_s)),
+            "realized_spearman": realized_s,
+            "spearman_error": (float(np.mean(forecast_s)) - realized_s) if realized_s is not None else None,
+            "spearman_error_ci95_low": s_ci[0], "spearman_error_ci95_high": s_ci[1],
+        })
+    return pd.DataFrame(rows)
+
+
 def _max_drawdown(paths: np.ndarray) -> np.ndarray:
     cumulative = np.cumsum(np.asarray(paths, dtype=np.float64), axis=1)
     with_zero = np.concatenate([np.zeros((len(paths), 1)), cumulative], axis=1)
@@ -452,6 +508,7 @@ def run(
     origin_frame["target_end_240"] = [str(dates[int(i) + 240].date()) for i in origin_frame.origin_index]
     score_rows: list[dict[str, Any]] = []
     joint_rows: list[dict[str, Any]] = []
+    dependence_rows: list[dict[str, Any]] = []
     runtime_path = output_dir / "_mbb_paths_runtime.npy"
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -493,6 +550,18 @@ def run(
                     "joint_tail_probability": joint_probability, "joint_tail_event": joint_event,
                     "joint_tail_brier": (joint_probability - joint_event) ** 2,
                 })
+                if horizon in PRIMARY_HORIZONS:
+                    for i in range(len(SERIES)):
+                        for j in range(i + 1, len(SERIES)):
+                            dependence_rows.append({
+                                "block_length": block_length, "split": split,
+                                "origin_index": origin, "origin_date": str(dates[origin].date()),
+                                "horizon": horizon, "series_a": SERIES[i], "series_b": SERIES[j],
+                                "forecast_pearson": _correlation(standardized[:, i], standardized[:, j]),
+                                "forecast_spearman": _rank_correlation(standardized[:, i], standardized[:, j]),
+                                "actual_a": float(standardized_actual[i]),
+                                "actual_b": float(standardized_actual[j]),
+                            })
                 for asset, sid in enumerate(SERIES):
                     values = np.asarray(forecast[:, asset], dtype=np.float64)
                     y = float(actual[asset])
@@ -543,10 +612,12 @@ def run(
 
     scores = pd.DataFrame(score_rows)
     joint = pd.DataFrame(joint_rows)
+    dependence = pd.DataFrame(dependence_rows)
     test_rows: list[dict[str, Any]] = []
     summary_rows: list[dict[str, Any]] = []
     joint_summary_rows: list[dict[str, Any]] = []
     tail_rows: list[dict[str, Any]] = []
+    dependence_summaries: list[pd.DataFrame] = []
     for block_length in block_lengths:
         for split in ("development", "sealed"):
             subset = scores[(scores.block_length == block_length) & (scores.split == split)]
@@ -618,6 +689,12 @@ def run(
                         "es_backtest_status": es.get("status"), "es_exceptions": es.get("exceptions"),
                         "es_statistic": es.get("statistic"),
                     })
+        dsub = dependence[(dependence.block_length == block_length) & (dependence.split == split)]
+        if not dsub.empty:
+            dependence_summaries.append(_dependence_summary(
+                dsub, max(4, int(math.ceil(20 / origin_step))), bootstrap_reps,
+                seed + block_length * 100_003 + (10_000 if split == "sealed" else 0),
+            ))
         jsub = joint[(joint.block_length == block_length) & (joint.split == split)]
         for horizon, group in jsub.groupby("horizon", sort=True):
             block = max(4, int(math.ceil(int(horizon) / origin_step)))
@@ -642,6 +719,7 @@ def run(
     summary = pd.DataFrame(summary_rows)
     joint_summary = pd.DataFrame(joint_summary_rows)
     tails = pd.DataFrame(tail_rows)
+    dependence_summary = pd.concat(dependence_summaries, ignore_index=True) if dependence_summaries else pd.DataFrame()
 
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
@@ -650,12 +728,16 @@ def run(
         "origin_manifest": output_dir / "origin_manifest.csv",
         "statistical_tests": output_dir / "statistical_tests.csv",
         "tail_tests": output_dir / "tail_tests.csv",
+        "dependence_scores": output_dir / "dependence_scores.parquet",
+        "dependence_summary": output_dir / "dependence_summary.csv",
     }
     scores.to_parquet(outputs["marginal_scores"], index=False)
     joint.to_parquet(outputs["joint_scores"], index=False)
     origin_frame.to_csv(outputs["origin_manifest"], index=False)
     test_frame.to_csv(outputs["statistical_tests"], index=False)
     tails.to_csv(outputs["tail_tests"], index=False)
+    dependence.to_parquet(outputs["dependence_scores"], index=False)
+    dependence_summary.to_csv(outputs["dependence_summary"], index=False)
 
     config_hash = _sha256_file(data_config)
     module_hash = _sha256_file(Path(__file__))
