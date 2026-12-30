@@ -65,6 +65,15 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 
 ## Interpretation constraints
 
+## Test 2A optimizer audit checkpoint
+
+- First Test 2A local report reviewed: optimizer convergence is materially below the frozen 95% gate (roughly 20–55% across candidates/series); all A/B candidates remain unsuitable/unresolved, PBO is unsupported, and C integration is closed.
+- Audit specification: `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. It is read-only diagnosis first: classify optimizer warnings; inspect objective/parameterization and numerical correctness; quantify non-converged-fit score contamination; propose fixes without implementing unapproved changes.
+- The current runner still scores finite parameter vectors when optimizer `success=False`. The fit/convergence gates prevent GO, but descriptive score/calibration summaries may include those fits. Audit this effect explicitly.
+- No second WF before the audit. If a confirmed implementation correction changes estimates/forecasts/scoring, rerun the corrected first WF on the same frozen design with a new signature. Independent second-WF confirmation is considered only after the corrected first WF passes and the model/choices are frozen, preferably on future unseen observations. The existing sealed segment is not untouched.
+- Dataset, candidate registry, optimizer settings, inference thresholds and method remain unchanged pending audit findings and owner approval.
+
+
 - CRPS has no universal absolute pass threshold. Report score levels, paired effects and uncertainty.
 - Failure to reject a calibration null is not proof of calibration. Require support and effect intervals; report unresolved cells explicitly.
 - The sealed segment cannot be used to select models or claim confirmation.
