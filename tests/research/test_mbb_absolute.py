@@ -11,6 +11,7 @@ from generative_agent.research.mbb_absolute_validation import (
     christoffersen_tests,
     crps_ensemble,
     exact_binomial_interval,
+    logistic_calibration,
     pit_cvm_block_test,
     quantile_coverage_test,
     _origin_design,
@@ -107,3 +108,16 @@ def test_fz0_joint_var_es_score_is_finite_and_validates_es():
     assert np.isfinite(score)
     with pytest.raises(ValueError, match="ES must be positive"):
         fissler_ziegel_score(loss=0.12, var_forecast=0.10, es_forecast=0.0)
+
+
+
+def test_event_logistic_calibration_returns_block_bootstrap_intervals():
+    rng = np.random.default_rng(2026)
+    probabilities = np.linspace(0.05, 0.55, 180)
+    events = rng.binomial(1, probabilities)
+    result = logistic_calibration(events, probabilities, 5, 200, 19)
+    assert result["n"] == 180
+    assert result["status"] in {"ESTIMATED", "BOOTSTRAP_SUPPORT_LIMITED"}
+    if result["status"] == "ESTIMATED":
+        assert result["intercept_ci95_low"] <= result["intercept_ci95_high"]
+        assert result["slope_ci95_low"] <= result["slope_ci95_high"]

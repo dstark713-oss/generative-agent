@@ -253,11 +253,19 @@ def logistic_calibration(
         yy, xx = y[indices], x[indices]
         if np.unique(yy).size < 2 or np.std(xx) < 1e-6:
             return None
+        design = np.column_stack([np.ones(len(xx)), xx])
         def objective(params: np.ndarray) -> float:
-            eta = params[0] + params[1] * xx
+            eta = design @ params
             return float(np.sum(np.logaddexp(0.0, eta) - yy * eta) + 1e-7 * np.dot(params, params))
-        result = minimize(objective, np.array([0.0, 1.0]), method="BFGS")
-        return result.x if result.success and np.isfinite(result.x).all() else None
+        def gradient(params: np.ndarray) -> np.ndarray:
+            eta = design @ params
+            fitted = 1.0 / (1.0 + np.exp(-np.clip(eta, -40, 40)))
+            return design.T @ (fitted - yy) + 2e-7 * params
+        result = minimize(objective, np.array([0.0, 1.0]), jac=gradient,
+                          method="BFGS", options={"maxiter": 1000, "gtol": 1e-7})
+        if not np.isfinite(result.x).all():
+            return None
+        return result.x if result.success or np.linalg.norm(gradient(result.x)) < 1e-4 else None
 
     all_indices = np.arange(n)
     estimate = fit(all_indices)
