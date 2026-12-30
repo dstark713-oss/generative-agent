@@ -112,17 +112,20 @@ def fs_logpdf(z: np.ndarray, lam: np.ndarray | float, nu: np.ndarray | float) ->
 def fs_rvs(rng: np.random.Generator, lam: np.ndarray | float,
            nu: np.ndarray | float, size: int | None = None) -> np.ndarray:
     raw = rng.standard_t(nu, size=size)
-    mean, sd = _fs_moments(float(np.asarray(lam).mean()), float(np.asarray(nu).mean()))
-    # Vector parameters are standardized elementwise; scalar parameters are the common case.
-    lam_a = np.asarray(lam)
-    nu_a = np.asarray(nu)
-    if np.ndim(lam_a) == 0 and np.ndim(nu_a) == 0:
-        return (raw * (1 + lam_a * np.sign(raw)) - mean) / sd
+    lam_a, nu_a = np.asarray(lam), np.asarray(nu)
     mean_abs = np.exp(0.5 * np.log(nu_a) + gammaln((nu_a - 1) / 2)
                       - 0.5 * np.log(np.pi) - gammaln(nu_a / 2))
-    m = lam_a * mean_abs
-    s = np.sqrt(np.maximum(nu_a / (nu_a - 2) * (1 + lam_a * lam_a) - m * m, 1e-8))
-    return (raw * (1 + lam_a * np.sign(raw)) - m) / s
+    mean = lam_a * mean_abs
+    sd = np.sqrt(np.maximum(nu_a / (nu_a - 2) * (1 + lam_a * lam_a) - mean * mean, 1e-8))
+    return (raw * (1 + lam_a * np.sign(raw)) - mean) / sd
+
+
+def fs_abs_mean(lam: float, nu: float) -> float:
+    # Fixed quantile quadrature keeps the EGARCH likelihood deterministic.
+    u = (np.arange(4096, dtype=float) + .5) / 4096
+    raw = student_t.ppf(u, nu)
+    mean, sd = _fs_moments(lam, nu)
+    return float(np.mean(np.abs((raw * (1 + lam*np.sign(raw)) - mean) / sd)))
 
 
 def _ewma_sigma(x: np.ndarray, half_life: int) -> float:
@@ -179,8 +182,8 @@ def _fit_regression(history: np.ndarray, include_tail: bool, ridge: float,
     p = design.shape[1]
     init = np.zeros(3 * p)
     init[0] = math.log(max(float(np.std(y)), 1e-5))
-    init[2 * p] = 0.0
-    init[2 * p + 1] = math.log(math.expm1(6.0))
+    init[p] = 0.0
+    init[2 * p] = math.log(math.expm1(6.0))
     def objective(theta: np.ndarray) -> float:
         bs, bl, bn = theta[:p], theta[p:2*p], theta[2*p:]
         sigma = np.exp(np.clip(design @ bs, -12, 5))
@@ -243,18 +246,51 @@ def _fit_egarch(history: np.ndarray, leverage: bool, maxiter: int,
             "message": str(fit.message), "n_train": len(x)}
 
 
+def _feature_matrix(histories: np.ndarray, include_tail: bool) -> np.ndarray:
+    x = np.asarray(histories, dtype=float)
+    n, width = x.shape
+    if width < 240:
+        raise ValueError("simulation histories require 240 observations")
+    lam20, lam60 = math.exp(math.log(.5)/20), math.exp(math.log(.5)/60)
+    v20 = np.mean(x[:, :20]**2, axis=1)
+    v60 = np.mean(x[:, :20]**2, axis=1)
+    for j in range(width):
+        v20 = lam20*v20 + (1-lam20)*x[:, j]**2
+        v60 = lam60*v60 + (1-lam60)*x[:, j]**2
+    tail = x[:, -240:]
+    base = [np.log(np.maximum(np.sqrt(v20), 1e-10)),
+            np.log(np.maximum(np.sqrt(v60), 1e-10)),
+            np.log(np.maximum(np.sqrt(np.mean(x[:, -20:]**2, axis=1)), 1e-10)),
+            np.log(np.maximum(np.sqrt(np.mean(x[:, -60:]**2, axis=1)), 1e-10)),
+            np.log(np.maximum(np.sqrt(np.mean(tail**2, axis=1)), 1e-10))]
+    if not include_tail:
+        return np.column_stack(base)
+    z = tail / np.maximum(np.sqrt(v20)[:, None], 1e-10)
+    z60 = z[:, -60:]
+    m60, m240 = z60.mean(axis=1), z.mean(axis=1)
+    s60 = z60.std(axis=1) + 1e-10
+    s240 = z.std(axis=1) + 1e-10
+    skew60 = np.mean(((z60-m60[:, None])/s60[:, None])**3, axis=1)
+    skew240 = np.mean(((z-m240[:, None])/s240[:, None])**3, axis=1)
+    down = np.mean(np.where(z60 < 0, z60*z60, 0), axis=1)
+    up = np.mean(np.where(z60 > 0, z60*z60, 0), axis=1)
+    q05, q95 = np.quantile(z, [.05, .95], axis=1)
+    left = np.mean(z <= q05[:, None], axis=1)
+    right = np.mean(z >= q95[:, None], axis=1)
+    return np.column_stack(base + [skew60, skew240,
+        np.log((down+1e-10)/(up+1e-10)), left-right])
+
+
 def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
                         horizon: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     tail = model["include_tail"]
-    width = 8 if tail else 5
     paths = np.empty((n_paths, horizon), dtype=np.float32)
     state = np.repeat(np.asarray(history[-240:], dtype=float)[None, :], n_paths, axis=0)
     for step in range(horizon):
-        features = np.vstack([feature_vector(row, tail) for row in state])
+        features = _feature_matrix(state, tail)
         sigma, lam, nu = _reg_params(model, features)
-        z = fs_rvs(rng, lam, nu)
-        draw = sigma * z
+        draw = sigma * fs_rvs(rng, lam, nu)
         paths[:, step] = draw.astype(np.float32)
         state[:, :-1] = state[:, 1:]
         state[:, -1] = draw
@@ -266,7 +302,7 @@ def simulate_egarch(model: dict[str, Any], history: np.ndarray, n_paths: int,
     rng = np.random.default_rng(seed)
     omega, alpha, beta, gamma, eta, kappa = model["theta"]
     lam, nu = .95*math.tanh(eta), 2.1+_softplus(kappa)
-    abs_mean = float(np.mean(np.abs(fs_rvs(np.random.default_rng(91827), lam, nu, 12000))))
+    abs_mean = fs_abs_mean(lam, nu)
     var = max(float(np.mean(np.asarray(history[-20:])**2)), 1e-10)
     logv = np.full(n_paths, math.log(var))
     paths = np.empty((n_paths, horizon), dtype=np.float32)
