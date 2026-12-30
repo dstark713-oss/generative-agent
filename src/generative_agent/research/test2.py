@@ -672,8 +672,10 @@ def run(root: Path, config_path: Path) -> Path:
         if checkpoint.exists():
             try:
                 cached = json.loads(checkpoint.read_text(encoding="utf-8"))
-                if not isinstance(cached.get("records"), list) or not isinstance(cached.get("ledger"), list):
-                    raise ValueError("invalid origin checkpoint schema")
+                if (cached.get("schema_version") != MODEL_VERSION or cached.get("origin") != origin
+                        or not isinstance(cached.get("records"), list)
+                        or not isinstance(cached.get("ledger"), list)):
+                    raise ValueError("invalid origin checkpoint schema or identity")
                 records.extend(cached["records"])
                 ledger.extend(cached["ledger"])
                 continue
@@ -746,7 +748,8 @@ def run(root: Path, config_path: Path) -> Path:
                     ledger.append({"origin": origin, "split": split, "series": sid, "candidate": name,
                         "status": "FIT_FAILED", "converged": False,
                         "message": f"{type(exc).__name__}: {exc}", "n_train": None, "parameters": None})
-        checkpoint_payload = {"records": records[record_start:], "ledger": ledger[ledger_start:]}
+        checkpoint_payload = {"schema_version": MODEL_VERSION, "origin": origin,
+            "records": records[record_start:], "ledger": ledger[ledger_start:]}
         temporary = checkpoint.with_suffix(".tmp")
         temporary.write_text(json.dumps(checkpoint_payload), encoding="utf-8")
         temporary.replace(checkpoint)
