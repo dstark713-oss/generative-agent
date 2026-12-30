@@ -11,9 +11,9 @@ A — EGARCH(1,1) with standardized Fernández-Steel skewed Student-t innovation
 
 B — regularized distributional regression. It estimates conditional scale, skewness and tail thickness, not merely a conditional mean or quantile points. Four predeclared configurations: volatility-only versus volatility-plus-tail/asymmetry features, each with ridge penalties 0.1 and 1.0.
 
-C — integration. Run only if at least one A and one B configuration independently pass their absolute gates. EGARCH supplies conditional scale; regression supplies conditional skewness and tail thickness of standardized innovations. C must beat the best eligible standalone model, not merely MBB. A failed component cannot be rescued by integration.
+C — integration is a gated second pass, not part of the initial A/B run. Only if at least one A and one B configuration independently receive ABSOLUTELY_PASSING on the initial run do we implement and run C. EGARCH supplies conditional scale; regression supplies conditional skewness and tail thickness of standardized innovations. C must beat the best eligible standalone model, not merely MBB. A failed component cannot be rescued by integration. Because the historical sealed segment has already been inspected, any C result on this dataset remains exploratory; independent confirmation requires future observations.
 
-A and B are assessed independently before C. The candidate registry is frozen before empirical execution.
+A and B are assessed independently first. The initial candidate registry is frozen before empirical execution. The C extension receives its own frozen candidate record, comparison family and selection-bias assessment before its run.
 
 ## 2. Scope and exclusions
 
