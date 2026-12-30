@@ -220,10 +220,8 @@ def _fit_egarch(history: np.ndarray, leverage: bool, maxiter: int,
         omega, alpha, beta, gamma, eta, kappa = theta
         lam = .95 * math.tanh(eta)
         nu = 2.1 + _softplus(kappa)
-        _, sd = _fs_moments(lam, nu)
-        # E|z| is estimated deterministically for the chosen innovation law.
-        rg = np.random.default_rng(91827)
-        abs_mean = float(np.mean(np.abs(fs_rvs(rg, lam, nu, 12000))))
+        # Fixed quantile quadrature avoids Monte Carlo noise in the likelihood.
+        abs_mean = fs_abs_mean(lam, nu)
         logv = np.empty(len(x))
         logv[0] = math.log(init_var)
         for i in range(1, len(x)):
