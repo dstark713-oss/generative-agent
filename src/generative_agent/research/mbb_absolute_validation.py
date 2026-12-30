@@ -22,6 +22,8 @@ from generative_agent.research.mbb import generate_unconditional_mbb
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 HORIZONS = (5, 20, 60, 120, 240)
 PRIMARY_HORIZONS = (5, 20)
+ORIGIN_SCORING_VERSION = 1
+CHECKPOINT_SCHEMA_VERSION = 1
 
 
 def crps_ensemble(values: np.ndarray, observation: float) -> float:
@@ -708,11 +710,12 @@ def run(
         "n_paths": n_paths, "block_lengths": list(block_lengths), "seed": seed,
         "origin_step": origin_step, "minimum_history": minimum_history,
         "history_window": history_window if history_window is not None else "expanding",
-        "bootstrap_reps": bootstrap_reps, "chunk_size": chunk_size,
-        "memory_budget_mb": memory_budget_mb, "horizons": list(HORIZONS),
-        "series": list(SERIES), "data_config_sha256": data_config_hash,
-        "dataset_sha256": hashes, "validation_module_sha256": module_hash,
-        "mbb_module_sha256": mbb_hash, "experiment_config_sha256": run_config_sha256,
+        "chunk_size": chunk_size, "memory_budget_mb": memory_budget_mb,
+        "horizons": list(HORIZONS), "series": list(SERIES),
+        "data_config_sha256": data_config_hash, "dataset_sha256": hashes,
+        "mbb_module_sha256": mbb_hash,
+        "origin_scoring_version": ORIGIN_SCORING_VERSION,
+        "checkpoint_schema_version": CHECKPOINT_SCHEMA_VERSION,
         "origin_indices": eligible.tolist(),
     }
     signature = sha256(json.dumps(cache_parameters, sort_keys=True).encode("utf-8")).hexdigest()
