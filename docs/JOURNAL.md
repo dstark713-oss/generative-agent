@@ -630,6 +630,7 @@ The full historical report is preserved at `docs/research/GENERATOR_WF_TEST1_REP
 - `b6bbade` — Research Only reset.
 - `1197b58` — Research Only architecture docs and restored historical bridge WF report.
 - `091f256` — MBB research primitive and initial tests.
-- `292c715`, `ddd58c5`, `7a35ce2`, `fc68db1`, `3df0643`, `6e9a45a` — absolute WF implementation, inference refinements, dependence diagnostics and tests.
+- `292c715`, `ddd58c5`, `7a35ce2`, `fc68db1`, `3df0643`, `6e9a45a`, `2bf024d`, `e6580ab`, `65dd0fd`, `4ae2af1`, `e53c1bc`, `c60e36a`, `dac0894`, `4fcea17`, `a365a74` — absolute WF implementation, inference refinements, dependence/event calibration, rolling-window support, drawdown scoring and tests.
+- `479eccc`, `7c3950e` — removed obsolete operational decision references from the journal and architecture.
 
 **Status:** implementation is on `main`; synthetic execution and the owner's local-data WF run remain pending. No production service, capital workflow or model-adequacy verdict exists.
