@@ -1,6 +1,6 @@
 version: 1
 paths: 20000
-seed: 20261231
+seed: 20261230
 origin_step: 5
 minimum_history: 756
 history_window: null
