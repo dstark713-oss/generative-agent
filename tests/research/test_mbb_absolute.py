@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from generative_agent.research.mbb import generate_unconditional_mbb, moving_block_bootstrap
@@ -19,6 +20,7 @@ from generative_agent.research.mbb_absolute_validation import (
     _max_drawdown_checkpoints,
     _load_origin_checkpoint,
     _save_origin_checkpoint,
+    _holm,
 )
 
 
@@ -250,3 +252,19 @@ def test_coverage_bootstrap_validates_binary_hits_and_nominal_level():
         quantile_coverage_test(np.array([0.0, 0.5, 1.0]), 0.05, 1, 100, 1)
     with pytest.raises(ValueError, match="nominal coverage"):
         quantile_coverage_test(np.array([0.0, 1.0]), 1.0, 1, 100, 1)
+
+
+
+def test_holm_missing_p_values_are_nan_and_assignable_to_float_column():
+    adjusted = _holm([0.01, None, 0.04, float("nan")])
+    assert adjusted[0] == pytest.approx(0.02)
+    assert adjusted[2] == pytest.approx(0.04)
+    assert np.isnan(adjusted[1])
+    assert np.isnan(adjusted[3])
+
+    frame = pd.DataFrame({"p_holm": np.nan}, index=range(4))
+    frame.loc[[True, True, True, True], "p_holm"] = adjusted
+    assert frame.loc[0, "p_holm"] == pytest.approx(0.02)
+    assert np.isnan(frame.loc[1, "p_holm"])
+    assert frame.loc[2, "p_holm"] == pytest.approx(0.04)
+    assert np.isnan(frame.loc[3, "p_holm"])
