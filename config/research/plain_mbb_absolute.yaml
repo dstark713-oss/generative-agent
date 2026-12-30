@@ -1,0 +1,16 @@
+# Frozen defaults for standalone plain-MBB absolute validation.
+paths: 20000
+block_length: 5
+seed: 20261230
+origin_step: 5
+minimum_history: 756
+bootstrap_replicates: 1000
+chunk_size: 256
+memory_budget_mb: 1024
+horizons: [5, 20, 60, 120, 240]
+primary_horizons: [5, 20]
+sensitivity_block_lengths: [3, 10, 20]
+series: [mcftr, rgb_itr, cny_rub, gold_rub]
+data_config: config/research/eda.yaml
+output_dir: data/processed/plain_mbb_absolute
+report: docs/research/PLAIN_MBB_ABSOLUTE_REPORT.md

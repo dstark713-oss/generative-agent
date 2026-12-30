@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from generative_agent.research.mbb import generate_unconditional_mbb, moving_block_bootstrap
+from generative_agent.research.mbb_absolute_validation import (
+    berkowitz_diagnostics,
+    block_bootstrap_mean_ci,
+    christoffersen_tests,
+    crps_ensemble,
+    exact_binomial_interval,
+    pit_cvm_block_test,
+    quantile_coverage_test,
+)
+
+
+def sample_panel() -> np.ndarray:
+    rng = np.random.default_rng(42)
+    a = rng.standard_t(5, 1200) * 0.008
+    b = 0.65 * a + rng.standard_t(6, 1200) * 0.006
+    return np.column_stack([a, b])
+
+
+def test_mbb_reproducibility_and_exact_primitive_equivalence():
+    panel = sample_panel()
+    expected = moving_block_bootstrap(
+        panel, 512, 20, 5, np.random.default_rng(20261230), chunk_size=64,
+    )
+    actual = generate_unconditional_mbb(
+        panel, 512, 20, 5, 20261230, chunk_size=64, memory_budget_mb=32,
+    )
+    assert actual.shape == (512, 20, 2)
+    assert actual.dtype == np.float32
+    assert np.isfinite(actual).all()
+    assert np.array_equal(actual, expected)
+
+
+def test_mbb_rejects_bad_panel_and_memory_budget():
+    with pytest.raises(ValueError, match="2D"):
+        moving_block_bootstrap(np.ones(20), 10, 5, 2, np.random.default_rng(1))
+    with pytest.raises(MemoryError, match="exceeds budget"):
+        moving_block_bootstrap(
+            sample_panel(), 100_000, 240, 20, np.random.default_rng(1),
+            chunk_size=512, memory_budget_mb=1,
+        )
+
+
+def test_crps_is_zero_for_perfect_degenerate_forecast():
+    assert crps_ensemble(np.array([1.0, 1.0, 1.0]), 1.0) == 0.0
+    assert crps_ensemble(np.array([0.0, 2.0]), 1.0) == 0.5
+
+
+def test_block_bootstrap_ci_is_reproducible_and_contains_sample_mean():
+    values = np.linspace(-1.0, 1.0, 100)
+    first = block_bootstrap_mean_ci(values, 5, 300, 11)
+    second = block_bootstrap_mean_ci(values, 5, 300, 11)
+    assert first == second
+    assert first["ci95_low"] <= values.mean() <= first["ci95_high"]
+
+
+def test_pit_cvm_rejects_extreme_nonuniformity_with_fixed_seed():
+    rng = np.random.default_rng(9)
+    uniform = rng.uniform(size=120)
+    clustered = np.r_[np.full(60, 0.02), np.full(60, 0.98)]
+    good = pit_cvm_block_test(uniform, 5, 499, 7)
+    bad = pit_cvm_block_test(clustered, 5, 499, 7)
+    assert 0.0 <= good["p_value"] <= 1.0
+    assert bad["statistic"] > good["statistic"]
+
+
+def test_coverage_test_and_exact_binomial_interval_are_bounded():
+    hits = np.array([0, 1] * 25, dtype=float)
+    result = quantile_coverage_test(hits, 0.05, 4, 300, 3)
+    low, high = exact_binomial_interval(5, 100)
+    assert 0.0 <= result["p_value"] <= 1.0
+    assert 0.0 <= low < 0.05 < high <= 1.0
+
+
+def test_berkowitz_and_christoffersen_return_valid_diagnostics():
+    rng = np.random.default_rng(17)
+    z = rng.normal(size=160)
+    result = berkowitz_diagnostics(z, 5, 300, 8)
+    assert result["lr_statistic"] >= 0.0
+    assert 0.0 <= result["asymptotic_p_value"] <= 1.0
+    assert 0.0 <= result["block_bootstrap_p_value"] <= 1.0
+    hits = np.array([0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1] * 5, dtype=bool)
+    tests = christoffersen_tests(hits)
+    assert 0.0 <= tests["lr_ind_p_value"] <= 1.0
+    assert 0.0 <= tests["lr_cc_p_value"] <= 1.0
