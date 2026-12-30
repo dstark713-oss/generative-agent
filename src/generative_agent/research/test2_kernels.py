@@ -231,3 +231,34 @@ def regression_step(
         var20[i] = decay20 * var20[i] + (1.0 - decay20) * value * value
         var60[i] = decay60 * var60[i] + (1.0 - decay60) * value * value
     return draw
+
+
+def warmup() -> None:
+    """Compile all hot kernels before the walk-forward timer starts."""
+    x = np.full(400, 0.01, dtype=np.float64)
+    training_matrix_kernel(x, True)
+    theta = np.array([-4.0, 0.08, 0.90, 0.0, 0.0, 1.5], dtype=np.float64)
+    egarch_nll(x, theta, False, 0.75)
+    design = np.ones((80, 6), dtype=np.float64)
+    y = np.full(80, 0.01, dtype=np.float64)
+    regression_nll(design, y, np.zeros(18, dtype=np.float64), 0.3, 6)
+    n = 2
+    v = np.ones(n, dtype=np.float64) * 1e-4
+    s = np.zeros(n, dtype=np.float64)
+    counts = np.zeros(n, dtype=np.int32)
+    coef = np.zeros(18, dtype=np.float64)
+    mean = np.zeros(5, dtype=np.float64)
+    scale = np.ones(5, dtype=np.float64)
+    sigma, lam, nu = regression_parameters(
+        v, v, v, v, v, s, s, s, s, s, s, s, counts, s, counts,
+        counts, counts, coef, mean, scale, False)
+    raw_hist = np.full(240, 0.01, dtype=np.float32)
+    z_hist = np.full(240, 1.0, dtype=np.float32)
+    sim_raw = np.empty((n, 20), dtype=np.float32)
+    sim_z = np.empty((n, 20), dtype=np.float32)
+    regression_step(
+        np.ones(n), sigma, lam, nu, raw_hist, z_hist, sim_raw, sim_z, 0,
+        v.copy(), v.copy(), v.copy(), v.copy(), v.copy(),
+        s.copy(), s.copy(), s.copy(), s.copy(), s.copy(), s.copy(),
+        s.copy(), counts.copy(), s.copy(), counts.copy(), counts.copy(), counts.copy(),
+        0.96, 0.99)
