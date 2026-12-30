@@ -1,147 +1,294 @@
-# Test 2A — Optimizer and Estimation Audit
+# Test 2A — Comprehensive Model Failure Audit
 
-**Status:** approved audit scope, 2026-12-31.  
-**Mode:** read-only diagnosis first. No model redesign, data mutation, threshold relaxation or candidate expansion is authorized by this specification.
+**Status:** revised research-audit specification, 2026-12-31.  
+**Position in roadmap:** first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → final GO / DEAD / UNRESOLVED decision.  
+**Mode:** diagnose the empirical model failure before proposing changes. The audit includes implementation and estimation integrity, but its primary purpose is to explain why the tested model classes did not deliver sufficiently accurate, calibrated and statistically significant forecasts.
 
-## 1. Decision question
+## 1. Research question
 
-Why did the Test 2A A/B estimators produce only roughly 20–55% optimizer convergence across the development origins, despite returning finite parameter vectors and forecast scores for many non-converged fits?
+The first Test 2A walk-forward did not establish that the conditional A/B models improve on the fixed Plain MBB baseline. In addition, optimizer convergence was only about 20–55%, below the frozen 95% fit gate.
 
-The audit must distinguish among:
-1. objective/likelihood implementation defects;
-2. parameterization, constraints or identifiability problems;
-3. numerical scaling, gradient or optimizer configuration problems;
-4. genuine weak identification / insufficient information in particular histories;
-5. implementation or diagnostic-recording defects.
+The audit must answer two distinct questions:
 
-The audit is not intended to make convergence look better by redefining success. The existing minimum 95% valid-fit/convergence gate remains unchanged.
+1. **Can we trust the first WF evidence?** Were likelihoods, parameter estimates, recursive paths, scoring, calibration diagnostics and inference implemented and recorded correctly? How much of the reported result depends on non-converged fits?
+2. **Why did the models fail empirically, even apart from implementation defects?** Did the chosen features contain insufficient incremental predictive information, were the model classes misspecified, did the conditional structure fail to persist or generalize, were distributional forecasts inaccurate in particular states/horizons, or was the experiment unable to distinguish a real but small effect from noise after dependence and multiplicity correction?
 
-## 2. Frozen evidence and scope
+The audit must not collapse these into “optimizer did not converge.” Low convergence may explain why evidence is unreliable; it does not, by itself, explain why the model concept or forecast distribution failed.
 
-- Audit the exact Test 2A implementation, config, run signature and local artifacts that generated `docs/research/TEST_2_REPORT.md`.
-- Preserve the frozen dataset, Test 1 origin calendar, development/purged/sealed split, cached MBB baseline, candidate registry, feature definitions, path count, RNG seeds, scoring rules and inference families.
-- Do not refresh, repair, rewrite or broadly re-audit the dataset.
-- Do not inspect or use the sealed segment for model selection. It remains exploratory and previously inspected in Test 1.
-- Audit both A variants (EGARCH/skew-t, leverage off/on) and all six B variants (feature ablation × ridge penalty), with results stratified by series and origin.
-- The two forecast horizons share each origin-specific fit. Do not count horizon rows as independent optimizer fits.
-- The owner runs local-data diagnostics. Only compact, non-sensitive diagnostic summaries and the final audit report may be committed; raw data, full runtime CSVs, arrays, checkpoints and caches remain local.
+## 2. Roadmap and decision boundary
 
-## 3. Phase I — Artifact and ledger census
+The approved sequence is:
 
-Use the exact local `candidate_ledger.csv`, `run_manifest.json`, `config/research/test2.yaml`, source commit and run signature.
+1. **First WF — completed.** Test the frozen standalone A/B registry against the fixed Plain MBB baseline.
+2. **Comprehensive audit — current.** Diagnose implementation, estimation, model specification, feature information, forecast errors, calibration, statistical power and significance.
+3. **Fine-tuning — one bounded iteration.** Make only evidence-linked changes justified by the audit. No open-ended search or repeated tuning loops.
+4. **Second WF — planned.** Evaluate the post-audit, fine-tuned specification under a frozen run contract.
+5. **Final decision.** GO / DEAD / UNRESOLVED under the approved gates.
 
-Report:
-- total attempted fits and counts/rates by FIT_OK, OPTIMIZER_WARNING and FIT_FAILED;
-- convergence share by candidate × series, and distribution across origins;
-- exact SciPy termination messages and their frequencies;
-- fit coverage versus convergence share, explicitly distinguishing them;
-- train-history length, fit time and simulation time distributions;
-- missing, non-finite or malformed parameters and objective values;
-- origin clusters where several candidates fail together versus candidate-specific failures.
+The second WF is not cancelled by the first WF's failure. Nor is it an automatic rerun of unchanged code. It is the planned post-audit evaluation of a frozen, fine-tuned specification.
 
-Do not infer optimizer failure reasons from the aggregate warning count alone.
+If the second WF reuses the same historical origins and data, it is a second development experiment, **not independent confirmation**: the first WF results have already informed fine-tuning. The previously inspected sealed segment remains exploratory and cannot be promoted to an untouched holdout. Independent confirmation requires observations unavailable during the audit and fine-tuning.
 
-## 4. Phase II — Optimizer telemetry gap
+The audit itself does not change the dataset, candidate registry, primary horizons, MBB baseline, 2% practical threshold, 95% fit gate, multiplicity families or calibration gates. Any proposed change must be explicitly classified as an implementation correction, an estimation correction or a methodological/model change.
 
-The current ledger records convergence boolean, message, training length, timings and fitted parameters. Determine whether this is enough to classify the warnings. If not, specify the minimum additional telemetry required for a controlled diagnostic rerun:
+## 3. Frozen scope and evidence
 
-- SciPy `success`, `status`, exact `message`;
-- `nit`, `nfev`, `njev` when available;
-- final objective value;
-- gradient vector finiteness and infinity norm / projected-gradient diagnostic;
-- active or near-active parameter bounds for A;
-- parameter vector and transformed distribution parameters;
-- finite-difference gradient-check discrepancy on a deterministic subset;
-- exception class/message and whether the fit was scored.
+Audit the exact run that generated `docs/research/TEST_2_REPORT.md`, using its source commit, run signature, config, origin manifest, local checkpoints, candidate ledger and run manifest.
 
-Instrumentation is diagnostic only. It must not alter objective values, starts, optimizer method, bounds, tolerances, seeds, or fit acceptance. If a rerun is required, first establish whether the current checkpoint/signature can safely reproduce the original run; never silently mix old and new ledger rows.
+Preserve:
+- universe: MCFTR, RGBITR, CNY/RUB and RUB gold;
+- primary horizons: 5 and 20 observations;
+- 247 eligible origins: 149 development, 48 purged, 50 previously inspected sealed;
+- exact Test 1 origin calendar and cached Plain MBB marginal scores;
+- 20,000 paths, deterministic seeds and current scoring implementation;
+- A: EGARCH(1,1) with standardized Fernández–Steel skew-t innovations, leverage disabled/enabled;
+- B: regularized distributional regression, volatility-only and volatility-plus-tail/asymmetry feature sets, ridge penalties 0.03 / 0.3 / 3.0;
+- causal feature definitions, training-only transformations, candidate registry and frozen inference families.
 
-## 5. Phase III — Objective and parameterization audit
+No dataset refresh, repair or broad data audit. No new predictors, cross-market variables, momentum/RS, copula, latent regime model, HMM, neural network, boosting, KDE or other candidate expansion during the audit. No use of sealed results for diagnosis that influences tuning or selection. The two horizons share the same origin-specific fit; do not count them as independent optimizer observations.
 
-### A — EGARCH / skewed Student-t
+The existing EDA evidence is a hypothesis basis, not proof of predictive value:
+- volatility clustering and persistence are present;
+- return distributions are heavy-tailed and often asymmetric;
+- asymmetry and tail behaviour differ by series;
+- historical distribution parameters vary across eras;
+- Stage 3A's prequential check did not establish predictive value for conditional standardized shape;
+- these findings do not prove that the specific Test 2 features predict future conditional distributions.
 
-Inspect:
-- likelihood recursion and timing of variance updates;
-- consistency between the likelihood recursion and forecast initial state;
-- admissible EGARCH constraints and stationarity / persistence behaviour;
-- leverage-disabled fixed parameter handling;
-- Fernández-Steel skew-t log-density normalization, standardization to zero mean/unit variance, and parameter transforms;
-- numerical stability at parameter extremes and tail degrees of freedom;
-- objective scaling by sample length and sensitivity to long histories;
-- start values, active bounds and flat/ridged likelihood regions.
+This distinction is central: descriptive conditional differences can exist without being stable, point-in-time predictive information.
 
-### B — distributional regression
+## 4. Audit workstreams
 
-Inspect:
-- feature matrix causal construction and training-only standardization;
-- intercept versus slope regularization;
-- scale, skewness and degrees-of-freedom transforms and clipping;
-- likelihood normalization and ridge penalty scaling relative to sample size;
-- collinearity, near-constant features, feature-scale pathologies and design-matrix conditioning;
-- identifiability of conditional scale, skewness and tail thickness;
-- whether the three conditional parameter blocks can compensate for one another along flat likelihood directions.
+### A. Evidence integrity, implementation and estimation
 
-### Shared numerical checks
+Establish whether the first WF outputs are trustworthy before interpreting model failure.
 
-- Compare Numba likelihood values against an independent, straightforward reference implementation at fixed parameter vectors, including edge cases.
-- Check deterministic finite-difference gradients and directional derivatives on representative histories.
-- Inspect likelihood profiles / local perturbations around returned solutions for a representative stratified sample.
-- Verify finite outputs and distributional constraints over the complete fitted-parameter ledger.
-- Separate a mathematically invalid objective from an optimizer that simply fails to converge on a valid objective.
+**Ledger and fit census**
+- Count attempted fits, fit coverage, convergence and valid forecast coverage separately.
+- Break down by candidate × series × origin, not by horizon as if horizons were separate fits.
+- Tabulate exact optimizer status/messages, exceptions, finite/malformed parameters, objective values, fit time and simulation time.
+- Identify common-origin failure clusters versus candidate-specific failures.
+- Record how often non-converged finite parameter vectors were nevertheless simulated and scored.
 
-No objective, transform, bound, penalty or feature change is approved merely because it improves convergence. Any proposed change must identify the defect, show a reference calculation and receive approval before implementation.
+**Optimizer telemetry**
+Where the current ledger is insufficient, identify the minimum diagnostic telemetry needed: SciPy success/status/message, nit/nfev/njev, final objective, gradient finiteness and norm, projected-gradient or bound diagnostics, active bounds, parameter transforms, exception details and whether a fit was scored. A diagnostic instrumentation run must preserve the objective, starts, method, bounds, tolerances, seeds and acceptance rules.
 
-## 6. Phase IV — Score contamination and sensitivity
+**A mathematical and implementation checks**
+- EGARCH recursion, timing, persistence constraints, leverage handling and forecast-state initialization.
+- Fernández–Steel skew-t density normalization, standardization, transforms and tail stability.
+- Whether A's conditional variance changes while innovation skewness and tail thickness remain static, and whether that restriction is consistent with the observed series.
+- Independent reference likelihoods, finite-difference gradients, directional derivatives and likelihood profiles.
 
-The current runner creates forecast paths and score records whenever the optimizer returns finite parameters, even when `fit.success` is false. The official gate separately tracks convergence, so these rows cannot produce GO; however, they can still influence descriptive CRPS and calibration summaries.
+**B mathematical and implementation checks**
+- Causal feature construction and training-only scaling.
+- Intercept/slope penalty treatment and penalty scaling relative to sample length.
+- Conditional scale, skewness and degrees-of-freedom transforms.
+- Collinearity, conditioning, near-constant features and parameter identifiability.
+- Whether scale, skewness and tail parameters compensate for each other along weakly identified likelihood directions.
+- Whether recursive feature updates match full causal recomputation.
 
-Quantify this explicitly:
-- fraction of scored origin × series × candidate records generated from non-converged fits;
-- CRPS and calibration summaries on all finite fits versus the subset of converged fits only;
-- common-origin counts and effective support for the converged-only comparison;
-- whether apparent short-horizon CRPS improvements are concentrated in non-converged fits;
-- whether warning classes, boundary hits or poor gradient diagnostics predict score instability.
+**Score contamination**
+Compare, as a diagnostic only:
+- all finite-fit forecast records;
+- converged-fit records only;
+- common-origin subsets that make the comparison fair.
 
-The converged-only analysis is a labelled diagnostic sensitivity, not a replacement for the predeclared primary analysis and not a new candidate-selection route. Do not relax the 95% gate if the converged-only sample is small.
+Quantify whether CRPS improvements or calibration failures are concentrated in non-converged fits. The converged-only subset is not a replacement primary analysis and cannot be used to bypass the 95% gate.
 
-## 7. Phase V — Findings and controlled remediation proposal
+### B. Conceptual model adequacy and feature information
 
-For each root cause, classify:
-- **CONFIRMED DEFECT** — supported by a reproducible counterexample or violated invariant;
-- **LIKELY NUMERICAL / IDENTIFICATION LIMITATION** — evidence supports the explanation but does not prove a code defect;
-- **NOT FOUND** — tested and not observed;
-- **UNRESOLVED** — evidence insufficient.
+This is a core audit workstream, not an optional add-on.
 
-For every proposed correction, state:
-- exact affected function and mathematical/statistical issue;
-- expected impact on parameter estimates and forecasts;
-- reference implementation or analytic check;
-- focused synthetic tests and regression tests;
-- whether the correction changes methodology or only fixes implementation;
-- required model-version/signature bump and checkpoint invalidation;
-- runtime implications, with no speed-versus-quality compromise.
+**B1. Does the proposed conditional information exist point-in-time?**
+For each series, examine whether the already-approved feature groups contain stable incremental information about future scale and standardized distribution shape:
+- EWMA HL20 / HL60 and trailing RV20 / RV60 / RV240;
+- rolling standardized-return skewness over 60 / 240;
+- downside/upside semivolatility ratio;
+- left/right exceedance-rate contrast.
 
-Do not silently expand the model registry, tune hyperparameters on the inspected sealed segment, change acceptance thresholds, reduce paths, alter RNG streams, or replace the frozen MBB baseline.
+Separate:
+- contemporaneous descriptive association from forward predictive association;
+- full-sample association from origin-by-origin point-in-time evidence;
+- scale predictability from shape predictability;
+- pooled results from series-specific behaviour;
+- stable effects from effects driven by a few crisis episodes.
 
-## 8. Second walk-forward decision rule
+Use only the frozen development-origin information and causal definitions. Report effect sizes, uncertainty, temporal stability and effective support. A statistically visible feature association is not enough: it must add out-of-sample predictive information over the existing baseline/model. Do not use post-hoc univariate p-values to select features.
 
-A second WF is **not authorized at the current stage**. The first run has an estimator-validity problem, so repeating it before diagnosing that problem would mostly reproduce uncertainty.
+**B2. Did A test the right hypothesis?**
+A's structure changes conditional scale through EGARCH, but uses a fixed standardized skew-t innovation shape. Audit whether the observed forecast failures are predominantly:
+- scale-level or volatility-persistence errors;
+- asymmetric volatility/leverage errors;
+- conditional skewness or tail-thickness errors that A cannot represent by construction;
+- a mismatch between one-step innovation fit and multi-step cumulative-return distribution.
 
-Distinguish two meanings:
+Distinguish a failure of EGARCH estimation from a structural limitation of a scale-only conditional model. Leverage in the variance recursion is not equivalent to time-varying marginal skewness.
 
-1. **Rerun of the first WF after a confirmed implementation correction.** Required if the correction changes likelihood, parameterization, optimizer behaviour, convergence classification, forecasts or scoring. Use the same frozen dataset, origin calendar, splits, candidate registry, seeds, MBB baseline and gates, with a new run signature. This is a corrected replication of Test 2A, not independent validation.
-2. **A genuinely second / independent WF confirmation.** Consider only after the corrected first WF passes its existing gates and the candidate set and all choices are frozen before new observations are scored. Prefer genuinely future, previously unseen observations. A different slice of the same inspected historical dataset can be a robustness exercise, but is not independent confirmation. The existing sealed segment is not an untouched holdout.
+**B3. Did B test a plausible functional form?**
+B maps the approved features linearly into conditional distribution parameters. Audit:
+- whether predictive relationships are weak or unstable;
+- whether a linear mapping is too restrictive;
+- whether regularization suppresses real but weak effects or fails to suppress noise;
+- whether scale, skewness and tail parameters are identifiable from the available history;
+- whether the model's recursively updated features create unstable feedback or lagged adaptation;
+- whether added tail/asymmetry features add information beyond volatility features.
 
-A second WF must answer a predeclared question that the corrected first WF cannot answer. Do not run it merely to increase the number of experiments or to compensate for low convergence.
+Do not assume nonlinear models are needed merely because linear regression failed. First establish which conditional relationship is missing or misspecified.
 
-## 9. Audit exit criteria
+**B4. State and temporal stability**
+Using only predeclared features and development origins, diagnose whether performance changes across:
+- low / normal / high volatility contexts defined point-in-time;
+- high versus ordinary tail/asymmetry feature values;
+- historical subperiods and volatility episodes where support permits;
+- series and forecast horizons.
 
-The audit checkpoint closes only when:
-- warning messages and optimizer behaviour are classified by candidate and series;
-- objective/parameterization correctness has been checked against independent references;
-- the impact of non-converged scored rows is quantified;
-- confirmed defects are separated from intrinsic identification limitations;
-- each proposed code/method change is explicitly listed, with no unapproved implementation;
-- a written decision is recorded: fix and rerun Test 2A, reject one or more candidates as non-estimable, or close the estimator branch as unsuitable.
+Report subgroup sample sizes and uncertainty. These are diagnostic slices, not new selection families. If inferential subgroup claims are made, label them exploratory and control multiplicity. Do not define new states from future outcomes or tune thresholds after seeing subgroup scores.
 
-**No candidate becomes suitable through this audit alone.** Suitability still requires a complete corrected empirical run passing the original statistical, calibration, robustness, PBO and fit-quality gates.
+### C. Forecast accuracy and calibration failure analysis
+
+Explain not just whether the models failed, but how their predictive distributions were wrong.
+
+For each candidate × series × horizon, report and diagnose:
+- paired CRPS differences versus MBB by origin, including distribution, sign consistency, uncertainty and temporal clustering;
+- q05 / q50 / q95 quantile-loss differences;
+- randomized PIT shape, dispersion, skew, tail excess and serial structure;
+- q05 / q95 coverage error and interval uncertainty;
+- tail exception counts and whether tail conclusions have adequate support;
+- forecast distribution location, scale and shape errors where identifiable;
+- whether errors are systematic, state-dependent, horizon-dependent or concentrated in a small number of origins.
+
+Separate the following failure modes:
+1. **Sharpness / scale error:** forecast distributions too wide or too narrow.
+2. **Location error:** systematic displacement of the predictive distribution.
+3. **Asymmetry error:** left/right tails or skew are incorrectly represented.
+4. **Tail-thickness error:** extremes are under- or over-dispersed.
+5. **Dynamics error:** volatility persistence, clustering or state transitions are not reproduced by recursive paths.
+6. **Horizon aggregation error:** a model may look reasonable at H5 but degrade at H20 because daily errors compound or the assumed recursion is wrong.
+
+Use proper scores and calibration diagnostics together. A lower CRPS does not prove calibration; acceptable PIT alone does not establish useful sharpness or predictive improvement.
+
+**MBB comparison context**
+Plain MBB is the fixed comparator, not a certified adequate forecasting model. Its prior absolute-validation failures must remain visible. Diagnose both:
+- whether A/B add predictive value relative to MBB;
+- whether A/B achieve acceptable absolute calibration in their own right.
+
+Do not treat beating a weak baseline as sufficient, and do not treat MBB's weakness as an excuse for A/B failure.
+
+### D. Why statistical significance was absent
+
+This workstream must explain the inferential result rather than merely restate adjusted p-values.
+
+For every primary candidate comparison:
+- show raw paired effect, relative CRPS improvement, confidence interval and raw p-value;
+- show Holm-adjusted p-value and exact family size;
+- show paired-origin count, block length, valid bootstrap replicates and effective support;
+- inspect the origin-level loss-difference distribution, dependence, outliers and temporal clustering;
+- compare primary and predeclared block-length sensitivity results;
+- identify whether nominal effects are consistent across series and horizons or driven by a small number of cells/origins.
+
+Then separate four explanations:
+1. **No or negligible incremental signal:** estimated effect is near zero and intervals are sufficiently tight to rule out the 2% practical threshold.
+2. **Positive but small/unstable effect:** point estimate is positive but uncertainty includes zero or the practical threshold.
+3. **Insufficient effective power:** dependence, overlapping horizons, limited origins or noisy loss differences make the interval too wide.
+4. **Multiplicity penalty:** raw comparisons may look promising, but the complete predeclared 32-slot family prevents adjusted significance.
+
+Estimate a dependence-aware minimum detectable effect / power curve using the observed paired loss-difference structure and the frozen block-bootstrap design. Include the 2% practical threshold. Report the probability of detecting effects at a small set of explicitly labelled effect sizes and explain assumptions. This is a diagnostic of experiment resolution, not permission to reduce the family, change the bootstrap or relax p-value thresholds.
+
+Also check that the inferential implementation matches the registered design: paired origins, dependence-aware resampling, correct direction of improvement, family membership, missing-slot handling and Holm adjustment. A p-value implementation error is distinct from a genuinely underpowered experiment.
+
+### E. Cross-workstream root-cause synthesis
+
+For every candidate family and series, produce an evidence table with:
+- observed failure;
+- supporting diagnostics;
+- strongest competing explanation;
+- evidence against that explanation;
+- confidence in diagnosis;
+- whether the issue is implementation, estimation, model class, feature information, forecast dynamics, calibration, power/multiplicity or mixed.
+
+Root-cause labels:
+- **CONFIRMED IMPLEMENTATION DEFECT**
+- **CONFIRMED MODEL / SPECIFICATION LIMITATION**
+- **WEAK OR UNSTABLE PREDICTIVE INFORMATION**
+- **ESTIMATION / IDENTIFICATION LIMITATION**
+- **INSUFFICIENT STATISTICAL POWER**
+- **MULTIPLICITY-LIMITED EVIDENCE**
+- **NO MATERIAL DEFECT FOUND**
+- **UNRESOLVED**
+
+Do not force a single cause if several interact. Explicitly separate “why the optimizer failed” from “why forecasts were inaccurate” and “why the score difference was not significant.”
+
+## 5. Fine-tuning proposal after audit
+
+The audit must conclude with a bounded fine-tuning proposal for the next roadmap stage.
+
+For each proposed change, state:
+- diagnosed failure mode and direct supporting evidence;
+- exact candidate/component affected;
+- expected change in forecast behaviour and which score/calibration diagnostic should respond;
+- whether it is an implementation fix, estimator change, feature/form change or model-class change;
+- expected risks and competing hypotheses;
+- exact tests and acceptance criteria;
+- impact on candidate registry, multiplicity family, model version and run signature;
+- whether the change is permitted under the current frozen method or requires explicit owner approval.
+
+Rules:
+- one fine-tuning cycle only;
+- no broad hyperparameter search;
+- no feature mining across the full dataset;
+- no expanding candidate registry just because the initial registry failed;
+- no sealed-segment tuning;
+- no relaxing the 95% fit gate, 2% practical threshold, Holm correction or calibration gates;
+- no reducing path count, precision or bootstrap quality to gain speed;
+- no changes to the frozen dataset or cached MBB baseline.
+
+The audit may recommend **no fine-tuning** for a candidate if the evidence indicates no stable predictive information or a fundamental mismatch that cannot be addressed within the approved scope. That is a valid result, not a reason to invent more complexity.
+
+## 6. Second WF contract
+
+The second WF remains the planned next empirical run after the single fine-tuning cycle.
+
+Before execution, freeze:
+- exact model equations, features, transformations and candidate registry;
+- all optimizer settings and fit-validity rules;
+- origin schedule, data cutoff, splits and baseline;
+- path count, seeds and scoring;
+- calibration, multiplicity, power and decision gates;
+- the specific hypotheses and diagnostics expected to improve after fine-tuning.
+
+The second WF report must compare first and second runs on a like-for-like basis where the same origins and baseline are reused. It must state explicitly that same-history fine-tuning makes the second run development evidence, not independent confirmation. If the second WF uses genuinely unseen future observations, record the cutoff and demonstrate they were unavailable during tuning.
+
+A second run is not allowed to become another unbounded tuning round. After it, decide GO / DEAD / UNRESOLVED under the frozen gates. Any further model redesign requires a new research proposal and owner approval.
+
+## 7. Audit deliverables and exit criteria
+
+Required outputs:
+
+1. **Evidence integrity report:** ledger census, optimizer telemetry, code/math checks and score-contamination analysis.
+2. **Conceptual model diagnosis:** A and B structural assumptions, feature predictive information, state/horizon/series stability and root causes.
+3. **Forecast failure report:** accuracy, calibration, PIT, quantile and tail error patterns.
+4. **Significance/power report:** paired effects, dependence, Holm results, effective support and detectable-effect analysis.
+5. **Root-cause matrix:** evidence-ranked explanations, alternatives and confidence.
+6. **Fine-tuning proposal:** one bounded, testable iteration, or explicit recommendation not to tune.
+7. **Roadmap decision:** audit closed; fine-tuning scope ready for owner approval; second WF remains the planned next run after that scope is frozen.
+
+The audit closes only when all seven deliverables are complete or each unavailable item is explicitly marked UNRESOLVED with the missing evidence identified. No candidate becomes suitable through diagnosis alone. Suitability is decided only after the planned second WF passes the unchanged or explicitly re-approved gates.
+
+## 8. Required local artifacts
+
+Start with the exact local:
+- `candidate_ledger.csv`;
+- `run_manifest.json`;
+- origin checkpoints / per-origin score arrays;
+- Test 2 config and source signature;
+- cached Test 1 MBB per-origin scores.
+
+The ledger and manifest are sufficient to begin the fit census, but not necessarily to diagnose forecast-error structure or power. If the score arrays/checkpoints are needed, request only the required local artifacts or compact derived summaries. Do not ask for raw market data and do not commit runtime CSVs, arrays, checkpoints or caches.
+
+## 9. Method and governance references
+
+- Main method: `docs/research/TEST_2_METHOD.md`.
+- First-run evidence: `docs/research/TEST_2_REPORT.md`.
+- EDA hypothesis basis: `docs/research/EDA_SYNTHESIS.md`, `docs/research/SCALE_SHAPE_REPORT.md`, `docs/research/REGIMES_TAILS_SYNTHESIS.md`.
+- Governance: `llm_memory/research/GOVERNANCE.md`, `llm_memory/learning/LEARNING_SYSTEM.md`.
+- Current status: `llm_memory/system/STATE.md`.
