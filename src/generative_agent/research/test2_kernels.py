@@ -168,7 +168,7 @@ def regression_parameters(
             f[8] = (left_count[i] - right_count[i]) / 240.0
         es, el, en = 0.0, 0.0, 0.0
         for j in range(p):
-            v = (f[j] - x_mean[j]) / x_scale[j]
+            v = 1.0 if j == 0 else (f[j - 1] - x_mean[j - 1]) / x_scale[j - 1]
             es += v * coef[j]
             el += v * coef[p + j]
             en += v * coef[2 * p + j]
