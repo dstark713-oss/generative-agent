@@ -200,8 +200,8 @@ def berkowitz_diagnostics(
     covariance = np.cov(boot_means, rowvar=False)
     inverse = np.linalg.pinv(covariance, rcond=1e-10)
     observed_mean = moments.mean(axis=0)
-    statistic = float(len(moments) * observed_mean @ inverse @ observed_mean)
-    null_stats = np.einsum("bi,ij,bj->b", boot_means, inverse, boot_means) * len(moments)
+    statistic = float(observed_mean @ inverse @ observed_mean)
+    null_stats = np.einsum("bi,ij,bj->b", boot_means, inverse, boot_means)
     bootstrap_p = float((1 + np.count_nonzero(null_stats >= statistic)) / (reps + 1))
     return {
         "n": n, "lr_statistic": lr, "asymptotic_p_value": asymptotic_p,
