@@ -1,0 +1,483 @@
+"""Test 2: walk-forward conditional marginal models versus the fixed Plain MBB control."""
+from __future__ import annotations
+
+import argparse
+from itertools import combinations
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import yaml
+from scipy.optimize import minimize
+from scipy.special import gammaln
+from scipy.stats import t as student_t
+from tqdm import tqdm
+
+from generative_agent.research.eda_1d import load_prices
+from generative_agent.research.mbb import generate_unconditional_mbb
+
+SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
+HORIZONS = (5, 20)
+MODEL_VERSION = 1
+
+
+def crps_ensemble(values: np.ndarray, observation: float) -> float:
+    x = np.sort(np.asarray(values, dtype=np.float64))
+    if x.size == 0 or not np.isfinite(x).all():
+        raise ValueError("CRPS requires a non-empty finite ensemble")
+    n = x.size
+    weights = 2.0 * np.arange(1, n + 1, dtype=np.float64) - n - 1.0
+    return float(np.mean(np.abs(x - observation)) - np.dot(weights, x) / (n * n))
+
+
+def pinball(y: float, q: float, tau: float) -> float:
+    e = y - q
+    return float(max(tau * e, (tau - 1.0) * e))
+
+
+def holm(p_values: list[float | None]) -> list[float | None]:
+    valid = [(i, float(p)) for i, p in enumerate(p_values) if p is not None and np.isfinite(p)]
+    valid.sort(key=lambda item: item[1])
+    out: list[float | None] = [None] * len(p_values)
+    running = 0.0
+    m = len(valid)
+    for rank, (idx, p) in enumerate(valid):
+        running = max(running, min(1.0, (m - rank) * p))
+        out[idx] = running
+    return out
+
+
+def _block_indices(n: int, block: int, rng: np.random.Generator) -> np.ndarray:
+    if n < block or block < 1:
+        raise ValueError("invalid moving-block bootstrap dimensions")
+    starts = rng.integers(0, n - block + 1, size=math.ceil(n / block))
+    return (starts[:, None] + np.arange(block)[None, :]).ravel()[:n]
+
+
+def paired_block_test(improvement: np.ndarray, block: int, reps: int, seed: int) -> dict[str, Any]:
+    x = np.asarray(improvement, dtype=float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < max(12, 4 * block):
+        return {"n": n, "mean": float(x.mean()) if n else None, "ci_low": None,
+                "ci_high": None, "p_raw": None}
+    rng = np.random.default_rng(seed)
+    draws = np.empty(reps)
+    centered = x - x.mean()
+    for i in range(reps):
+        idx = _block_indices(n, block, rng)
+        draws[i] = x[idx].mean()
+    null = np.empty(reps)
+    for i in range(reps):
+        null[i] = centered[_block_indices(n, block, rng)].mean()
+    observed = float(x.mean())
+    return {"n": n, "mean": observed,
+            "ci_low": float(np.quantile(draws, .025)),
+            "ci_high": float(np.quantile(draws, .975)),
+            "p_raw": float((1 + np.sum(null >= observed)) / (reps + 1))}
+
+
+def _softplus(x: float) -> float:
+    return float(np.logaddexp(0.0, x))
+
+
+def _fs_moments(lam: float, nu: float) -> tuple[float, float]:
+    log_eabs = (0.5 * math.log(nu) + gammaln((nu - 1) / 2)
+                - 0.5 * math.log(math.pi) - gammaln(nu / 2))
+    mean_abs = math.exp(float(log_eabs))
+    mean = lam * mean_abs
+    second = nu / (nu - 2) * (1 + lam * lam)
+    return mean, math.sqrt(max(second - mean * mean, 1e-8))
+
+
+def fs_logpdf(z: np.ndarray, lam: np.ndarray | float, nu: np.ndarray | float) -> np.ndarray:
+    z = np.asarray(z, dtype=float)
+    lam_a = np.asarray(lam, dtype=float)
+    nu_a = np.asarray(nu, dtype=float)
+    mean_abs = np.exp(0.5 * np.log(nu_a) + gammaln((nu_a - 1) / 2)
+                      - 0.5 * np.log(np.pi) - gammaln(nu_a / 2))
+    mean = lam_a * mean_abs
+    second = nu_a / (nu_a - 2) * (1 + lam_a * lam_a)
+    sd = np.sqrt(np.maximum(second - mean * mean, 1e-8))
+    y = z * sd + mean
+    scale = 1 + lam_a * np.sign(y)
+    base = y / scale
+    log_norm = (gammaln((nu_a + 1) / 2) - gammaln(nu_a / 2)
+                - 0.5 * np.log(nu_a * np.pi))
+    return log_norm - 0.5 * (nu_a + 1) * np.log1p(base * base / nu_a) - np.log(scale) + np.log(sd)
+
+
+def fs_rvs(rng: np.random.Generator, lam: np.ndarray | float,
+           nu: np.ndarray | float, size: int | None = None) -> np.ndarray:
+    raw = rng.standard_t(nu, size=size)
+    mean, sd = _fs_moments(float(np.asarray(lam).mean()), float(np.asarray(nu).mean()))
+    # Vector parameters are standardized elementwise; scalar parameters are the common case.
+    lam_a = np.asarray(lam)
+    nu_a = np.asarray(nu)
+    if np.ndim(lam_a) == 0 and np.ndim(nu_a) == 0:
+        return (raw * (1 + lam_a * np.sign(raw)) - mean) / sd
+    mean_abs = np.exp(0.5 * np.log(nu_a) + gammaln((nu_a - 1) / 2)
+                      - 0.5 * np.log(np.pi) - gammaln(nu_a / 2))
+    m = lam_a * mean_abs
+    s = np.sqrt(np.maximum(nu_a / (nu_a - 2) * (1 + lam_a * lam_a) - m * m, 1e-8))
+    return (raw * (1 + lam_a * np.sign(raw)) - m) / s
+
+
+def _ewma_sigma(x: np.ndarray, half_life: int) -> float:
+    lam = math.exp(math.log(.5) / half_life)
+    var = float(np.mean(np.square(x[:min(len(x), 20)])))
+    for value in x:
+        var = lam * var + (1 - lam) * float(value * value)
+    return math.sqrt(max(var, 1e-12))
+
+
+def feature_vector(history: np.ndarray, include_tail: bool) -> np.ndarray:
+    x = np.asarray(history, dtype=float)
+    if len(x) < 240:
+        raise ValueError("feature history requires 240 observations")
+    v20, v60 = _ewma_sigma(x, 20), _ewma_sigma(x, 60)
+    v20r = math.sqrt(float(np.mean(x[-20:] ** 2)))
+    v60r = math.sqrt(float(np.mean(x[-60:] ** 2)))
+    v240r = math.sqrt(float(np.mean(x[-240:] ** 2)))
+    base = [math.log(max(v20, 1e-10)), math.log(max(v60, 1e-10)),
+            math.log(max(v20r, 1e-10)), math.log(max(v60r, 1e-10)),
+            math.log(max(v240r, 1e-10))]
+    if not include_tail:
+        return np.asarray(base, dtype=float)
+    z = x[-240:] / max(v20, 1e-10)
+    z60 = z[-60:]
+    skew60 = float(pd.Series(z60).skew())
+    skew240 = float(pd.Series(z).skew())
+    down = float(np.mean(z60[z60 < 0] ** 2)) if np.any(z60 < 0) else 1e-10
+    up = float(np.mean(z60[z60 > 0] ** 2)) if np.any(z60 > 0) else 1e-10
+    q05, q95 = np.quantile(z, [.05, .95])
+    left = float(np.mean(z <= q05))
+    right = float(np.mean(z >= q95))
+    return np.asarray(base + [skew60, skew240, math.log((down + 1e-10) / (up + 1e-10)),
+                              left - right], dtype=float)
+
+
+def training_matrix(history: np.ndarray, include_tail: bool) -> tuple[np.ndarray, np.ndarray]:
+    rows, targets = [], []
+    for i in range(240, len(history)):
+        rows.append(feature_vector(history[:i], include_tail))
+        targets.append(float(history[i]))
+    if len(rows) < 100:
+        raise ValueError("insufficient effective observations after feature warm-up")
+    return np.asarray(rows), np.asarray(targets)
+
+
+def _fit_regression(history: np.ndarray, include_tail: bool, ridge: float,
+                    maxiter: int, ftol: float) -> dict[str, Any]:
+    x, y = training_matrix(history, include_tail)
+    mean, scale = x.mean(axis=0), x.std(axis=0)
+    scale[scale < 1e-8] = 1.0
+    xs = (x - mean) / scale
+    design = np.column_stack([np.ones(len(xs)), xs])
+    p = design.shape[1]
+    init = np.zeros(3 * p)
+    init[0] = math.log(max(float(np.std(y)), 1e-5))
+    init[2 * p] = 0.0
+    init[2 * p + 1] = math.log(math.expm1(6.0))
+    def objective(theta: np.ndarray) -> float:
+        bs, bl, bn = theta[:p], theta[p:2*p], theta[2*p:]
+        sigma = np.exp(np.clip(design @ bs, -12, 5))
+        lam = .95 * np.tanh(design @ bl)
+        nu = 2.1 + np.logaddexp(0, np.clip(design @ bn, -8, 8))
+        z = y / sigma
+        ll = fs_logpdf(z, lam, nu) - np.log(sigma)
+        penalty = ridge * (np.sum(bs[1:]**2) + np.sum(bl[1:]**2) + np.sum(bn[1:]**2))
+        return float(-np.mean(ll) + penalty)
+    fit = minimize(objective, init, method="L-BFGS-B",
+                   options={"maxiter": maxiter, "ftol": ftol})
+    if not np.isfinite(fit.fun) or not np.isfinite(fit.x).all():
+        raise ValueError("distributional regression optimizer returned invalid parameters")
+    return {"coef": fit.x, "x_mean": mean, "x_scale": scale,
+            "include_tail": include_tail, "converged": bool(fit.success),
+            "message": str(fit.message), "n_train": len(y), "p": p}
+
+
+def _reg_params(model: dict[str, Any], features: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    p = model["p"]
+    design = np.column_stack([np.ones(len(features)), (features-model["x_mean"])/model["x_scale"]])
+    b = model["coef"]
+    sigma = np.exp(np.clip(design @ b[:p], -12, 5))
+    lam = .95 * np.tanh(design @ b[p:2*p])
+    nu = 2.1 + np.logaddexp(0, np.clip(design @ b[2*p:], -8, 8))
+    return sigma, lam, nu
+
+
+def _fit_egarch(history: np.ndarray, leverage: bool, maxiter: int,
+                ftol: float) -> dict[str, Any]:
+    x = np.asarray(history, dtype=float)
+    init_var = max(float(np.mean(x*x)), 1e-8)
+    def objective(theta: np.ndarray) -> float:
+        omega, alpha, beta, gamma, eta, kappa = theta
+        lam = .95 * math.tanh(eta)
+        nu = 2.1 + _softplus(kappa)
+        _, sd = _fs_moments(lam, nu)
+        # E|z| is estimated deterministically for the chosen innovation law.
+        rg = np.random.default_rng(91827)
+        abs_mean = float(np.mean(np.abs(fs_rvs(rg, lam, nu, 12000))))
+        logv = np.empty(len(x))
+        logv[0] = math.log(init_var)
+        for i in range(1, len(x)):
+            zprev = x[i-1] / math.sqrt(math.exp(np.clip(logv[i-1], -25, 10)))
+            logv[i] = omega + beta*logv[i-1] + alpha*(abs(zprev)-abs_mean)
+            if leverage:
+                logv[i] += gamma*zprev
+        sigma = np.sqrt(np.exp(np.clip(logv, -25, 10)))
+        z = x / sigma
+        ll = fs_logpdf(z, lam, nu) - np.log(sigma)
+        return float(-np.mean(ll))
+    start = np.array([math.log(init_var)*.05, .08, .90, -.05 if leverage else 0.0,
+                      0.0, math.log(math.expm1(6.0))])
+    bounds = [(-12, 2), (0, 1.5), (0, .999), (-1.5, 1.5), (-2, 2), (-2, 5)]
+    fit = minimize(objective, start, method="L-BFGS-B", bounds=bounds,
+                   options={"maxiter": maxiter, "ftol": ftol})
+    if not np.isfinite(fit.fun) or not np.isfinite(fit.x).all():
+        raise ValueError("EGARCH optimizer returned invalid parameters")
+    return {"theta": fit.x, "leverage": leverage, "converged": bool(fit.success),
+            "message": str(fit.message), "n_train": len(x)}
+
+
+def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
+                        horizon: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    tail = model["include_tail"]
+    width = 8 if tail else 5
+    paths = np.empty((n_paths, horizon), dtype=np.float32)
+    state = np.repeat(np.asarray(history[-240:], dtype=float)[None, :], n_paths, axis=0)
+    for step in range(horizon):
+        features = np.vstack([feature_vector(row, tail) for row in state])
+        sigma, lam, nu = _reg_params(model, features)
+        z = fs_rvs(rng, lam, nu)
+        draw = sigma * z
+        paths[:, step] = draw.astype(np.float32)
+        state[:, :-1] = state[:, 1:]
+        state[:, -1] = draw
+    return paths
+
+
+def simulate_egarch(model: dict[str, Any], history: np.ndarray, n_paths: int,
+                    horizon: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    omega, alpha, beta, gamma, eta, kappa = model["theta"]
+    lam, nu = .95*math.tanh(eta), 2.1+_softplus(kappa)
+    abs_mean = float(np.mean(np.abs(fs_rvs(np.random.default_rng(91827), lam, nu, 12000))))
+    var = max(float(np.mean(np.asarray(history[-20:])**2)), 1e-10)
+    logv = np.full(n_paths, math.log(var))
+    paths = np.empty((n_paths, horizon), dtype=np.float32)
+    for step in range(horizon):
+        sigma = np.sqrt(np.exp(np.clip(logv, -25, 10)))
+        z = fs_rvs(rng, lam, nu, n_paths)
+        draw = sigma*z
+        paths[:, step] = draw.astype(np.float32)
+        logv = omega + beta*logv + alpha*(np.abs(z)-abs_mean)
+        if model["leverage"]:
+            logv += gamma*z
+    return paths
+
+
+def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
+    first = minimum_history - 1
+    last = n_obs - max(HORIZONS) - 1
+    eligible = np.arange(first, last + 1, step, dtype=np.int64)
+    sealed_start = int(math.floor(.8 * len(eligible)))
+    purge_n = int(math.ceil(max(HORIZONS) / step))
+    dev_end = sealed_start - purge_n
+    if dev_end < 30:
+        raise ValueError("insufficient development origins")
+    split = {int(i): "development" for i in eligible[:dev_end]}
+    split.update({int(i): "purged" for i in eligible[dev_end:sealed_start]})
+    split.update({int(i): "sealed" for i in eligible[sealed_start:]})
+    return eligible, split
+
+
+def _load_panel(root: Path, data_config: Path) -> tuple[np.ndarray, pd.DatetimeIndex]:
+    with data_config.open(encoding="utf-8") as handle:
+        cfg = yaml.safe_load(handle)
+    prices, _ = load_prices(root, cfg)
+    common = pd.concat({sid: prices[sid] for sid in SERIES}, axis=1, join="inner").sort_index()
+    returns = np.log(common.astype(float)).diff().dropna()
+    if not np.isfinite(returns.to_numpy()).all():
+        raise ValueError("non-finite common return panel")
+    return returns.to_numpy(dtype=float), pd.DatetimeIndex(returns.index)
+
+
+def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
+             in_sample_blocks: int = 5) -> dict[str, Any]:
+    scores = np.asarray(score_matrix, dtype=float)
+    if scores.ndim != 2:
+        raise ValueError("PBO score matrix must be origins x candidates")
+    n, k = scores.shape
+    if k < 4 or n < n_blocks * 4 or np.any(~np.isfinite(scores)):
+        return {"status": "INSUFFICIENT_SUPPORT", "pbo": None, "valid_splits": 0,
+                "candidate_count": k}
+    blocks = [b for b in np.array_split(np.arange(n), n_blocks) if len(b)]
+    ranks, logits = [], []
+    for chosen in combinations(range(n_blocks), in_sample_blocks):
+        ins = np.concatenate([blocks[i] for i in chosen])
+        oos = np.concatenate([blocks[i] for i in range(n_blocks) if i not in chosen])
+        winner = int(np.argmin(scores[ins].mean(axis=0)))
+        oos_means = scores[oos].mean(axis=0)
+        # Mid-rank percentile: 1 is best, 0 is worst.
+        rank = float((np.sum(oos_means > oos_means[winner]) +
+                      .5*np.sum(oos_means == oos_means[winner])) / k)
+        ranks.append(rank)
+        clipped = min(max(rank, 1e-6), 1-1e-6)
+        logits.append(math.log(clipped/(1-clipped)))
+    return {"status": "ESTIMATED", "pbo": float(np.mean(np.asarray(ranks) < .5)),
+            "valid_splits": len(ranks), "candidate_count": k,
+            "median_oos_rank": float(np.median(ranks)),
+            "logit_median": float(np.median(logits)),
+            "rank_below_median_share": float(np.mean(np.asarray(ranks) < .5))}
+
+
+def run(root: Path, config_path: Path) -> Path:
+    with config_path.open(encoding="utf-8") as handle:
+        cfg = yaml.safe_load(handle)
+    panel, dates = _load_panel(root, root / cfg["data_config"])
+    origins, split_map = origin_design(len(panel), int(cfg["minimum_history"]), int(cfg["origin_step"]))
+    out = root / cfg["output_dir"]
+    out.mkdir(parents=True, exist_ok=True)
+    records: list[dict[str, Any]] = []
+    ledger: list[dict[str, Any]] = []
+    n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
+    for origin in tqdm(origins, desc="Test 2 walk-forward", unit="origin"):
+        origin = int(origin)
+        history = panel[:origin+1]
+        seed0 = int((int(cfg["seed"]) + origin*1_000_003) % (2**32-1))
+        mbb = generate_unconditional_mbb(history, n_paths, max_h,
+            int(cfg["mbb_block_length"]), seed0, chunk_size=int(cfg["simulation_chunk_size"]),
+            memory_budget_mb=int(cfg["memory_budget_mb"]))
+        split = split_map[origin]
+        for j, sid in enumerate(SERIES):
+            y = panel[origin+1:origin+max_h+1, j]
+            baseline = mbb[:, :, j]
+            for h in HORIZONS:
+                actual = float(np.sum(y[:h]))
+                records.append({"origin": origin, "date": str(dates[origin].date()),
+                    "split": split, "series": sid, "horizon": h, "candidate": "MBB",
+                    "crps": crps_ensemble(np.sum(baseline[:, :h], axis=1), actual),
+                    "q05_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .05)), .05),
+                    "q50_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .50)), .50),
+                    "q95_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .95)), .95)})
+            series_history = history[:, j]
+            candidates = []
+            for leverage in cfg["egarch_leverage_variants"]:
+                candidates.append((f"A-EGARCH-L{int(bool(leverage))}", "egarch", bool(leverage), 0.0))
+            for feature_set in cfg["regression_feature_sets"]:
+                for ridge in cfg["ridge_penalties"]:
+                    candidates.append((f"B-{feature_set}-R{ridge}", "regression",
+                        feature_set == "volatility_tail", float(ridge)))
+            for name, kind, option, ridge in candidates:
+                try:
+                    if kind == "egarch":
+                        fitted = _fit_egarch(series_history, option, int(cfg["optimizer_maxiter"]),
+                                             float(cfg["optimizer_ftol"]))
+                        paths = simulate_egarch(fitted, series_history, n_paths, max_h,
+                                                seed0 + j*1009 + len(name))
+                    else:
+                        fitted = _fit_regression(series_history, option, ridge,
+                            int(cfg["optimizer_maxiter"]), float(cfg["optimizer_ftol"]))
+                        paths = simulate_regression(fitted, series_history, n_paths, max_h,
+                                                     seed0 + j*1009 + len(name))
+                    ledger.append({"origin": origin, "series": sid, "candidate": name,
+                        "status": "FIT_OK" if fitted["converged"] else "OPTIMIZER_WARNING",
+                        "converged": fitted["converged"], "message": fitted["message"],
+                        "n_train": fitted["n_train"]})
+                    for h in HORIZONS:
+                        ensemble = np.sum(paths[:, :h], axis=1)
+                        actual = float(np.sum(y[:h]))
+                        records.append({"origin": origin, "date": str(dates[origin].date()),
+                            "split": split, "series": sid, "horizon": h, "candidate": name,
+                            "crps": crps_ensemble(ensemble, actual),
+                            "q05_loss": pinball(actual, float(np.quantile(ensemble, .05)), .05),
+                            "q50_loss": pinball(actual, float(np.quantile(ensemble, .50)), .50),
+                            "q95_loss": pinball(actual, float(np.quantile(ensemble, .95)), .95)})
+                except Exception as exc:
+                    ledger.append({"origin": origin, "series": sid, "candidate": name,
+                        "status": "FIT_FAILED", "converged": False,
+                        "message": f"{type(exc).__name__}: {exc}", "n_train": None})
+    frame, led = pd.DataFrame(records), pd.DataFrame(ledger)
+    frame.to_csv(out / "origin_scores.csv", index=False)
+    led.to_csv(out / "candidate_ledger.csv", index=False)
+
+    summaries, pbo_rows = [], []
+    dev = frame[frame.split == "development"]
+    test_rows = []
+    for (sid, horizon), group in dev.groupby(["series", "horizon"], sort=True):
+        base = group[group.candidate == "MBB"].set_index("origin").crps
+        candidates = sorted(set(group.candidate) - {"MBB"})
+        score_cols = []
+        for candidate in candidates:
+            vals = group[group.candidate == candidate].set_index("origin").crps
+            common = base.index.intersection(vals.index)
+            if len(common) < 30:
+                continue
+            score_cols.append((candidate, vals.loc[common], base.loc[common]))
+        if len(score_cols) >= 4:
+            common_idx = score_cols[0][1].index
+            matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in score_cols])
+            pbo = pbo_cscv(matrix, int(cfg["pbo_blocks"]), int(cfg["pbo_in_sample_blocks"]))
+        else:
+            pbo = {"status": "INSUFFICIENT_SUPPORT", "pbo": None,
+                   "valid_splits": 0, "candidate_count": len(score_cols)}
+        pbo_rows.append({"series": sid, "horizon": horizon, **pbo})
+        for candidate, vals, base_vals in score_cols:
+            common = vals.index.intersection(base_vals.index)
+            imp = (base_vals.loc[common] - vals.loc[common]).to_numpy()
+            block = max(4, int(math.ceil(int(horizon)/int(cfg["origin_step"]))))
+            test = paired_block_test(imp, block, int(cfg["bootstrap_replicates"]),
+                int(cfg["seed"]) + horizon*101 + len(test_rows))
+            relative = float(imp.mean() / base_vals.loc[common].mean())
+            test_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
+                "origins": len(common), "relative_crps_improvement": relative,
+                **test})
+    raw = [r["p_raw"] for r in test_rows]
+    adjusted = holm(raw)
+    for row, p_adj in zip(test_rows, adjusted):
+        row["p_holm"] = p_adj
+        row["practical_gate"] = row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"])
+        row["statistical_gate"] = p_adj is not None and p_adj < .05
+        row["score_gate"] = row["practical_gate"] and row["statistical_gate"]
+        summaries.append(row)
+    pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
+    pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
+
+    lines = ["# Test 2: Feature-Conditioned Marginal Models", "",
+        "**Status:** implementation run required on owner's local frozen dataset. This report is generated by the local runner.", "",
+        "## Run design", "",
+        f"- Eligible origins: {len(origins)}; development: {sum(v == 'development' for v in split_map.values())}; purged: {sum(v == 'purged' for v in split_map.values())}; sealed: {sum(v == 'sealed' for v in split_map.values())}.",
+        f"- Paths per origin: {n_paths}; horizons: {HORIZONS}; MBB block: {cfg['mbb_block_length']}.",
+        "- Sealed segment is exploratory only. No independent confirmation claim is permitted.", "",
+        "## Candidate versus MBB", "", pd.DataFrame(summaries).to_markdown(index=False) if summaries else "No valid comparisons.", "",
+        "## PBO", "", pd.DataFrame(pbo_rows).to_markdown(index=False) if pbo_rows else "No PBO estimates.", "",
+        "## Candidate ledger", "",
+        f"- Fit records: {len(led)}; failed fits: {int((led.status == 'FIT_FAILED').sum())}; optimizer warnings: {int((led.status == 'OPTIMIZER_WARNING').sum())}.",
+        "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
+        "- Absolute PIT and tail-calibration gates remain required before any GO decision.",
+        "- Integration is not attempted in this implementation checkpoint; it is gated on independently passing A and B families.",
+        "", "## Local artifacts", "", "- origin_scores.csv", "- candidate_ledger.csv",
+        "- candidate_comparison.csv", "- pbo.csv", ""]
+    report = root / cfg["report"]
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("\n".join(lines), encoding="utf-8")
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Test 2 conditional marginal models versus Plain MBB")
+    parser.add_argument("--config", type=Path, default=Path("config/research/test2.yaml"))
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[3]
+    report = run(root, (root / args.config).resolve())
+    print(f"Test 2 report written: {report}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
