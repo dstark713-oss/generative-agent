@@ -113,6 +113,32 @@ def exact_binomial_interval(successes: int, trials: int, alpha: float = .05) -> 
     return low, high
 
 
+
+def block_bootstrap_conditional_mean_ci(
+    values: np.ndarray, hits: np.ndarray, block: int, reps: int, seed: int,
+) -> dict[str, float | int | None]:
+    x = np.asarray(values, dtype=np.float64)
+    mask = np.asarray(hits, dtype=bool)
+    valid = np.isfinite(x) & mask
+    n_events = int(valid.sum())
+    if n_events < 12 or x.size < max(12, 4 * block):
+        return {"events": n_events, "mean": float(x[valid].mean()) if n_events else None,
+                "ci95_low": None, "ci95_high": None}
+    observed = float(x[valid].mean())
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(reps):
+        idx = _block_indices(len(x), block, rng)
+        selected = np.isfinite(x[idx]) & mask[idx]
+        if selected.sum() >= 2:
+            draws.append(float(x[idx][selected].mean()))
+    if len(draws) < max(100, reps // 2):
+        return {"events": n_events, "mean": observed, "ci95_low": None, "ci95_high": None}
+    return {"events": n_events, "mean": observed,
+            "ci95_low": float(np.quantile(draws, .025)),
+            "ci95_high": float(np.quantile(draws, .975))}
+
+
 def quantile_coverage_test(
     hits: np.ndarray, nominal: float, block: int, reps: int, seed: int,
 ) -> dict[str, float | int | None]:
@@ -559,8 +585,8 @@ def run(
                                 "horizon": horizon, "series_a": SERIES[i], "series_b": SERIES[j],
                                 "forecast_pearson": _correlation(standardized[:, i], standardized[:, j]),
                                 "forecast_spearman": _rank_correlation(standardized[:, i], standardized[:, j]),
-                                "actual_a": float(standardized_actual[i]),
-                                "actual_b": float(standardized_actual[j]),
+                                "actual_a": float(actual[i]),
+                                "actual_b": float(actual[j]),
                             })
                 for asset, sid in enumerate(SERIES):
                     values = np.asarray(forecast[:, asset], dtype=np.float64)
@@ -659,15 +685,14 @@ def run(
                     kupiec = kupiec_pof(hits, nominal)
                     christ = christoffersen_tests(hits, nominal)
                     if side == "q05":
-                        severity_values = group.loc[hits, "forecast_q05"] - group.loc[hits, "actual"]
+                        severity_values = group.forecast_q05.to_numpy() - group.actual.to_numpy()
                     elif side == "q95":
-                        severity_values = group.loc[hits, "actual"] - group.loc[hits, "forecast_q95"]
+                        severity_values = group.actual.to_numpy() - group.forecast_q95.to_numpy()
                     else:
-                        severity_values = pd.Series(dtype=float)
-                    severity_ci = block_bootstrap_mean_ci(
-                        severity_values.to_numpy(), max(1, min(origin_block, max(1, len(severity_values)))),
-                        bootstrap_reps, seed_base + 19,
-                    ) if len(severity_values) >= 12 else {"mean": None, "ci95_low": None, "ci95_high": None}
+                        severity_values = np.full(len(group), np.nan)
+                    severity_ci = block_bootstrap_conditional_mean_ci(
+                        severity_values, hits, origin_block, bootstrap_reps, seed_base + 19,
+                    )
                     es = acerbi_szekely_es_test(group.actual.to_numpy(), group.forecast_q05.to_numpy(),
                                                 group.forecast_es05.to_numpy()) if side == "q05" else {
                                                     "status": "NOT_APPLICABLE", "exceptions": int(hits.sum())}
