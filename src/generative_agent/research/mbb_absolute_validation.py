@@ -1,0 +1,724 @@
+"""Absolute walk-forward validation for unconditional multivariate MBB."""
+from __future__ import annotations
+
+import argparse
+from hashlib import sha256
+import math
+from pathlib import Path
+from statistics import NormalDist
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import yaml
+from scipy.stats import beta, chi2, norm
+from tqdm import tqdm
+
+from generative_agent.research.eda_1d import load_prices
+from generative_agent.research.mbb import generate_unconditional_mbb
+
+SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
+HORIZONS = (5, 20, 60, 120, 240)
+PRIMARY_HORIZONS = (5, 20)
+
+
+def crps_ensemble(values: np.ndarray, observation: float) -> float:
+    x = np.sort(np.asarray(values, dtype=np.float64))
+    if x.ndim != 1 or x.size == 0 or not np.isfinite(x).all():
+        raise ValueError("CRPS requires a non-empty finite ensemble")
+    n = x.size
+    first = float(np.mean(np.abs(x - observation)))
+    weights = 2.0 * np.arange(1, n + 1, dtype=np.float64) - n - 1.0
+    return first - float(np.dot(weights, x) / (n * n))
+
+
+def pinball_loss(observation: float, quantile: float, probability: float) -> float:
+    error = observation - quantile
+    return float(max(probability * error, (probability - 1.0) * error))
+
+
+def _block_indices(n: int, block: int, rng: np.random.Generator) -> np.ndarray:
+    if block <= 0 or n < block:
+        raise ValueError("Bootstrap block must be positive and no longer than sample")
+    count = int(math.ceil(n / block))
+    starts = rng.integers(0, n - block + 1, size=count)
+    return (starts[:, None] + np.arange(block)[None, :]).ravel()[:n]
+
+
+def block_bootstrap_mean_ci(
+    values: np.ndarray, block: int, reps: int, seed: int,
+) -> dict[str, float | int | None]:
+    x = np.asarray(values, dtype=np.float64)
+    x = x[np.isfinite(x)]
+    n = int(x.size)
+    if n < max(12, 4 * block) or reps < 100:
+        return {"n": n, "block_length": block, "mean": float(np.mean(x)) if n else None,
+                "ci95_low": None, "ci95_high": None}
+    rng = np.random.default_rng(seed)
+    draws = np.empty(reps, dtype=np.float64)
+    for i in range(reps):
+        draws[i] = float(np.mean(x[_block_indices(n, block, rng)]))
+    return {
+        "n": n, "block_length": block, "mean": float(np.mean(x)),
+        "ci95_low": float(np.quantile(draws, .025)),
+        "ci95_high": float(np.quantile(draws, .975)),
+    }
+
+
+def _centered_block_p(
+    influence: np.ndarray, observed: float, block: int, reps: int, seed: int,
+) -> float | None:
+    x = np.asarray(influence, dtype=np.float64)
+    if x.ndim == 1:
+        x = x[:, None]
+    x = x[np.isfinite(x).all(axis=1)]
+    n = len(x)
+    if n < max(12, 4 * block) or reps < 100:
+        return None
+    centered = x - x.mean(axis=0, keepdims=True)
+    rng = np.random.default_rng(seed)
+    null = np.empty(reps, dtype=np.float64)
+    for i in range(reps):
+        null[i] = float(np.mean(centered[_block_indices(n, block, rng)], axis=0)[0])
+    return float((1 + np.count_nonzero(np.abs(null) >= abs(observed))) / (reps + 1))
+
+
+def pit_cvm_block_test(
+    pit: np.ndarray, block: int, reps: int, seed: int,
+) -> dict[str, float | int | None]:
+    u = np.asarray(pit, dtype=np.float64)
+    u = u[np.isfinite(u)]
+    if u.size < max(12, 4 * block) or np.any((u <= 0) | (u >= 1)):
+        return {"n": int(u.size), "statistic": None, "p_value": None}
+    grid = np.linspace(.01, .99, 99)
+    indicators = (u[:, None] <= grid[None, :]).astype(np.float64)
+    residual = indicators - grid[None, :]
+    observed_process = residual.mean(axis=0)
+    statistic = float(u.size * np.mean(observed_process ** 2))
+    centered = residual - residual.mean(axis=0, keepdims=True)
+    rng = np.random.default_rng(seed)
+    null = np.empty(reps, dtype=np.float64)
+    for i in range(reps):
+        idx = _block_indices(len(u), block, rng)
+        boot_process = centered[idx].mean(axis=0)
+        null[i] = float(len(u) * np.mean(boot_process ** 2))
+    p = float((1 + np.count_nonzero(null >= statistic)) / (reps + 1))
+    return {"n": int(u.size), "statistic": statistic, "p_value": p}
+
+
+def exact_binomial_interval(successes: int, trials: int, alpha: float = .05) -> tuple[float, float]:
+    if trials <= 0 or not 0 <= successes <= trials:
+        raise ValueError("Invalid binomial counts")
+    low = 0.0 if successes == 0 else float(beta.ppf(alpha / 2, successes, trials - successes + 1))
+    high = 1.0 if successes == trials else float(beta.ppf(1 - alpha / 2, successes + 1, trials - successes))
+    return low, high
+
+
+def quantile_coverage_test(
+    hits: np.ndarray, nominal: float, block: int, reps: int, seed: int,
+) -> dict[str, float | int | None]:
+    h = np.asarray(hits, dtype=np.float64)
+    h = h[np.isfinite(h)]
+    n = len(h)
+    if n == 0:
+        return {"n": 0, "observed": None, "ci95_low": None, "ci95_high": None, "p_value": None}
+    observed = float(h.mean())
+    exact_low, exact_high = exact_binomial_interval(int(h.sum()), n)
+    if n < max(12, 4 * block) or reps < 100:
+        return {"n": n, "observed": observed, "exact_ci95_low": exact_low,
+                "exact_ci95_high": exact_high, "ci95_low": None, "ci95_high": None,
+                "p_value": None}
+    rng = np.random.default_rng(seed)
+    centered = h - nominal
+    draws = np.empty(reps, dtype=np.float64)
+    null = np.empty(reps, dtype=np.float64)
+    for i in range(reps):
+        idx = _block_indices(n, block, rng)
+        draws[i] = float(h[idx].mean())
+        null[i] = float(centered[idx].mean())
+    return {
+        "n": n, "observed": observed, "exact_ci95_low": exact_low,
+        "exact_ci95_high": exact_high,
+        "ci95_low": float(np.quantile(draws, .025)),
+        "ci95_high": float(np.quantile(draws, .975)),
+        "p_value": float((1 + np.count_nonzero(np.abs(null) >= abs(observed - nominal))) / (reps + 1)),
+    }
+
+
+def berkowitz_diagnostics(
+    transformed_pit: np.ndarray, block: int, reps: int, seed: int,
+) -> dict[str, float | int | None]:
+    z = np.asarray(transformed_pit, dtype=np.float64)
+    z = z[np.isfinite(z)]
+    n = len(z)
+    if n < max(20, 4 * block):
+        return {"n": n, "lr_statistic": None, "asymptotic_p_value": None,
+                "block_bootstrap_p_value": None}
+    z0, z1 = z[:-1], z[1:]
+    design = np.column_stack([np.ones(len(z0)), z0])
+    intercept, phi = np.linalg.lstsq(design, z1, rcond=None)[0]
+    residual = z1 - design @ np.array([intercept, phi])
+    variance = max(float(np.mean(residual ** 2)), np.finfo(float).tiny)
+    log_alt = -.5 * (math.log(2 * math.pi) + math.log(variance) + 1.0) * len(residual)
+    log_alt += -.5 * (math.log(2 * math.pi) + z[0] ** 2)
+    log_null = -.5 * (math.log(2 * math.pi) + float(np.mean(z ** 2)) + 1.0) * n
+    lr = max(0.0, float(2 * (log_alt - log_null)))
+    asymptotic_p = float(chi2.sf(lr, 3))
+
+    moments = np.column_stack([z[1:], .5 * (z[1:] ** 2 - 1.0), z[1:] * z[:-1]])
+    centered = moments - moments.mean(axis=0, keepdims=True)
+    rng = np.random.default_rng(seed)
+    boot_means = np.empty((reps, 3), dtype=np.float64)
+    for i in range(reps):
+        boot_means[i] = centered[_block_indices(len(centered), block, rng)].mean(axis=0)
+    covariance = np.cov(boot_means, rowvar=False)
+    inverse = np.linalg.pinv(covariance, rcond=1e-10)
+    observed_mean = moments.mean(axis=0)
+    statistic = float(len(moments) * observed_mean @ inverse @ observed_mean)
+    null_stats = np.einsum("bi,ij,bj->b", boot_means, inverse, boot_means) * len(moments)
+    bootstrap_p = float((1 + np.count_nonzero(null_stats >= statistic)) / (reps + 1))
+    return {
+        "n": n, "lr_statistic": lr, "asymptotic_p_value": asymptotic_p,
+        "block_bootstrap_score_statistic": statistic,
+        "block_bootstrap_p_value": bootstrap_p,
+        "ar1_intercept": float(intercept), "ar1_phi": float(phi),
+        "ar1_innovation_variance": variance,
+    }
+
+
+def ljung_box_diagnostics(values: np.ndarray, lags: tuple[int, ...] = (1, 5, 10)) -> dict[str, Any]:
+    x = np.asarray(values, dtype=np.float64)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    result: dict[str, Any] = {"n": n}
+    if n < max(lags) + 10:
+        for lag in lags:
+            result[f"q_{lag}"] = None
+            result[f"p_{lag}"] = None
+        return result
+    centered = x - x.mean()
+    denominator = float(np.dot(centered, centered))
+    for lag in lags:
+        acf = np.asarray([
+            np.dot(centered[:-k], centered[k:]) / denominator for k in range(1, lag + 1)
+        ])
+        q = float(n * (n + 2) * np.sum(acf ** 2 / (n - np.arange(1, lag + 1))))
+        result[f"q_{lag}"] = q
+        result[f"p_{lag}"] = float(chi2.sf(q, lag))
+    return result
+
+
+def kupiec_pof(hits: np.ndarray, nominal: float = .05) -> dict[str, float | int | None]:
+    h = np.asarray(hits, dtype=bool)
+    n, exceptions = int(h.size), int(h.sum())
+    if n == 0:
+        return {"n": 0, "exceptions": 0, "lr_uc": None, "p_value": None}
+    eps = np.finfo(float).tiny
+    p0 = min(max(nominal, eps), 1 - eps)
+    phat = min(max(exceptions / n, eps), 1 - eps)
+    ll0 = exceptions * math.log(p0) + (n - exceptions) * math.log1p(-p0)
+    ll1 = exceptions * math.log(phat) + (n - exceptions) * math.log1p(-phat)
+    lr = max(0.0, -2 * (ll0 - ll1))
+    return {"n": n, "exceptions": exceptions, "lr_uc": lr, "p_value": float(chi2.sf(lr, 1))}
+
+
+def christoffersen_tests(hits: np.ndarray) -> dict[str, float | int | None]:
+    h = np.asarray(hits, dtype=bool)
+    if h.size < 3:
+        return {"lr_ind": None, "lr_ind_p_value": None, "lr_cc": None, "lr_cc_p_value": None}
+    previous, current = h[:-1], h[1:]
+    n00 = int(np.sum((~previous) & (~current)))
+    n01 = int(np.sum((~previous) & current))
+    n10 = int(np.sum(previous & (~current)))
+    n11 = int(np.sum(previous & current))
+    eps = np.finfo(float).tiny
+    p01 = n01 / max(n00 + n01, 1)
+    p11 = n11 / max(n10 + n11, 1)
+    pooled = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+
+    def bernoulli_loglik(success: int, total: int, p: float) -> float:
+        p = min(max(p, eps), 1 - eps)
+        return success * math.log(p) + (total - success) * math.log1p(-p)
+
+    ll_ind_null = bernoulli_loglik(n01 + n11, n00 + n01 + n10 + n11, pooled)
+    ll_ind_alt = bernoulli_loglik(n01, n00 + n01, p01) + bernoulli_loglik(n11, n10 + n11, p11)
+    lr_ind = max(0.0, -2 * (ll_ind_null - ll_ind_alt))
+    uc = kupiec_pof(h, .05)
+    lr_uc = float(uc["lr_uc"] or 0.0)
+    lr_cc = lr_uc + lr_ind
+    return {
+        "n00": n00, "n01": n01, "n10": n10, "n11": n11,
+        "lr_ind": lr_ind, "lr_ind_p_value": float(chi2.sf(lr_ind, 1)),
+        "lr_cc": lr_cc, "lr_cc_p_value": float(chi2.sf(lr_cc, 2)),
+    }
+
+
+def acerbi_szekely_es_test(
+    actual_returns: np.ndarray, var_q05: np.ndarray, es_q05: np.ndarray,
+    min_exceptions: int = 30,
+) -> dict[str, Any]:
+    y = -np.asarray(actual_returns, dtype=np.float64)
+    var = -np.asarray(var_q05, dtype=np.float64)
+    es = -np.asarray(es_q05, dtype=np.float64)
+    hit = y > var
+    count = int(hit.sum())
+    if count < min_exceptions or np.any(es <= var):
+        return {"status": "INSUFFICIENT_SUPPORT", "exceptions": count, "statistic": None}
+    contribution = np.where(hit, (y - var) / (es - var), 0.0)
+    statistic = float(1.0 - contribution.sum() / (len(y) * .05))
+    return {"status": "DIAGNOSTIC_ONLY", "exceptions": count, "statistic": statistic}
+
+
+def energy_score(ensemble: np.ndarray, observation: np.ndarray, seed: int) -> float:
+    x = np.asarray(ensemble, dtype=np.float64)
+    y = np.asarray(observation, dtype=np.float64)
+    first = float(np.mean(np.linalg.norm(x - y[None, :], axis=1)))
+    rng = np.random.default_rng(seed)
+    pair = [float(np.mean(np.linalg.norm(x - x[rng.permutation(len(x))], axis=1))) for _ in range(8)]
+    return first - .5 * float(np.mean(pair))
+
+
+def variogram_score(ensemble: np.ndarray, observation: np.ndarray, power: float = .5) -> float:
+    x = np.asarray(ensemble, dtype=np.float64)
+    y = np.asarray(observation, dtype=np.float64)
+    terms = []
+    for i in range(x.shape[1]):
+        for j in range(i + 1, x.shape[1]):
+            observed = abs(float(y[i] - y[j])) ** power
+            expected = float(np.mean(np.abs(x[:, i] - x[:, j]) ** power))
+            terms.append((observed - expected) ** 2)
+    return float(np.mean(terms))
+
+
+def _max_drawdown(paths: np.ndarray) -> np.ndarray:
+    cumulative = np.cumsum(np.asarray(paths, dtype=np.float64), axis=1)
+    with_zero = np.concatenate([np.zeros((len(paths), 1)), cumulative], axis=1)
+    peaks = np.maximum.accumulate(with_zero, axis=1)[:, 1:]
+    return np.min(cumulative - peaks, axis=1)
+
+
+def _pit(values: np.ndarray, observation: float, uniform: float) -> float:
+    less = int(np.count_nonzero(values < observation))
+    equal = int(np.count_nonzero(values == observation))
+    return float((less + uniform * (equal + 1)) / (len(values) + 1))
+
+
+def _holm(values: list[float | None]) -> list[float | None]:
+    valid = sorted([(i, p) for i, p in enumerate(values) if p is not None and np.isfinite(p)],
+                   key=lambda item: item[1])
+    result: list[float | None] = [None] * len(values)
+    running = 0.0
+    for rank, (index, p) in enumerate(valid):
+        running = max(running, (len(valid) - rank) * float(p))
+        result[index] = min(1.0, running)
+    return result
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        value = yaml.safe_load(handle)
+    if not isinstance(value, dict):
+        raise ValueError(f"Invalid YAML: {path}")
+    return value
+
+
+def _sha256_file(path: Path) -> str:
+    digest = sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _load_common_panel(root: Path, config_path: Path) -> tuple[np.ndarray, pd.DatetimeIndex, dict[str, str]]:
+    config = _read_yaml(config_path)
+    prices, _ = load_prices(root, config)
+    missing = [sid for sid in SERIES if sid not in prices]
+    if missing:
+        raise ValueError(f"Configured market universe is missing required series: {missing}")
+    common = pd.concat([prices[sid].rename(sid) for sid in SERIES], axis=1, join="inner").sort_index().dropna()
+    returns = np.log(common.astype(np.float64)).diff().dropna()
+    if returns.empty or not np.isfinite(returns.to_numpy()).all():
+        raise ValueError("Common-clock return panel is empty or non-finite")
+    hashes = {
+        str((root / config["data_dir"] / f"{sid}_candles.parquet").relative_to(root)):
+        _sha256_file(root / config["data_dir"] / f"{sid}_candles.parquet")
+        for sid in SERIES
+    }
+    return returns.to_numpy(dtype=np.float64), pd.DatetimeIndex(returns.index), hashes
+
+
+def _origin_design(
+    n_obs: int, minimum_history: int, origin_step: int,
+) -> tuple[np.ndarray, dict[int, str], pd.DataFrame]:
+    first = max(minimum_history + h - 2 for h in HORIZONS)
+    last = n_obs - max(HORIZONS) - 1
+    eligible = np.arange(first, last + 1, origin_step, dtype=np.int64)
+    if eligible.size < 30:
+        raise ValueError(f"Only {eligible.size} eligible origins; at least 30 are required")
+    sealed_start = int(math.floor(.8 * eligible.size))
+    purge_n = int(math.ceil(max(HORIZONS) / origin_step))
+    dev_end = sealed_start - purge_n
+    if dev_end < 20:
+        raise ValueError("Insufficient development origins after the fixed purge")
+    development, purged, sealed = eligible[:dev_end], eligible[dev_end:sealed_start], eligible[sealed_start:]
+    split_map = {int(i): "development" for i in development}
+    split_map.update({int(i): "purged" for i in purged})
+    split_map.update({int(i): "sealed" for i in sealed})
+    rows = [{
+        "origin_index": int(i), "origin_date": str(pd.Timestamp(i).date()) if False else "",
+        "split": split_map[int(i)], "training_observations": int(i + 1),
+    } for i in eligible]
+    return eligible, split_map, pd.DataFrame(rows)
+
+
+def _format_table(frame: pd.DataFrame) -> str:
+    if frame.empty:
+        return "_No supported results._"
+    view = frame.copy()
+    for col in view.select_dtypes(include=["float", "float64", "float32"]).columns:
+        view[col] = view[col].map(lambda x: "" if pd.isna(x) else f"{x:.5g}")
+    headers = [str(x) for x in view.columns]
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
+    for row in view.itertuples(index=False, name=None):
+        lines.append("| " + " | ".join(str(x).replace("|", "\\|") for x in row) + " |")
+    return "\n".join(lines)
+
+
+def _test_score_group(
+    group: pd.DataFrame, block: int, reps: int, seed: int,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for sid, part in group.groupby("series", sort=True):
+        pit = part.sort_values("origin_index").pit.to_numpy(dtype=np.float64)
+        cvm = pit_cvm_block_test(pit, block, reps, seed + 11)
+        z = norm.ppf(np.clip(pit, 1e-8, 1 - 1e-8))
+        berk = berkowitz_diagnostics(z, block, reps, seed + 23)
+        lb = ljung_box_diagnostics(z)
+        for test, stat, p in [
+            ("PIT_CvM_block", cvm.get("statistic"), cvm.get("p_value")),
+            ("Berkowitz_LR_asymptotic", berk.get("lr_statistic"), berk.get("asymptotic_p_value")),
+            ("Berkowitz_score_block", berk.get("block_bootstrap_score_statistic"), berk.get("block_bootstrap_p_value")),
+        ]:
+            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]), "test": test,
+                         "n": len(pit), "statistic": stat, "p_value": p})
+        for lag in (1, 5, 10):
+            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]),
+                         "test": f"Ljung_Box_lag{lag}", "n": len(pit),
+                         "statistic": lb.get(f"q_{lag}"), "p_value": lb.get(f"p_{lag}")})
+        for side, column in [("q05", "q05_hit"), ("q95", "q95_hit")]:
+            coverage = quantile_coverage_test(part.sort_values("origin_index")[column].to_numpy(),
+                                              .05, block, reps, seed + (31 if side == "q05" else 37))
+            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]),
+                         "test": f"{side}_coverage_block", "n": coverage["n"],
+                         "statistic": (coverage["observed"] - .05) if coverage["observed"] is not None else None,
+                         "p_value": coverage["p_value"],
+                         "ci95_low": coverage.get("ci95_low"), "ci95_high": coverage.get("ci95_high"),
+                         "exact_ci95_low": coverage.get("exact_ci95_low"),
+                         "exact_ci95_high": coverage.get("exact_ci95_high")})
+    return rows
+
+
+def run(
+    root: Path, data_config: Path, report_path: Path, output_dir: Path, *,
+    n_paths: int = 20_000, block_lengths: tuple[int, ...] = (5,),
+    seed: int = 20261230, origin_step: int = 5, minimum_history: int = 756,
+    bootstrap_reps: int = 1_000, chunk_size: int = 256,
+    memory_budget_mb: int = 1_024,
+) -> dict[str, Path]:
+    root = root.resolve()
+    data_config = (root / data_config).resolve() if not data_config.is_absolute() else data_config.resolve()
+    report_path = (root / report_path).resolve() if not report_path.is_absolute() else report_path.resolve()
+    output_dir = (root / output_dir).resolve() if not output_dir.is_absolute() else output_dir.resolve()
+    if min(n_paths, origin_step, minimum_history, bootstrap_reps, chunk_size, memory_budget_mb) <= 0:
+        raise ValueError("Run parameters must be positive")
+    if not block_lengths or any(b <= 0 or b > min(HORIZONS) for b in block_lengths):
+        raise ValueError("block lengths must be positive and no longer than the shortest horizon")
+    panel, dates, hashes = _load_common_panel(root, data_config)
+    eligible, split_map, origin_frame = _origin_design(len(panel), minimum_history, origin_step)
+    origin_frame["origin_date"] = [str(dates[int(i)].date()) for i in origin_frame.origin_index]
+    origin_frame["target_end_240"] = [str(dates[int(i) + 240].date()) for i in origin_frame.origin_index]
+    score_rows: list[dict[str, Any]] = []
+    joint_rows: list[dict[str, Any]] = []
+    runtime_path = output_dir / "_mbb_paths_runtime.npy"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    for block_length in block_lengths:
+        for origin in tqdm(eligible, desc=f"Plain MBB block={block_length}", unit="origin"):
+            origin = int(origin)
+            split = split_map[origin]
+            history = panel[:origin + 1]
+            origin_seed = int((seed + origin * 1_000_003 + block_length * 97_409) % (2**32 - 1))
+            paths = generate_unconditional_mbb(
+                history, n_paths, max(HORIZONS), block_length, origin_seed,
+                chunk_size=chunk_size, memory_budget_mb=memory_budget_mb,
+                output_path=runtime_path,
+            )
+            cumulative = np.cumsum(paths, axis=1, dtype=np.float64)
+            actual_daily = panel[origin + 1:origin + max(HORIZONS) + 1]
+            pit_rng = np.random.default_rng(origin_seed + 91_827)
+            pit_uniforms = pit_rng.random((len(HORIZONS), len(SERIES)))
+            for h_index, horizon in enumerate(HORIZONS):
+                forecast = cumulative[:, horizon - 1, :]
+                actual = np.sum(actual_daily[:horizon], axis=0, dtype=np.float64)
+                scales = np.std(history, axis=0, ddof=1) * math.sqrt(horizon)
+                if not np.isfinite(scales).all() or np.any(scales <= np.finfo(float).eps):
+                    raise ValueError(f"Invalid training scale at origin={origin}")
+                standardized = forecast / scales[None, :]
+                standardized_actual = actual / scales
+                # A past-only empirical threshold for a joint downside event.
+                hist_cum = np.vstack([np.zeros((1, history.shape[1])), np.cumsum(history, axis=0)])
+                archive = hist_cum[horizon:] - hist_cum[:-horizon]
+                archive_score = np.mean(archive / scales[None, :], axis=1)
+                joint_threshold = float(np.quantile(archive_score, .05))
+                joint_probability = float(np.mean(np.mean(standardized, axis=1) <= joint_threshold))
+                joint_event = float(np.mean(standardized_actual) <= joint_threshold)
+                joint_rows.append({
+                    "block_length": block_length, "split": split, "origin_index": origin,
+                    "origin_date": str(dates[origin].date()), "horizon": horizon,
+                    "energy_score": energy_score(standardized, standardized_actual, origin_seed + horizon),
+                    "variogram_score": variogram_score(standardized, standardized_actual),
+                    "joint_tail_probability": joint_probability, "joint_tail_event": joint_event,
+                    "joint_tail_brier": (joint_probability - joint_event) ** 2,
+                })
+                for asset, sid in enumerate(SERIES):
+                    values = np.asarray(forecast[:, asset], dtype=np.float64)
+                    y = float(actual[asset])
+                    levels = np.quantile(values, [.01, .05, .50, .95, .99])
+                    q01, q05, q50, q95, q99 = (float(v) for v in levels)
+                    pit = _pit(values, y, float(pit_uniforms[h_index, asset]))
+                    drawdowns = _max_drawdown(paths[:, :horizon, asset])
+                    actual_dd = float(_max_drawdown(actual_daily[None, :horizon, asset])[0])
+                    dd_q05, dd_q50, dd_q95 = (float(v) for v in np.quantile(drawdowns, [.05, .50, .95]))
+                    dd_prob_10 = float(np.mean(drawdowns <= -.10))
+                    dd_prob_20 = float(np.mean(drawdowns <= -.20))
+                    actual_dd_10, actual_dd_20 = float(actual_dd <= -.10), float(actual_dd <= -.20)
+                    lower_tail = values[values <= q05]
+                    es05 = float(lower_tail.mean()) if lower_tail.size else q05
+                    score_rows.append({
+                        "block_length": block_length, "split": split, "origin_index": origin,
+                        "origin_date": str(dates[origin].date()), "series": sid, "horizon": horizon,
+                        "crps": crps_ensemble(values, y),
+                        "q01_loss": pinball_loss(y, q01, .01), "q05_loss": pinball_loss(y, q05, .05),
+                        "q50_loss": pinball_loss(y, q50, .50), "q95_loss": pinball_loss(y, q95, .95),
+                        "q99_loss": pinball_loss(y, q99, .99),
+                        "q01_hit": float(y <= q01), "q05_hit": float(y <= q05),
+                        "q95_hit": float(y >= q95), "q99_hit": float(y >= q99),
+                        "pit": pit, "actual": y, "forecast_q01": q01, "forecast_q05": q05,
+                        "forecast_q50": q50, "forecast_q95": q95, "forecast_q99": q99,
+                        "forecast_es05": es05,
+                        "drawdown_crps": crps_ensemble(drawdowns, actual_dd),
+                        "drawdown_q05_loss": pinball_loss(actual_dd, dd_q05, .05),
+                        "drawdown_q50_loss": pinball_loss(actual_dd, dd_q50, .50),
+                        "drawdown_q95_loss": pinball_loss(actual_dd, dd_q95, .95),
+                        "drawdown_q05": dd_q05, "drawdown_q50": dd_q50, "drawdown_q95": dd_q95,
+                        "drawdown_prob_le_minus10": dd_prob_10, "drawdown_event_le_minus10": actual_dd_10,
+                        "drawdown_brier_minus10": (dd_prob_10 - actual_dd_10) ** 2,
+                        "drawdown_prob_le_minus20": dd_prob_20, "drawdown_event_le_minus20": actual_dd_20,
+                        "drawdown_brier_minus20": (dd_prob_20 - actual_dd_20) ** 2,
+                    })
+            del cumulative
+            if isinstance(paths, np.memmap):
+                paths.flush()
+                mmap_obj = paths._mmap
+                del paths
+                mmap_obj.close()
+            else:
+                del paths
+            if runtime_path.exists():
+                runtime_path.unlink()
+
+    scores = pd.DataFrame(score_rows)
+    joint = pd.DataFrame(joint_rows)
+    test_rows: list[dict[str, Any]] = []
+    summary_rows: list[dict[str, Any]] = []
+    joint_summary_rows: list[dict[str, Any]] = []
+    tail_rows: list[dict[str, Any]] = []
+    for block_length in block_lengths:
+        for split in ("development", "sealed"):
+            subset = scores[(scores.block_length == block_length) & (scores.split == split)]
+            for (horizon, sid), group in subset.groupby(["horizon", "series"], sort=True):
+                group = group.sort_values("origin_index")
+                origin_block = max(4, int(math.ceil(int(horizon) / origin_step)))
+                seed_base = seed + block_length * 100_003 + int(horizon) * 101 + SERIES.index(sid) * 1_009
+                crps_ci = block_bootstrap_mean_ci(group.crps.to_numpy(), origin_block, bootstrap_reps, seed_base)
+                summary_rows.append({
+                    "block_length": block_length, "split": split, "horizon": int(horizon),
+                    "series": sid, "origins": len(group), "crps_mean": crps_ci["mean"],
+                    "crps_ci95_low": crps_ci["ci95_low"], "crps_ci95_high": crps_ci["ci95_high"],
+                    "q05_loss_mean": float(group.q05_loss.mean()), "q50_loss_mean": float(group.q50_loss.mean()),
+                    "q95_loss_mean": float(group.q95_loss.mean()),
+                    "drawdown_crps_mean": float(group.drawdown_crps.mean()),
+                    "drawdown_q05_loss_mean": float(group.drawdown_q05_loss.mean()),
+                    "drawdown_q50_loss_mean": float(group.drawdown_q50_loss.mean()),
+                    "drawdown_q95_loss_mean": float(group.drawdown_q95_loss.mean()),
+                    "drawdown_brier_10_mean": float(group.drawdown_brier_minus10.mean()),
+                    "drawdown_brier_20_mean": float(group.drawdown_brier_minus20.mean()),
+                    "origin_block": origin_block,
+                })
+                if int(horizon) in PRIMARY_HORIZONS:
+                    test_rows.extend(_test_score_group(group, origin_block, bootstrap_reps, seed_base))
+                for side, col, nominal in [
+                    ("q05", "q05_hit", .05), ("q95", "q95_hit", .05),
+                    ("q01", "q01_hit", .01), ("q99", "q99_hit", .01),
+                ]:
+                    hits = group[col].to_numpy(dtype=bool)
+                    coverage = quantile_coverage_test(hits, nominal, origin_block, bootstrap_reps, seed_base + len(side))
+                    kupiec = kupiec_pof(hits, nominal)
+                    christ = christoffersen_tests(hits)
+                    es = acerbi_szekely_es_test(group.actual.to_numpy(), group.forecast_q05.to_numpy(),
+                                                group.forecast_es05.to_numpy()) if side == "q05" else {
+                                                    "status": "NOT_APPLICABLE", "exceptions": int(hits.sum())}
+                    tail_rows.append({
+                        "block_length": block_length, "split": split, "horizon": int(horizon),
+                        "series": sid, "tail": side, "exceptions": int(hits.sum()),
+                        "observed_rate": float(hits.mean()), "exact_ci95_low": coverage.get("exact_ci95_low"),
+                        "exact_ci95_high": coverage.get("exact_ci95_high"),
+                        "block_ci95_low": coverage.get("ci95_low"), "block_ci95_high": coverage.get("ci95_high"),
+                        "block_p_value": coverage.get("p_value"),
+                        "kupiec_lr_uc": kupiec.get("lr_uc"), "kupiec_p_value": kupiec.get("p_value"),
+                        "christoffersen_lr_ind": christ.get("lr_ind"),
+                        "christoffersen_p_ind": christ.get("lr_ind_p_value"),
+                        "christoffersen_lr_cc": christ.get("lr_cc"),
+                        "christoffersen_p_cc": christ.get("lr_cc_p_value"),
+                        "es_backtest_status": es.get("status"), "es_exceptions": es.get("exceptions"),
+                        "es_statistic": es.get("statistic"),
+                    })
+        jsub = joint[(joint.block_length == block_length) & (joint.split == split)]
+        for horizon, group in jsub.groupby("horizon", sort=True):
+            block = max(4, int(math.ceil(int(horizon) / origin_step)))
+            for metric in ("energy_score", "variogram_score", "joint_tail_brier"):
+                ci = block_bootstrap_mean_ci(group[metric].to_numpy(), block, bootstrap_reps,
+                                             seed + block_length * 100_003 + int(horizon) * 313)
+                joint_summary_rows.append({
+                    "block_length": block_length, "split": split, "horizon": int(horizon),
+                    "metric": metric, **ci,
+                })
+
+    test_frame = pd.DataFrame(test_rows)
+    if not test_frame.empty:
+        # Three predeclared primary families are corrected separately per split/block.
+        for family in ("PIT_CvM_block", "Berkowitz_score_block", "q05_coverage_block", "q95_coverage_block"):
+            mask = test_frame.test == family
+            if mask.any():
+                test_frame.loc[mask, "p_holm"] = _holm(test_frame.loc[mask, "p_value"].tolist())
+    summary = pd.DataFrame(summary_rows)
+    joint_summary = pd.DataFrame(joint_summary_rows)
+    tails = pd.DataFrame(tail_rows)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {
+        "marginal_scores": output_dir / "marginal_scores.parquet",
+        "joint_scores": output_dir / "joint_scores.parquet",
+        "origin_manifest": output_dir / "origin_manifest.csv",
+        "statistical_tests": output_dir / "statistical_tests.csv",
+        "tail_tests": output_dir / "tail_tests.csv",
+    }
+    scores.to_parquet(outputs["marginal_scores"], index=False)
+    joint.to_parquet(outputs["joint_scores"], index=False)
+    origin_frame.to_csv(outputs["origin_manifest"], index=False)
+    test_frame.to_csv(outputs["statistical_tests"], index=False)
+    tails.to_csv(outputs["tail_tests"], index=False)
+
+    config_hash = _sha256_file(data_config)
+    module_hash = _sha256_file(Path(__file__))
+    mbb_hash = _sha256_file(root / "src/generative_agent/research/mbb.py")
+    run_meta = pd.DataFrame([{
+        "n_paths": n_paths, "block_lengths": list(block_lengths), "seed": seed,
+        "origin_step": origin_step, "minimum_history": minimum_history,
+        "bootstrap_replicates": bootstrap_reps, "horizons": list(HORIZONS),
+        "series": list(SERIES), "eligible_origins": len(eligible),
+        "development_origins": int((origin_frame.split == "development").sum()),
+        "purged_origins": int((origin_frame.split == "purged").sum()),
+        "sealed_origins": int((origin_frame.split == "sealed").sum()),
+        "data_config_sha256": config_hash, "validation_module_sha256": module_hash,
+        "mbb_module_sha256": mbb_hash, "dataset_sha256": str(hashes),
+    }])
+    calendar_gaps = dates.to_series().diff().dt.total_seconds().div(86400).dropna()
+    lines = [
+        "# Plain MBB Absolute Validation", "",
+        f"**Run timestamp UTC:** {pd.Timestamp.now(tz='UTC').isoformat()}  ",
+        "**Inference target:** absolute marginal/joint calibration and predictive score of unconditional MBB.  ",
+        "**Data:** existing frozen local Parquet files, read-only.", "",
+        "## Frozen run configuration", "", _format_table(run_meta), "",
+        "## Data panel and origin design", "",
+        f"- Common return observations: **{len(panel):,}**; {dates.min().date()} to {dates.max().date()}.",
+        f"- Common-clock calendar gap median {calendar_gaps.median():.2f} days; p95 {calendar_gaps.quantile(.95):.2f}; max {calendar_gaps.max():.2f}.",
+        "- The established Test 1 loader, common panel and origin construction are reused. No new data audit or data mutation was performed.",
+        "- Forecast target is strictly t+1 through t+h; MBB history ends at t.",
+        "- The 2025-01-30 to 2026-01-19 segment was previously inspected in Test 1. It is exploratory here, not an untouched confirmation sample.",
+        "- All reported historical p-values and intervals are exploratory; genuinely confirmatory evidence requires future observations unavailable during this study.", "",
+        "## Absolute proper-score results", "",
+        "CRPS is reported as a score with origin-block-bootstrap 95% intervals. It is not treated as a null-hypothesis test and has no universal absolute pass threshold.",
+        "", _format_table(summary), "",
+        "## Primary calibration tests", "",
+        "PIT CvM uses a centered empirical-process moving-block bootstrap. Quantile coverage reports exact binomial intervals and origin-block intervals/tests. Berkowitz LR is reported with its asymptotic p-value; the dependence-aware block-bootstrap score test is reported separately. Holm adjustment is applied within each predeclared family and split.",
+        "", _format_table(test_frame[test_frame.horizon.isin(PRIMARY_HORIZONS)]), "",
+        "## Tail and VaR diagnostics", "",
+        "Kupiec and Christoffersen LR tests are secondary because forecast targets overlap. Exact binomial intervals and origin-block intervals are reported alongside counts. ES is explicitly marked insufficient when fewer than 30 exceptions are observed.",
+        "", _format_table(tails[tails.horizon.isin(PRIMARY_HORIZONS)]), "",
+        "## Joint distribution", "",
+        "Energy Score and Variogram Score are proper joint scores with origin-block intervals. Joint-tail Brier uses a past-only 5% threshold on the standardized equal-weight four-series cumulative return.",
+        "", _format_table(joint_summary), "",
+        "## Drawdown distribution and risk events", "",
+        "Per-series maximum-drawdown CRPS and q05/q50/q95 quantile losses are included in the proper-score table. Drawdown-event Brier scores use fixed -10% and -20% thresholds declared before the run.",
+        "", "## Interpretation limits", "",
+        "- Failure to reject a calibration null is not proof of calibration.",
+        "- q01/q99 and ES conclusions are support-limited when exception counts are small.",
+        "- 60/120/240 horizons are exploratory; origin counts and effective support are weaker.",
+        "- The sealed period is not independent confirmation because Test 1 results were already inspected.",
+        "- Block-length sensitivity is a robustness check, not a way to choose the best result after viewing the report.",
+        "- No model is declared operationally adequate by synthetic tests or a single favorable score.", "",
+        "## Local artifacts", "",
+        "- Per-origin score Parquet and manifests are stored under data/processed/plain_mbb_absolute/ and must remain local-only.",
+        "- This Markdown report is the only intended committed output.", "",
+    ]
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    outputs["report"] = report_path
+    return outputs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Absolute walk-forward validation for plain MBB")
+    parser.add_argument("--config", type=Path, default=Path("config/research/plain_mbb_absolute.yaml"))
+    parser.add_argument("--data-config", type=Path, default=None)
+    parser.add_argument("--report", type=Path, default=None)
+    parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--paths", type=int, default=None)
+    parser.add_argument("--block-length", type=int, default=None)
+    parser.add_argument("--block-lengths", type=str, default=None,
+                        help="Comma-separated sensitivity set, e.g. 3,5,10,20")
+    parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--origin-step", type=int, default=None)
+    parser.add_argument("--minimum-history", type=int, default=None)
+    parser.add_argument("--bootstrap-reps", type=int, default=None)
+    parser.add_argument("--chunk-size", type=int, default=None)
+    parser.add_argument("--memory-budget-mb", type=int, default=None)
+    args = parser.parse_args()
+    root = Path.cwd().resolve()
+    cfg = _read_yaml((root / args.config).resolve())
+    data_config = args.data_config or Path(cfg["data_config"])
+    report = args.report or Path(cfg["report"])
+    output = args.output_dir or Path(cfg["output_dir"])
+    if args.block_lengths:
+        blocks = tuple(int(v.strip()) for v in args.block_lengths.split(","))
+    else:
+        blocks = (args.block_length if args.block_length is not None else int(cfg["block_length"]),)
+    outputs = run(
+        root, data_config, report, output,
+        n_paths=args.paths or int(cfg["paths"]), block_lengths=blocks,
+        seed=args.seed if args.seed is not None else int(cfg["seed"]),
+        origin_step=args.origin_step or int(cfg["origin_step"]),
+        minimum_history=args.minimum_history or int(cfg["minimum_history"]),
+        bootstrap_reps=args.bootstrap_reps or int(cfg["bootstrap_replicates"]),
+        chunk_size=args.chunk_size or int(cfg["chunk_size"]),
+        memory_budget_mb=args.memory_budget_mb or int(cfg["memory_budget_mb"]),
+    )
+    for name, path in outputs.items():
+        print(f"{name}: {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
