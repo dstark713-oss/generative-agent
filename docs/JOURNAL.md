@@ -665,3 +665,22 @@ This is an aggregation/inference/reporting correction only. Per-origin forecast 
 The owner-side absolute-validation rerun successfully reused all 247 origin checkpoints, then failed while assigning Holm-adjusted p-values. The Holm helper returned None for unavailable p-values, while pandas had inferred the destination p_holm column as float64; current pandas rejects assigning a mixed float/None list into that numeric column.
 
 Changed the helper to return NaN for unavailable adjusted p-values. This preserves the statistical meaning of an uncomputable adjustment, keeps the column numeric, and avoids changing origin-level scoring or checkpoint signatures. Added a regression test that reproduces assignment into a float DataFrame column. No local pytest, empirical rerun or CI success is claimed.
+
+
+## 2026-12-31 — Plain MBB absolute validation closed; baseline decision
+
+The corrected owner-side run completed using all 247 cached origin checkpoints. The report was pushed to `docs/research/PLAIN_MBB_ABSOLUTE_REPORT.md`. The run used 20,000 paths, MBB generation block length 5, seed 20261230, 149 development origins, 48 purged origins and 50 previously inspected sealed origins. The common frozen panel contains 2,466 return observations across MCFTR, RGBITR, CNY/RUB and RUB gold. No data refresh, rewrite or new audit was performed.
+
+**Decision: Plain unconditional MBB is SUITABLE AS THE RESEARCH BASELINE. It is NOT SUITABLE for the other four tasks:**
+1. Standalone calibrated marginal predictive distribution.
+2. Tail-risk estimation and VaR/ES inference.
+3. Joint multivariate distribution and cross-series dependence modelling.
+4. Drawdown/path-risk and event-probability estimation.
+
+The baseline designation means it is retained as the common unconditional control against which subsequent statistical candidates are evaluated. It does not certify MBB as an adequate standalone forecasting or risk model and does not authorize operational use.
+
+The absolute-validation evidence supports this boundary: development primary calibration contains Holm-significant PIT CvM rejections for RGBITR at horizons 5 and 20, and Holm-significant dependence-aware Berkowitz score rejections across the four series at horizon 20. Tail/ES support is insufficient for several cells; joint dependence errors are material and inconsistent; drawdown event calibration is unstable/support-limited. Horizons 60/120/240 remain exploratory. The sealed segment was previously inspected in Test 1 and is not independent confirmation.
+
+**Checkpoint closed:** Plain MBB Absolute Validation. The earlier Test 1 (MBB + quantile bridge versus plain MBB) is also closed; the bridge remains rejected as an active component.
+
+**Next stage: Test 2 — feature-conditioned statistical generator versus plain MBB baseline.** The next experiment must test whether conditioning adds predictive value over this fixed baseline. Do not tune MBB to rescue its standalone calibration, do not reopen the data audit, and do not begin Test 3 remediation/confirmation until Test 2 results are reviewed. FHS remains reserved for the separate Path 2 programme.
