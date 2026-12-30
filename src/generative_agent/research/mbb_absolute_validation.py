@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 from hashlib import sha256
+import json
 import math
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -314,17 +316,33 @@ def christoffersen_tests(hits: np.ndarray, nominal: float = .05) -> dict[str, fl
     n01 = int(np.sum((~previous) & current))
     n10 = int(np.sum(previous & (~current)))
     n11 = int(np.sum(previous & current))
-    eps = np.finfo(float).tiny
-    p01 = n01 / max(n00 + n01, 1)
-    p11 = n11 / max(n10 + n11, 1)
-    pooled = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+    p01_total = n00 + n01
+    p11_total = n10 + n11
+    total = p01_total + p11_total
+    p01 = n01 / p01_total if p01_total else 0.0
+    p11 = n11 / p11_total if p11_total else 0.0
+    pooled = (n01 + n11) / total if total else 0.0
 
-    def bernoulli_loglik(success: int, total: int, p: float) -> float:
-        p = min(max(p, eps), 1 - eps)
-        return success * math.log(p) + (total - success) * math.log1p(-p)
+    def bernoulli_loglik(success: int, trials: int, probability: float) -> float:
+        """Binomial log-likelihood with exact, well-defined MLE boundaries."""
+        if trials == 0:
+            return 0.0
+        if success < 0 or success > trials:
+            raise ValueError("success count must be between zero and trials")
+        if probability <= 0.0:
+            return 0.0 if success == 0 else -math.inf
+        if probability >= 1.0:
+            return 0.0 if success == trials else -math.inf
+        failures = trials - success
+        value = 0.0
+        if success:
+            value += success * math.log(probability)
+        if failures:
+            value += failures * math.log1p(-probability)
+        return value
 
-    ll_ind_null = bernoulli_loglik(n01 + n11, n00 + n01 + n10 + n11, pooled)
-    ll_ind_alt = bernoulli_loglik(n01, n00 + n01, p01) + bernoulli_loglik(n11, n10 + n11, p11)
+    ll_ind_null = bernoulli_loglik(n01 + n11, total, pooled)
+    ll_ind_alt = bernoulli_loglik(n01, p01_total, p01) + bernoulli_loglik(n11, p11_total, p11)
     lr_ind = max(0.0, -2 * (ll_ind_null - ll_ind_alt))
     uc = kupiec_pof(h, nominal)
     lr_uc = float(uc["lr_uc"] or 0.0)
@@ -587,6 +605,66 @@ def _test_score_group(
     return rows
 
 
+
+def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(payload, sort_keys=True, indent=2, allow_nan=False), encoding="utf-8")
+    temporary.replace(path)
+
+
+def _checkpoint_path(cache_root: Path, block_length: int, origin: int) -> Path:
+    return cache_root / f"block_{block_length}" / f"origin_{origin:06d}"
+
+
+def _load_origin_checkpoint(
+    path: Path, signature: str, block_length: int, origin: int,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame] | None:
+    if not path.is_dir():
+        return None
+    try:
+        metadata = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
+        if (metadata.get("signature") != signature
+                or metadata.get("block_length") != block_length
+                or metadata.get("origin_index") != origin
+                or metadata.get("status") != "complete"):
+            return None
+        marginal = pd.read_parquet(path / "marginal.parquet")
+        joint = pd.read_parquet(path / "joint.parquet")
+        dependence = pd.read_parquet(path / "dependence.parquet")
+        if (not marginal.empty and not (marginal.origin_index == origin).all()
+                or not joint.empty and not (joint.origin_index == origin).all()
+                or not dependence.empty and not (dependence.origin_index == origin).all()):
+            return None
+        return marginal, joint, dependence
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, ImportError):
+        return None
+
+
+def _save_origin_checkpoint(
+    path: Path, signature: str, block_length: int, origin: int,
+    marginal_rows: list[dict[str, Any]], joint_rows: list[dict[str, Any]],
+    dependence_rows: list[dict[str, Any]],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    if temporary.exists():
+        shutil.rmtree(temporary)
+    temporary.mkdir()
+    pd.DataFrame(marginal_rows).to_parquet(temporary / "marginal.parquet", index=False)
+    pd.DataFrame(joint_rows).to_parquet(temporary / "joint.parquet", index=False)
+    pd.DataFrame(dependence_rows).to_parquet(temporary / "dependence.parquet", index=False)
+    _atomic_json(temporary / "metadata.json", {
+        "status": "complete", "signature": signature,
+        "block_length": block_length, "origin_index": origin,
+        "marginal_rows": len(marginal_rows), "joint_rows": len(joint_rows),
+        "dependence_rows": len(dependence_rows),
+    })
+    if path.exists():
+        shutil.rmtree(path)
+    temporary.replace(path)
+
+
 def run(
     root: Path, data_config: Path, report_path: Path, output_dir: Path, *,
     n_paths: int = 20_000, block_lengths: tuple[int, ...] = (5,),
@@ -615,10 +693,44 @@ def run(
     runtime_path = output_dir / "_mbb_paths_runtime.npy"
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    module_hash = _sha256_file(Path(__file__))
+    mbb_hash = _sha256_file(root / "src/generative_agent/research/mbb.py")
+    data_config_hash = _sha256_file(data_config)
+    cache_parameters = {
+        "n_paths": n_paths, "block_lengths": list(block_lengths), "seed": seed,
+        "origin_step": origin_step, "minimum_history": minimum_history,
+        "history_window": history_window if history_window is not None else "expanding",
+        "bootstrap_reps": bootstrap_reps, "chunk_size": chunk_size,
+        "memory_budget_mb": memory_budget_mb, "horizons": list(HORIZONS),
+        "series": list(SERIES), "data_config_sha256": data_config_hash,
+        "dataset_sha256": hashes, "validation_module_sha256": module_hash,
+        "mbb_module_sha256": mbb_hash, "experiment_config_sha256": run_config_sha256,
+        "origin_indices": eligible.tolist(),
+    }
+    signature = sha256(json.dumps(cache_parameters, sort_keys=True).encode("utf-8")).hexdigest()
+    cache_root = output_dir / "checkpoints" / signature
+    _atomic_json(cache_root / "run_manifest.json", {
+        "signature": signature, "parameters": cache_parameters,
+        "expected_origins_per_block": len(eligible),
+    })
+    print(f"Checkpoint cache: {cache_root}")
+
     for block_length in block_lengths:
         for origin in tqdm(eligible, desc=f"Plain MBB block={block_length}", unit="origin"):
             origin = int(origin)
+            checkpoint = _checkpoint_path(cache_root, block_length, origin)
+            cached = _load_origin_checkpoint(checkpoint, signature, block_length, origin)
+            if cached is not None:
+                cached_marginal, cached_joint, cached_dependence = cached
+                score_rows.extend(cached_marginal.to_dict("records"))
+                joint_rows.extend(cached_joint.to_dict("records"))
+                dependence_rows.extend(cached_dependence.to_dict("records"))
+                continue
+
             split = split_map[origin]
+            origin_score_rows: list[dict[str, Any]] = []
+            origin_joint_rows: list[dict[str, Any]] = []
+            origin_dependence_rows: list[dict[str, Any]] = []
             history_start = 0 if history_window is None else max(0, origin + 1 - history_window)
             history = panel[history_start:origin + 1]
             origin_seed = int((seed + origin * 1_000_003 + block_length * 97_409) % (2**32 - 1))
@@ -647,7 +759,7 @@ def run(
                 joint_threshold = float(np.quantile(archive_score, .05))
                 joint_probability = float(np.mean(np.mean(standardized, axis=1) <= joint_threshold))
                 joint_event = float(np.mean(standardized_actual) <= joint_threshold)
-                joint_rows.append({
+                origin_joint_rows.append({
                     "block_length": block_length, "split": split, "origin_index": origin,
                     "origin_date": str(dates[origin].date()), "horizon": horizon,
                     "energy_score": energy_score(standardized, standardized_actual, origin_seed + horizon),
@@ -658,7 +770,7 @@ def run(
                 if horizon in PRIMARY_HORIZONS:
                     for i in range(len(SERIES)):
                         for j in range(i + 1, len(SERIES)):
-                            dependence_rows.append({
+                            origin_dependence_rows.append({
                                 "block_length": block_length, "split": split,
                                 "origin_index": origin, "origin_date": str(dates[origin].date()),
                                 "horizon": horizon, "series_a": SERIES[i], "series_b": SERIES[j],
@@ -682,7 +794,7 @@ def run(
                     lower_tail = values[values <= q05]
                     es05 = float(lower_tail.mean()) if lower_tail.size else q05
                     fz05 = fissler_ziegel_score(-y, -q05, -es05) if -es05 > 0 else float("nan")
-                    score_rows.append({
+                    origin_score_rows.append({
                         "block_length": block_length, "split": split, "origin_index": origin,
                         "origin_date": str(dates[origin].date()), "series": sid, "horizon": horizon,
                         "crps": crps_ensemble(values, y),
@@ -715,6 +827,14 @@ def run(
                 del paths
             if runtime_path.exists():
                 runtime_path.unlink()
+
+            _save_origin_checkpoint(
+                checkpoint, signature, block_length, origin,
+                origin_score_rows, origin_joint_rows, origin_dependence_rows,
+            )
+            score_rows.extend(origin_score_rows)
+            joint_rows.extend(origin_joint_rows)
+            dependence_rows.extend(origin_dependence_rows)
 
     scores = pd.DataFrame(score_rows)
     joint = pd.DataFrame(joint_rows)
@@ -885,8 +1005,6 @@ def run(
     event_calibration.to_csv(outputs["event_calibration"], index=False)
 
     config_hash = _sha256_file(data_config)
-    module_hash = _sha256_file(Path(__file__))
-    mbb_hash = _sha256_file(root / "src/generative_agent/research/mbb.py")
     run_meta = pd.DataFrame([{
         "n_paths": n_paths, "block_lengths": list(block_lengths), "seed": seed,
         "origin_step": origin_step, "minimum_history": minimum_history,
@@ -898,6 +1016,7 @@ def run(
         "purged_origins": int((origin_frame.split == "purged").sum()),
         "sealed_origins": int((origin_frame.split == "sealed").sum()),
         "data_config_sha256": config_hash, "validation_module_sha256": module_hash,
+        "checkpoint_signature": signature, "checkpoint_cache": str(cache_root),
         "mbb_module_sha256": mbb_hash, "dataset_sha256": str(hashes),
         "experiment_config_sha256": run_config_sha256,
         "cli_sha256": _sha256_file(root / "scripts/research/run_plain_mbb_absolute.py"),
@@ -939,6 +1058,7 @@ def run(
         "- No model is declared operationally adequate by synthetic tests or a single favorable score.", "",
         "## Local artifacts", "",
         "- Per-origin score Parquet and manifests are stored under data/processed/plain_mbb_absolute/ and must remain local-only.",
+        "- Completed origins are atomically checkpointed under the signature-keyed checkpoints directory. A restart validates the data/code/config signature and skips completed origins; incompatible runs use a separate cache namespace.",
         "- This Markdown report is the only intended committed output.", "",
     ]
     report_path.parent.mkdir(parents=True, exist_ok=True)

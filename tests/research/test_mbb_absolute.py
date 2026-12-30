@@ -17,6 +17,8 @@ from generative_agent.research.mbb_absolute_validation import (
     _origin_design,
     _max_drawdown,
     _max_drawdown_checkpoints,
+    _load_origin_checkpoint,
+    _save_origin_checkpoint,
 )
 
 
@@ -135,3 +137,39 @@ def test_drawdown_checkpoints_match_direct_pathwise_calculation():
         for horizon in (5, 20, 40):
             expected = _max_drawdown(paths[:, :horizon, asset])
             assert np.allclose(checkpoints[(horizon, asset)], expected)
+
+
+
+@pytest.mark.parametrize(
+    "hits",
+    [
+        np.zeros(80, dtype=bool),
+        np.ones(80, dtype=bool),
+        np.array([False, True] * 40, dtype=bool),
+        np.array([False] * 79 + [True], dtype=bool),
+        np.array([True] + [False] * 79, dtype=bool),
+    ],
+)
+def test_christoffersen_handles_boundary_transition_probabilities(hits):
+    result = christoffersen_tests(hits)
+    assert np.isfinite(result["lr_ind"])
+    assert np.isfinite(result["lr_ind_p_value"])
+    assert np.isfinite(result["lr_cc"])
+    assert np.isfinite(result["lr_cc_p_value"])
+    assert 0.0 <= result["lr_ind_p_value"] <= 1.0
+    assert 0.0 <= result["lr_cc_p_value"] <= 1.0
+
+
+def test_origin_checkpoint_round_trip_and_signature_validation(tmp_path):
+    marginal = [{"origin_index": 12, "series": "mcftr", "crps": 0.1}]
+    joint = [{"origin_index": 12, "horizon": 5, "energy_score": 0.2}]
+    dependence = [{"origin_index": 12, "series_a": "mcftr", "series_b": "rgb_itr"}]
+    path = tmp_path / "block_5" / "origin_000012"
+    _save_origin_checkpoint(path, "signature-a", 5, 12, marginal, joint, dependence)
+    loaded = _load_origin_checkpoint(path, "signature-a", 5, 12)
+    assert loaded is not None
+    assert loaded[0].to_dict("records")[0]["crps"] == pytest.approx(0.1)
+    assert loaded[1].to_dict("records")[0]["energy_score"] == pytest.approx(0.2)
+    assert len(loaded[2]) == 1
+    assert _load_origin_checkpoint(path, "signature-b", 5, 12) is None
+    assert _load_origin_checkpoint(path, "signature-a", 10, 12) is None
