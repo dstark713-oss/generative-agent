@@ -705,7 +705,9 @@ def run(root: Path, config_path: Path) -> Path:
         row["practical_gate"] = (row["relative_crps_improvement"] is not None
             and row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"]))
         row["statistical_gate"] = p_adj is not None and p_adj < .05
-        row["score_gate"] = row["fit_gate"] and row["practical_gate"] and row["statistical_gate"]
+        row["uncertainty_gate"] = row.get("ci_low") is not None and row["ci_low"] > 0
+        row["score_gate"] = (row["fit_gate"] and row["practical_gate"]
+                             and row["statistical_gate"] and row["uncertainty_gate"])
         summaries.append(row)
     calibration_rows = []
     expected_dev_n = int((np.asarray(list(split_map.values())) == "development").sum())
@@ -783,6 +785,8 @@ def run(root: Path, config_path: Path) -> Path:
         pbo_match = next((x for x in pbo_rows if x["series"] == row["series"] and x["horizon"] == row["horizon"]), None)
         pbo_ok = pbo_match is not None and pbo_match.get("status") == "ESTIMATED"
         row["pbo"] = pbo_match.get("pbo") if pbo_match else None
+        row["pbo_selection_risk"] = ("WARNING" if row["pbo"] is not None and row["pbo"] > .5
+                                     else "NOT_FLAGGED" if row["pbo"] is not None else "UNRESOLVED")
         row["sensitivity_gate"] = all(
             row.get(f"block_{int(v)}_ci_low") is not None
             and row.get(f"block_{int(v)}_ci_low") > 0
