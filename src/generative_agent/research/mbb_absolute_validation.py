@@ -577,7 +577,7 @@ def run(
     if min(n_paths, origin_step, minimum_history, bootstrap_reps, chunk_size, memory_budget_mb) <= 0:
         raise ValueError("Run parameters must be positive")
     if not block_lengths or any(b <= 0 or b > max(HORIZONS) for b in block_lengths):
-        raise ValueError("block lengths must be positive and no longer than the shortest horizon")
+        raise ValueError("block lengths must be positive and no longer than the maximum evaluated horizon")
     panel, dates, hashes = _load_common_panel(root, data_config)
     eligible, split_map, origin_frame = _origin_design(len(panel), minimum_history, origin_step)
     origin_frame["origin_date"] = [str(dates[int(i)].date()) for i in origin_frame.origin_index]
@@ -706,6 +706,11 @@ def run(
                 q05_ci = block_bootstrap_mean_ci(group.q05_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 1)
                 q50_ci = block_bootstrap_mean_ci(group.q50_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 2)
                 q95_ci = block_bootstrap_mean_ci(group.q95_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 3)
+                fz_ci = block_bootstrap_mean_ci(group.fz05_score.to_numpy(), origin_block, bootstrap_reps, seed_base + 4)
+                dd_crps_ci = block_bootstrap_mean_ci(group.drawdown_crps.to_numpy(), origin_block, bootstrap_reps, seed_base + 5)
+                dd_q05_ci = block_bootstrap_mean_ci(group.drawdown_q05_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 6)
+                dd_q50_ci = block_bootstrap_mean_ci(group.drawdown_q50_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 7)
+                dd_q95_ci = block_bootstrap_mean_ci(group.drawdown_q95_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 8)
                 summary_rows.append({
                     "block_length": block_length, "split": split, "horizon": int(horizon),
                     "series": sid, "origins": len(group), "crps_mean": crps_ci["mean"],
@@ -716,11 +721,20 @@ def run(
                     "q50_loss_ci95_high": q50_ci["ci95_high"],
                     "q95_loss_mean": q95_ci["mean"], "q95_loss_ci95_low": q95_ci["ci95_low"],
                     "q95_loss_ci95_high": q95_ci["ci95_high"],
-                    "fz05_score_mean": float(group.fz05_score.mean()),
-                    "drawdown_crps_mean": float(group.drawdown_crps.mean()),
-                    "drawdown_q05_loss_mean": float(group.drawdown_q05_loss.mean()),
-                    "drawdown_q50_loss_mean": float(group.drawdown_q50_loss.mean()),
-                    "drawdown_q95_loss_mean": float(group.drawdown_q95_loss.mean()),
+                    "fz05_score_mean": fz_ci["mean"], "fz05_ci95_low": fz_ci["ci95_low"],
+                    "fz05_ci95_high": fz_ci["ci95_high"],
+                    "drawdown_crps_mean": dd_crps_ci["mean"],
+                    "drawdown_crps_ci95_low": dd_crps_ci["ci95_low"],
+                    "drawdown_crps_ci95_high": dd_crps_ci["ci95_high"],
+                    "drawdown_q05_loss_mean": dd_q05_ci["mean"],
+                    "drawdown_q05_loss_ci95_low": dd_q05_ci["ci95_low"],
+                    "drawdown_q05_loss_ci95_high": dd_q05_ci["ci95_high"],
+                    "drawdown_q50_loss_mean": dd_q50_ci["mean"],
+                    "drawdown_q50_loss_ci95_low": dd_q50_ci["ci95_low"],
+                    "drawdown_q50_loss_ci95_high": dd_q50_ci["ci95_high"],
+                    "drawdown_q95_loss_mean": dd_q95_ci["mean"],
+                    "drawdown_q95_loss_ci95_low": dd_q95_ci["ci95_low"],
+                    "drawdown_q95_loss_ci95_high": dd_q95_ci["ci95_high"],
                     "drawdown_brier_10_mean": float(group.drawdown_brier_minus10.mean()),
                     "drawdown_brier_20_mean": float(group.drawdown_brier_minus20.mean()),
                     "origin_block": origin_block,
