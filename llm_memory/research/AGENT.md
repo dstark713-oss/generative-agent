@@ -34,7 +34,15 @@ Read:
 
 ## Active research checkpoint
 
-Plain unconditional multivariate MBB is under independent absolute walk-forward validation. Read `docs/research/PLAIN_MBB_ABSOLUTE_VALIDATION.md` for the frozen test plan.
+Plain unconditional MBB absolute validation is closed. It is suitable only as the fixed research baseline, not as a standalone calibrated marginal, tail-risk, joint-dependence or path-risk model.
+
+The active checkpoint is Test 2A: standalone feature-conditioned marginal models versus the fixed Plain MBB baseline. Read:
+- `docs/research/TEST_2_METHOD.md`;
+- `config/research/test2.yaml`;
+- `src/generative_agent/research/test2.py`;
+- `llm_memory/system/STATE.md`.
+
+Test 2A evaluates EGARCH/skew-t leverage variants and regularized distributional regression feature/penalty variants. Multiplicity and PBO are mandatory. Integration C is a gated second pass only after at least one A and one B candidate independently pass absolute calibration. The historical sealed segment remains exploratory.
 
 The earlier MBB + quantile-bridge experiment is historical. Its report is retained as research history; the bridge and production generator are not active components.
 
