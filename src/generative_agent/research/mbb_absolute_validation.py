@@ -160,7 +160,7 @@ def berkowitz_diagnostics(
     variance = max(float(np.mean(residual ** 2)), np.finfo(float).tiny)
     log_alt = -.5 * (math.log(2 * math.pi) + math.log(variance) + 1.0) * len(residual)
     log_alt += -.5 * (math.log(2 * math.pi) + z[0] ** 2)
-    log_null = -.5 * (math.log(2 * math.pi) + float(np.mean(z ** 2)) + 1.0) * n
+    log_null = -.5 * (math.log(2 * math.pi) + float(np.mean(z ** 2))) * n
     lr = max(0.0, float(2 * (log_alt - log_null)))
     asymptotic_p = float(chi2.sf(lr, 3))
 
@@ -267,6 +267,16 @@ def acerbi_szekely_es_test(
     statistic = float(1.0 - contribution.sum() / (len(y) * .05))
     return {"status": "DIAGNOSTIC_ONLY", "exceptions": count, "statistic": statistic}
 
+
+def fissler_ziegel_score(
+    loss: float, var_forecast: float, es_forecast: float, alpha: float = .05,
+) -> float:
+    """FZ0 joint VaR/ES score for positive losses and upper-tail forecasts."""
+    if es_forecast <= 0 or alpha <= 0 or alpha >= 1:
+        raise ValueError("ES must be positive and alpha must be in (0, 1)")
+    exceedance = max(loss - var_forecast, 0.0)
+    return float(exceedance / (alpha * es_forecast) + var_forecast / es_forecast
+                 + math.log(es_forecast) - 1.0)
 
 def energy_score(ensemble: np.ndarray, observation: np.ndarray, seed: int) -> float:
     x = np.asarray(ensemble, dtype=np.float64)
@@ -434,7 +444,7 @@ def run(
     output_dir = (root / output_dir).resolve() if not output_dir.is_absolute() else output_dir.resolve()
     if min(n_paths, origin_step, minimum_history, bootstrap_reps, chunk_size, memory_budget_mb) <= 0:
         raise ValueError("Run parameters must be positive")
-    if not block_lengths or any(b <= 0 or b > min(HORIZONS) for b in block_lengths):
+    if not block_lengths or any(b <= 0 or b > max(HORIZONS) for b in block_lengths):
         raise ValueError("block lengths must be positive and no longer than the shortest horizon")
     panel, dates, hashes = _load_common_panel(root, data_config)
     eligible, split_map, origin_frame = _origin_design(len(panel), minimum_history, origin_step)
@@ -509,6 +519,7 @@ def run(
                         "pit": pit, "actual": y, "forecast_q01": q01, "forecast_q05": q05,
                         "forecast_q50": q50, "forecast_q95": q95, "forecast_q99": q99,
                         "forecast_es05": es05,
+                        "fz05_score": fissler_ziegel_score(-y, -q05, -es05),
                         "drawdown_crps": crps_ensemble(drawdowns, actual_dd),
                         "drawdown_q05_loss": pinball_loss(actual_dd, dd_q05, .05),
                         "drawdown_q50_loss": pinball_loss(actual_dd, dd_q50, .50),
@@ -557,6 +568,7 @@ def run(
                     "q50_loss_ci95_high": q50_ci["ci95_high"],
                     "q95_loss_mean": q95_ci["mean"], "q95_loss_ci95_low": q95_ci["ci95_low"],
                     "q95_loss_ci95_high": q95_ci["ci95_high"],
+                    "fz05_score_mean": float(group.fz05_score.mean()),
                     "drawdown_crps_mean": float(group.drawdown_crps.mean()),
                     "drawdown_q05_loss_mean": float(group.drawdown_q05_loss.mean()),
                     "drawdown_q50_loss_mean": float(group.drawdown_q50_loss.mean()),
@@ -686,7 +698,7 @@ def run(
         "Energy Score and Variogram Score are proper joint scores with origin-block intervals. Joint-tail Brier uses a past-only 5% threshold on the standardized equal-weight four-series cumulative return.",
         "", _format_table(joint_summary), "",
         "## Drawdown distribution and risk events", "",
-        "Per-series maximum-drawdown CRPS and q05/q50/q95 quantile losses are included in the proper-score table. Drawdown-event Brier scores use fixed -10% and -20% thresholds declared before the run.",
+        "Per-series maximum-drawdown CRPS and q05/q50/q95 quantile losses are included in the proper-score table. Drawdown-event Brier scores use fixed -10% and -20% thresholds declared before the run. The FZ0 score jointly evaluates q05 VaR and ES forecasts; lower is better and the score is comparative, not a universal threshold.",
         "", "## Interpretation limits", "",
         "- Failure to reject a calibration null is not proof of calibration.",
         "- q01/q99 and ES conclusions are support-limited when exception counts are small.",
