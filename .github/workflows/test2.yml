@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/test2.yml"
       - "src/generative_agent/research/test2.py"
+      - "src/generative_agent/research/test2_kernels.py"
+      - "pyproject.toml"
       - "tests/research/test_test2.py"
       - "config/research/test2.yaml"
   workflow_dispatch:
