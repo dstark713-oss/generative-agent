@@ -163,8 +163,11 @@ No candidate is promoted using the inspected sealed segment. Independent confirm
 - Method: docs/research/TEST_2_METHOD.md.
 - Config: config/research/test2.yaml.
 - Runner: scripts/research/run_test2.py.
-- Implementation: src/generative_agent/research/test2.py.
+- Implementation: src/generative_agent/research/test2.py and src/generative_agent/research/test2_kernels.py.
 - Focused synthetic tests: tests/research/test_test2.py.
+- Runtime implementation uses Numba-compiled likelihood, feature-matrix and path-state kernels. Regression warm-history state and feature matrices are precomputed once per origin × series and reused across ridge candidates.
+- The regression simulator stores the common historical window once and only allocates path-specific simulated observations. Independent path updates use at most four Numba threads; random draws are generated serially from the predeclared per-candidate seed before pathwise compiled updates. No candidate/origin orchestration is parallelized.
+- The optimized likelihood kernels are numerically checked against the prior NumPy/SciPy objective; path generation is checked against the reference recursive implementation. Runtime timings are recorded per candidate in candidate_ledger.csv.
 - Human-readable report: docs/research/TEST_2_REPORT.md.
 - Local-only forecasts, candidate ledger and checkpoints: data/processed/test2/.
 
