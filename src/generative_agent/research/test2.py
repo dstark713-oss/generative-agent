@@ -624,12 +624,15 @@ def run(root: Path, config_path: Path) -> Path:
     summaries, pbo_rows = [], []
     dev = frame[frame.split == "development"]
     test_rows = []
+    candidate_registry = [f"A-EGARCH-L{int(bool(v))}" for v in cfg["egarch_leverage_variants"]]
+    candidate_registry += [f"B-{feature_set}-R{ridge}"
+        for feature_set in cfg["regression_feature_sets"] for ridge in cfg["ridge_penalties"]]
+    expected_dev_n = int((np.asarray(list(split_map.values())) == "development").sum())
+    minimum_fit_n = int(math.ceil(expected_dev_n * float(cfg["minimum_valid_fit_share"])))
     for (sid, horizon), group in dev.groupby(["series", "horizon"], sort=True):
         base = group[group.candidate == "MBB"].set_index("origin").crps
-        candidates = sorted(set(group.candidate) - {"MBB"})
+        candidates = candidate_registry
         score_cols = []
-        expected_dev_n = int((np.asarray(list(split_map.values())) == "development").sum())
-        minimum_fit_n = int(math.ceil(expected_dev_n * float(cfg["minimum_valid_fit_share"])))
         for candidate in candidates:
             cgroup = group[group.candidate == candidate]
             vals = cgroup.set_index("origin").crps
