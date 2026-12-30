@@ -1,5 +1,7 @@
 # Plain MBB Absolute Validation
 
+> **SUPERSEDED: DO NOT USE FOR INFERENCE.** This report predates the corrected coverage-bootstrap null centering and the aggregation/reporting fix. Its q05/q95 coverage bootstrap p-values are invalid. Its joint-distribution table contains only the sealed split, and its displayed block-length field conflicts with the configured MBB generation block length. Regenerate this report from the corrected `main` runner. The per-origin checkpoints should be reused when the run signature matches; MBB paths should not need regeneration.
+>
 **Run timestamp UTC:** 2026-12-30T18:10:08.797643+00:00  
 **Inference target:** absolute marginal/joint calibration and predictive score of unconditional MBB.  
 **Data:** existing frozen local Parquet files, read-only.
