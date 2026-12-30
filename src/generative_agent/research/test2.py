@@ -645,6 +645,12 @@ def run(root: Path, config_path: Path) -> Path:
     input_hashes = {str(path): _sha256_file(path) for path in data_files}
     input_hashes[str(baseline_path)] = _sha256_file(baseline_path)
     input_hashes[str(manifest_path)] = _sha256_file(manifest_path)
+    for provenance_path in (
+        root / "config/research/plain_mbb_absolute.yaml",
+        root / "src/generative_agent/research/mbb_absolute_validation.py",
+        root / "src/generative_agent/research/mbb.py",
+    ):
+        input_hashes[str(provenance_path)] = _sha256_file(provenance_path)
     universe_path = root / data_cfg["universe_path"]
     input_hashes[str(universe_path)] = _sha256_file(universe_path)
     input_hashes[str(root / cfg["data_config"])] = _sha256_file(root / cfg["data_config"])
