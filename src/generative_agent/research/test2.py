@@ -794,6 +794,7 @@ def run(root: Path, config_path: Path) -> Path:
         for row, p_adj in zip(calibration_rows, adjusted_cal):
             row[adj_col] = p_adj
     for row in calibration_rows:
+        row["holm_family_size"] = len(calibration_registry) * len(SERIES) * len(HORIZONS)
         min_events = int(cfg["minimum_tail_events"])
         enough = (row["q05_events"] >= min_events and row["q95_events"] >= min_events
                   and row["fit_coverage"] >= float(cfg["minimum_valid_fit_share"])
