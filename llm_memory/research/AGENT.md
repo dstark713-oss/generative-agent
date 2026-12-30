@@ -48,6 +48,11 @@ The earlier MBB + quantile-bridge experiment is historical. Its report is retain
 
 ## Execution contract
 
+### Current Test 2A audit
+
+The first local Test 2A report has severe optimizer convergence shortfall versus the frozen 95% gate. Before any second WF or integration C, follow `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. Diagnose first; do not relax gates or tune against the inspected sealed segment. A corrected rerun of the first WF is required if a confirmed implementation correction changes estimates or scores. A truly independent second WF is considered only after the corrected first run passes and choices are frozen, preferably on future unseen observations.
+
+
 - Work on `main` only unless explicitly authorized otherwise.
 - Discuss scope before code or documentation changes; implement only the approved scope.
 - The owner runs Windows/local-data commands. Provide exact commands and inspect pushed reports.
