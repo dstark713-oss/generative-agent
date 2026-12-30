@@ -689,7 +689,7 @@ def run(root: Path, config_path: Path) -> Path:
             if len(common_idx) >= 40:
                 matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in pbo_cols])
                 pbo = pbo_cscv(matrix, int(cfg["pbo_blocks"]), int(cfg["pbo_in_sample_blocks"]),
-                               purge=max(1, int(math.ceil(int(horizon)/int(cfg["origin_step"]))) - 1))
+                               purge=max(0, int(math.ceil(int(horizon)/int(cfg["origin_step"]))) - 1))
             else:
                 pbo = {"status": "INSUFFICIENT_COMMON_ORIGINS", "pbo": None,
                        "valid_splits": 0, "candidate_count": len(pbo_cols),
