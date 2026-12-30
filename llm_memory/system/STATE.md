@@ -65,21 +65,16 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 
 ## Interpretation constraints
 
-## Test 2A optimizer audit checkpoint
+## Test 2A comprehensive audit checkpoint
 
-- First Test 2A local report reviewed: optimizer convergence is materially below the frozen 95% gate (roughly 20–55% across candidates/series); all A/B candidates remain unsuitable/unresolved, PBO is unsupported, and C integration is closed.
-- Audit specification: `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. It is read-only diagnosis first: classify optimizer warnings; inspect objective/parameterization and numerical correctness; quantify non-converged-fit score contamination; propose fixes without implementing unapproved changes.
-- The current runner still scores finite parameter vectors when optimizer `success=False`. The fit/convergence gates prevent GO, but descriptive score/calibration summaries may include those fits. Audit this effect explicitly.
-- No second WF before the audit. If a confirmed implementation correction changes estimates/forecasts/scoring, rerun the corrected first WF on the same frozen design with a new signature. Independent second-WF confirmation is considered only after the corrected first WF passes and the model/choices are frozen, preferably on future unseen observations. The existing sealed segment is not untouched.
-- Dataset, candidate registry, optimizer settings, inference thresholds and method remain unchanged pending audit findings and owner approval.
-
-
-- CRPS has no universal absolute pass threshold. Report score levels, paired effects and uncertainty.
-- Failure to reject a calibration null is not proof of calibration. Require support and effect intervals; report unresolved cells explicitly.
-- The sealed segment cannot be used to select models or claim confirmation.
-- Do not repeat the dataset audit. Reuse established loaders and frozen artifacts.
-- Research outputs do not trigger autonomous actions.
-
+- First Test 2A WF reviewed: A/B did not establish suitability; optimizer convergence is roughly 20–55%, below the frozen 95% fit gate; CRPS effects did not survive Holm correction; PBO is unsupported; integration C is closed.
+- The active audit is comprehensive, not optimizer-only: `docs/research/TEST_2_OPTIMIZER_AUDIT.md`.
+- Audit workstreams: (1) evidence/implementation/estimation integrity and non-converged-score contamination; (2) conceptual A/B model adequacy and point-in-time predictive information in the already-approved feature groups; (3) forecast accuracy/calibration failure decomposition by scale, location, asymmetry, tails, dynamics, series, state and horizon; (4) statistical significance, dependence, Holm multiplicity, effective support and detectable-effect/power analysis; (5) root-cause synthesis and one bounded fine-tuning proposal.
+- Research roadmap is fixed: first WF → comprehensive audit → one fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned; it is not cancelled or replaced by an optimizer-only rerun.
+- If the second WF reuses the same historical origins after tuning, it is development evidence, not independent confirmation. The previously inspected sealed segment remains exploratory. Independent confirmation requires future unseen observations.
+- No dataset, candidate registry, primary horizons, MBB baseline, 95% fit gate, 2% practical threshold, multiplicity family or calibration gate is changed by the audit specification.
+- The audit may propose changes only with evidence, expected forecast impact, tests and explicit method/version implications. One fine-tuning cycle only; no open-ended search or sealed tuning.
+- The current runner scores finite parameter vectors even when optimizer success is false. Quantify the effect, but keep this separate from conceptual forecast failure.
 ## Verification and implementation status
 
 - Test 1 real-data WF report was reviewed. The quantile bridge showed no demonstrated incremental value and plain MBB was retained as the fixed control.
