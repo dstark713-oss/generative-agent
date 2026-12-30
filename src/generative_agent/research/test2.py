@@ -300,34 +300,60 @@ def _ewma_variance(history: np.ndarray, half_life: int) -> float:
         variance = decay*variance + (1-decay)*float(value*value)
     return max(variance, 1e-10)
 
-def _feature_state_init(history: np.ndarray, n_paths: int, horizon: int = 20) -> dict[str, Any]:
-    x = np.asarray(history, dtype=float)
-    z = _standardized_history(x)
-    z60 = z[-60:]
+def _feature_state_init(history: np.ndarray, n_paths: int, horizon: int = 20,
+                        template: dict[str, Any] | None = None) -> dict[str, Any]:
+    if template is None:
+        x = np.asarray(history, dtype=float)
+        z = _standardized_history(x)
+        raw_history = x[-240:].astype(np.float32)
+        z_history = z[-240:].astype(np.float32)
+        z60 = z[-60:]
+        initial = {
+            "var20": _ewma_variance(x, 20), "var60": _ewma_variance(x, 60),
+            "rv20": float(np.sum(x[-20:]**2)), "rv60": float(np.sum(x[-60:]**2)),
+            "rv240": float(np.sum(x[-240:]**2)),
+            "sum240": float(z[-240:].sum()), "sum2_240": float(np.sum(z[-240:]**2)),
+            "sum3_240": float(np.sum(z[-240:]**3)),
+            "sum60": float(z60.sum()), "sum2_60": float(np.sum(z60**2)),
+            "sum3_60": float(np.sum(z60**3)),
+            "down_sum": float(np.sum(z60[z60 < 0]**2)),
+            "down_count": int(np.sum(z60 < 0)),
+            "up_sum": float(np.sum(z60[z60 > 0]**2)),
+            "up_count": int(np.sum(z60 > 0)),
+            "left_count": int(np.sum(z[-240:] < -2.0)),
+            "right_count": int(np.sum(z[-240:] > 2.0)),
+        }
+    else:
+        raw_history = template["raw_history"]
+        z_history = template["z_history"]
+        initial = {key: float(template[key][0]) for key in (
+            "var20", "var60", "rv20", "rv60", "rv240", "sum240", "sum2_240",
+            "sum3_240", "sum60", "sum2_60", "sum3_60", "down_sum", "down_count",
+            "up_sum", "up_count", "left_count", "right_count")}
     return {
         # The common 240-observation warm history is stored once, not copied per path.
-        "raw_history": x[-240:].astype(np.float32),
-        "z_history": z[-240:].astype(np.float32),
+        "raw_history": raw_history,
+        "z_history": z_history,
         "sim_raw": np.empty((n_paths, horizon), dtype=np.float32),
         "sim_z": np.empty((n_paths, horizon), dtype=np.float32),
         "step": 0,
-        "var20": np.full(n_paths, _ewma_variance(x, 20)),
-        "var60": np.full(n_paths, _ewma_variance(x, 60)),
-        "rv20": np.full(n_paths, float(np.sum(x[-20:]**2))),
-        "rv60": np.full(n_paths, float(np.sum(x[-60:]**2))),
-        "rv240": np.full(n_paths, float(np.sum(x[-240:]**2))),
-        "sum240": np.full(n_paths, float(z[-240:].sum())),
-        "sum2_240": np.full(n_paths, float(np.sum(z[-240:]**2))),
-        "sum3_240": np.full(n_paths, float(np.sum(z[-240:]**3))),
-        "sum60": np.full(n_paths, float(z60.sum())),
-        "sum2_60": np.full(n_paths, float(np.sum(z60**2))),
-        "sum3_60": np.full(n_paths, float(np.sum(z60**3))),
-        "down_sum": np.full(n_paths, float(np.sum(z60[z60 < 0]**2))),
-        "down_count": np.full(n_paths, int(np.sum(z60 < 0)), dtype=np.int32),
-        "up_sum": np.full(n_paths, float(np.sum(z60[z60 > 0]**2))),
-        "up_count": np.full(n_paths, int(np.sum(z60 > 0)), dtype=np.int32),
-        "left_count": np.full(n_paths, int(np.sum(z[-240:] < -2.0)), dtype=np.int32),
-        "right_count": np.full(n_paths, int(np.sum(z[-240:] > 2.0)), dtype=np.int32),
+        "var20": np.full(n_paths, initial["var20"]),
+        "var60": np.full(n_paths, initial["var60"]),
+        "rv20": np.full(n_paths, initial["rv20"]),
+        "rv60": np.full(n_paths, initial["rv60"]),
+        "rv240": np.full(n_paths, initial["rv240"]),
+        "sum240": np.full(n_paths, initial["sum240"]),
+        "sum2_240": np.full(n_paths, initial["sum2_240"]),
+        "sum3_240": np.full(n_paths, initial["sum3_240"]),
+        "sum60": np.full(n_paths, initial["sum60"]),
+        "sum2_60": np.full(n_paths, initial["sum2_60"]),
+        "sum3_60": np.full(n_paths, initial["sum3_60"]),
+        "down_sum": np.full(n_paths, initial["down_sum"]),
+        "down_count": np.full(n_paths, int(initial["down_count"]), dtype=np.int32),
+        "up_sum": np.full(n_paths, initial["up_sum"]),
+        "up_count": np.full(n_paths, int(initial["up_count"]), dtype=np.int32),
+        "left_count": np.full(n_paths, int(initial["left_count"]), dtype=np.int32),
+        "right_count": np.full(n_paths, int(initial["right_count"]), dtype=np.int32),
         "decay20": math.exp(math.log(.5)/20), "decay60": math.exp(math.log(.5)/60),
     }
 
@@ -386,9 +412,10 @@ def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
 
 
 def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
-                        horizon: int, seed: int) -> np.ndarray:
+                        horizon: int, seed: int,
+                        state_template: dict[str, Any] | None = None) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    state = _feature_state_init(history, n_paths, horizon)
+    state = _feature_state_init(history, n_paths, horizon, template=state_template)
     paths = np.empty((n_paths, horizon), dtype=np.float32)
     for step in range(horizon):
         sigma, lam, nu = regression_parameters(
@@ -695,6 +722,7 @@ def run(root: Path, config_path: Path) -> Path:
                     series_history, feature_set == "volatility_tail")
                 for feature_set in cfg["regression_feature_sets"]
             }
+            regression_template = _feature_state_init(series_history, 1, max_h)
             for name, kind, option, ridge in candidates:
                 try:
                     fit_started = time.perf_counter()
@@ -712,7 +740,8 @@ def run(root: Path, config_path: Path) -> Path:
                                                 seed0 + j*1009 + len(name))
                     else:
                         paths = simulate_regression(fitted, series_history, n_paths, max_h,
-                                                     seed0 + j*1009 + len(name))
+                                                     seed0 + j*1009 + len(name),
+                                                     state_template=regression_template)
                     simulation_seconds = time.perf_counter() - simulation_started
                     if kind == "egarch":
                         parameter_record = {"theta": fitted["theta"].tolist(),
