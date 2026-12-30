@@ -173,3 +173,16 @@ def test_origin_checkpoint_round_trip_and_signature_validation(tmp_path):
     assert len(loaded[2]) == 1
     assert _load_origin_checkpoint(path, "signature-b", 5, 12) is None
     assert _load_origin_checkpoint(path, "signature-a", 10, 12) is None
+
+
+
+@pytest.mark.parametrize(
+    "hits",
+    [np.zeros(40, dtype=bool), np.ones(40, dtype=bool)],
+)
+def test_kupiec_handles_zero_and_all_exception_boundaries(hits):
+    from generative_agent.research.mbb_absolute_validation import kupiec_pof
+
+    result = kupiec_pof(hits, nominal=0.05)
+    assert np.isfinite(result["lr_uc"])
+    assert 0.0 <= result["p_value"] <= 1.0

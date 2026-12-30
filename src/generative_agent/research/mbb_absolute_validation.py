@@ -293,16 +293,37 @@ def logistic_calibration(
     }
 
 
+
+def _bernoulli_loglik(success: int, trials: int, probability: float) -> float:
+    """Binomial log-likelihood with exact, well-defined MLE boundaries."""
+    if trials == 0:
+        return 0.0
+    if success < 0 or success > trials:
+        raise ValueError("success count must be between zero and trials")
+    if probability <= 0.0:
+        return 0.0 if success == 0 else -math.inf
+    if probability >= 1.0:
+        return 0.0 if success == trials else -math.inf
+    failures = trials - success
+    value = 0.0
+    if success:
+        value += success * math.log(probability)
+    if failures:
+        value += failures * math.log1p(-probability)
+    return value
+
+
 def kupiec_pof(hits: np.ndarray, nominal: float = .05) -> dict[str, float | int | None]:
     h = np.asarray(hits, dtype=bool)
     n, exceptions = int(h.size), int(h.sum())
     if n == 0:
         return {"n": 0, "exceptions": 0, "lr_uc": None, "p_value": None}
-    eps = np.finfo(float).tiny
-    p0 = min(max(nominal, eps), 1 - eps)
-    phat = min(max(exceptions / n, eps), 1 - eps)
-    ll0 = exceptions * math.log(p0) + (n - exceptions) * math.log1p(-p0)
-    ll1 = exceptions * math.log(phat) + (n - exceptions) * math.log1p(-phat)
+    if not 0.0 < nominal < 1.0:
+        raise ValueError("nominal exception probability must be strictly between zero and one")
+    p0 = float(nominal)
+    phat = exceptions / n
+    ll0 = _bernoulli_loglik(exceptions, n, p0)
+    ll1 = _bernoulli_loglik(exceptions, n, phat)
     lr = max(0.0, -2 * (ll0 - ll1))
     return {"n": n, "exceptions": exceptions, "lr_uc": lr, "p_value": float(chi2.sf(lr, 1))}
 
@@ -323,26 +344,8 @@ def christoffersen_tests(hits: np.ndarray, nominal: float = .05) -> dict[str, fl
     p11 = n11 / p11_total if p11_total else 0.0
     pooled = (n01 + n11) / total if total else 0.0
 
-    def bernoulli_loglik(success: int, trials: int, probability: float) -> float:
-        """Binomial log-likelihood with exact, well-defined MLE boundaries."""
-        if trials == 0:
-            return 0.0
-        if success < 0 or success > trials:
-            raise ValueError("success count must be between zero and trials")
-        if probability <= 0.0:
-            return 0.0 if success == 0 else -math.inf
-        if probability >= 1.0:
-            return 0.0 if success == trials else -math.inf
-        failures = trials - success
-        value = 0.0
-        if success:
-            value += success * math.log(probability)
-        if failures:
-            value += failures * math.log1p(-probability)
-        return value
-
-    ll_ind_null = bernoulli_loglik(n01 + n11, total, pooled)
-    ll_ind_alt = bernoulli_loglik(n01, p01_total, p01) + bernoulli_loglik(n11, p11_total, p11)
+    ll_ind_null = _bernoulli_loglik(n01 + n11, total, pooled)
+    ll_ind_alt = _bernoulli_loglik(n01, p01_total, p01) + _bernoulli_loglik(n11, p11_total, p11)
     lr_ind = max(0.0, -2 * (ll_ind_null - ll_ind_alt))
     uc = kupiec_pof(h, nominal)
     lr_uc = float(uc["lr_uc"] or 0.0)
@@ -632,12 +635,17 @@ def _load_origin_checkpoint(
         marginal = pd.read_parquet(path / "marginal.parquet")
         joint = pd.read_parquet(path / "joint.parquet")
         dependence = pd.read_parquet(path / "dependence.parquet")
+        if (len(marginal) != metadata.get("marginal_rows")
+                or len(joint) != metadata.get("joint_rows")
+                or len(dependence) != metadata.get("dependence_rows")):
+            return None
         if (not marginal.empty and not (marginal.origin_index == origin).all()
                 or not joint.empty and not (joint.origin_index == origin).all()
                 or not dependence.empty and not (dependence.origin_index == origin).all()):
             return None
         return marginal, joint, dependence
-    except (OSError, ValueError, KeyError, json.JSONDecodeError, ImportError):
+    except Exception:
+        # A truncated or otherwise unreadable checkpoint is recomputed, not fatal.
         return None
 
 
