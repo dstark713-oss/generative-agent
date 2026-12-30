@@ -172,13 +172,37 @@ def feature_vector(history: np.ndarray, include_tail: bool) -> np.ndarray:
 
 
 def training_matrix(history: np.ndarray, include_tail: bool) -> tuple[np.ndarray, np.ndarray]:
-    rows, targets = [], []
-    for i in range(240, len(history)):
-        rows.append(feature_vector(history[:i], include_tail))
-        targets.append(float(history[i]))
-    if len(rows) < 100:
+    x = np.asarray(history, dtype=float)
+    if len(x) <= 340:
         raise ValueError("insufficient effective observations after feature warm-up")
-    return np.asarray(rows), np.asarray(targets)
+    z = _standardized_history(x)
+    decay20, decay60 = math.exp(math.log(.5)/20), math.exp(math.log(.5)/60)
+    v20 = np.empty(len(x)); v60 = np.empty(len(x))
+    a20 = a60 = max(float(np.mean(x[:20]**2)), 1e-10)
+    for i, value in enumerate(x):
+        a20 = decay20*a20 + (1-decay20)*value*value
+        a60 = decay60*a60 + (1-decay60)*value*value
+        v20[i], v60[i] = a20, a60
+    cs = np.concatenate([[0.0], np.cumsum(x*x)])
+    rows = []
+    for i in range(240, len(x)):
+        base = [math.log(max(math.sqrt(v20[i-1]), 1e-10)),
+                math.log(max(math.sqrt(v60[i-1]), 1e-10)),
+                math.log(max(math.sqrt((cs[i]-cs[i-20])/20), 1e-10)),
+                math.log(max(math.sqrt((cs[i]-cs[i-60])/60), 1e-10)),
+                math.log(max(math.sqrt((cs[i]-cs[i-240])/240), 1e-10))]
+        if include_tail:
+            zz, z60 = z[i-240:i], z[i-60:i]
+            m60, m240 = float(z60.mean()), float(zz.mean())
+            s60, s240 = float(z60.std())+1e-10, float(zz.std())+1e-10
+            sk60 = math.sqrt(60*59)/58 * float(np.mean((z60-m60)**3))/(s60**3)
+            sk240 = math.sqrt(240*239)/238 * float(np.mean((zz-m240)**3))/(s240**3)
+            dn = float(np.mean(z60[z60 < 0]**2)) if np.any(z60 < 0) else 1e-10
+            up = float(np.mean(z60[z60 > 0]**2)) if np.any(z60 > 0) else 1e-10
+            base += [sk60, sk240, math.log((dn+1e-10)/(up+1e-10)),
+                     float(np.mean(zz < -2.0)-np.mean(zz > 2.0))]
+        rows.append(base)
+    return np.asarray(rows), x[240:].copy()
 
 
 def _fit_regression(history: np.ndarray, include_tail: bool, ridge: float,
@@ -308,7 +332,7 @@ def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int
     rng = np.random.default_rng(seed)
     tail = model["include_tail"]
     paths = np.empty((n_paths, horizon), dtype=np.float32)
-    state = np.repeat(np.asarray(history[-240:], dtype=float)[None, :], n_paths, axis=0)
+    state = np.repeat(np.asarray(history[-600:], dtype=float)[None, :], n_paths, axis=0)
     for step in range(horizon):
         features = _feature_matrix(state, tail)
         sigma, lam, nu = _reg_params(model, features)
