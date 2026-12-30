@@ -684,3 +684,35 @@ The absolute-validation evidence supports this boundary: development primary cal
 **Checkpoint closed:** Plain MBB Absolute Validation. The earlier Test 1 (MBB + quantile bridge versus plain MBB) is also closed; the bridge remains rejected as an active component.
 
 **Next stage: Test 2 — feature-conditioned statistical generator versus plain MBB baseline.** The next experiment must test whether conditioning adds predictive value over this fixed baseline. Do not tune MBB to rescue its standalone calibration, do not reopen the data audit, and do not begin Test 3 remediation/confirmation until Test 2 results are reviewed. FHS remains reserved for the separate Path 2 programme.
+
+
+## 2026-12-31 — Test 2A specification and standalone conditional marginal implementation
+
+**Owner decisions**
+- Candidate A: EGARCH(1,1) with standardized skewed Student-t innovations, both leverage-disabled and leverage-enabled.
+- Candidate B: regularized distributional regression, independently evaluated with volatility-only and volatility-plus-tail/asymmetry features at ridge penalties 0.1 and 1.0.
+- No directional or cross-market predictors in this experiment. Cross-market interaction remains a separate research stage.
+- Evaluate conditional marginal distributions only. No copula or joint-dependence requirement.
+- Integration C is a second-pass gate only after at least one A and one B candidate independently pass absolute calibration.
+- Multiple-comparison correction and PBO are mandatory across the full candidate search.
+
+**Specification**
+- Added `docs/research/TEST_2_METHOD.md`.
+- Primary horizons are 5 and 20. The exact Test 1 origin/split map is reused: 247 eligible origins, 149 development, 48 purged, 50 previously inspected sealed.
+- The control is not regenerated: the runner loads the exact Test 1 per-origin MBB marginal scores at `data/processed/plain_mbb_absolute/marginal_scores.parquet` and validates against its origin manifest.
+- The sealed period remains exploratory and cannot support independent confirmation.
+
+**Implementation**
+- Added `config/research/test2.yaml`, `src/generative_agent/research/test2.py`, `scripts/research/run_test2.py` and focused synthetic tests in `tests/research/test_test2.py`.
+- A uses a standardized Fernández-Steel skewed Student-t likelihood and EGARCH recursion, with leverage as a predeclared toggle.
+- B estimates conditional scale, skewness and degrees of freedom by ridge-regularized distributional likelihood. Simulated paths recursively update causal features; no point forecasts are interpolated into paths.
+- Candidate comparison uses paired origin-block bootstrap CRPS improvements, a 2% practical threshold and Holm correction across all six candidates × four series for each primary horizon. Unavailable tests occupy their predeclared family slot conservatively but remain explicitly missing.
+- Absolute diagnostics include randomized finite-ensemble PIT CvM, dependence-aware Berkowitz score, q05/q95 coverage intervals and secondary Ljung-Box dynamics. Tail support and fit/convergence coverage are explicit gates.
+- PBO uses CSCV over 10 contiguous development blocks, 5/5 combinations, purging at split boundaries, and separate estimates per series/horizon. PBO above 0.50 is a selection-risk warning, not automatic rejection.
+- Run artifacts are signature-scoped and local-only; origin checkpoints permit restart. Raw data and runtime outputs are not committed.
+- Updated `llm_memory/system/STATE.md` and `llm_memory/research/AGENT.md` to reflect the active checkpoint.
+
+**Verification status**
+- The focused GitHub Actions workflow was added and runs are queued. No CI success is claimed yet.
+- No owner-side local-data execution has been performed. Test 2A empirical conclusions remain unavailable.
+- Integration C is intentionally not implemented/run in this first pass. It is eligible only after independent A/B absolute-calibration review.
