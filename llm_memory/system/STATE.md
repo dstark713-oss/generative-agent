@@ -38,8 +38,8 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 ### Candidate registry
 
 - A: EGARCH(1,1) with standardized Fernández-Steel skewed Student-t innovations, leverage disabled/enabled.
-- B: regularized distributional regression estimating conditional scale, skewness and tail thickness. Feature ablations: volatility-only versus volatility + tail/asymmetry; ridge penalties 0.1 and 1.0.
-- Six standalone candidates total. All attempted configurations and fit failures remain in the local candidate ledger.
+- B: regularized distributional regression estimating conditional scale, skewness and tail thickness. Feature ablations: volatility-only versus volatility + tail/asymmetry; ridge penalties 0.03, 0.3 and 3.0.
+- Eight standalone candidates total: two A variants and six B configurations. All attempted configurations and fit failures remain in the local candidate ledger.
 - Volatility features: EWMA HL20/HL60 and trailing RV20/RV60/RV240.
 - Tail/asymmetry features: causal standardized-return skewness over 60/240, downside/upside semivolatility ratio, left/right exceedance-rate contrast at standardized ±2 thresholds.
 - No directional, momentum, RS or cross-market predictors. Cross-market interaction remains a separate research stage.
@@ -50,8 +50,8 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 - CRPS is the primary proper score; q05/q50/q95 quantile loss is secondary.
 - Practical improvement threshold: at least 2% CRPS reduction versus MBB.
 - Paired origin moving-block bootstrap for improvement uncertainty; primary block 4 and sensitivity block 8.
-- Holm correction per primary horizon across all six registered candidates × four series (24 comparison slots per horizon). Missing tests occupy their predeclared family slot conservatively for adjustment but remain missing and cannot pass.
-- Calibration families: randomized finite-ensemble PIT CvM, dependence-aware Berkowitz score, q05 coverage and q95 coverage. Holm is applied across the complete candidate/baseline × series × horizon registry; failed candidates remain visible.
+- Holm correction per primary horizon across all eight registered candidates × four series (32 comparison slots per horizon). Missing tests occupy their predeclared family slot conservatively for adjustment but remain missing and cannot pass.
+- Calibration families: randomized finite-ensemble PIT CvM, dependence-aware Berkowitz score, q05 coverage and q95 coverage. Holm is applied across the complete eight-candidate + MBB × series × horizon registry (72 slots per diagnostic family); failed candidates remain visible.
 - Absolute calibration also requires adequate tail-event support, coverage intervals consistent with nominal 5%, sufficient fit coverage/convergence and no material PIT-dynamics contradiction.
 - PBO uses CSCV over 10 contiguous development-origin blocks, 5/5 splits, with overlap purging at split boundaries. It is calculated per series × horizon. PBO > 0.50 is a selection-risk warning, not automatic rejection; PBO does not replace Holm or walk-forward evaluation.
 - GO requires absolute calibration, at least 2% CRPS improvement, Holm-adjusted significance, positive paired uncertainty intervals under sensitivity, fit coverage/convergence and an interpretable PBO result. Insufficient support is UNRESOLVED, never a pass.
