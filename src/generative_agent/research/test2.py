@@ -315,6 +315,40 @@ def simulate_egarch(model: dict[str, Any], history: np.ndarray, n_paths: int,
     return paths
 
 
+def _coverage_diagnostic(hits: np.ndarray, nominal: float, block: int, reps: int, seed: int) -> dict[str, Any]:
+    x = np.asarray(hits, dtype=float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < max(20, 4*block):
+        return {"n": n, "observed": float(x.mean()) if n else None, "ci_low": None, "ci_high": None, "p_raw": None}
+    rng = np.random.default_rng(seed)
+    centered = x - x.mean()
+    draws, null = np.empty(reps), np.empty(reps)
+    for i in range(reps):
+        idx = _block_indices(n, block, rng)
+        draws[i] = x[idx].mean()
+        null[i] = centered[idx].mean()
+    deviation = abs(float(x.mean()) - nominal)
+    p = (1 + np.sum(np.abs(null) >= deviation)) / (reps + 1)
+    return {"n": n, "observed": float(x.mean()), "ci_low": float(np.quantile(draws, .025)), "ci_high": float(np.quantile(draws, .975)), "p_raw": float(p)}
+
+def _pit_cvm_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> dict[str, Any]:
+    u = np.asarray(pit, dtype=float)
+    u = u[np.isfinite(u)]
+    n = len(u)
+    if n < max(20, 4*block) or np.any((u <= 0) | (u >= 1)):
+        return {"n": n, "statistic": None, "p_raw": None}
+    grid = np.linspace(.01, .99, 99)
+    residual = (u[:, None] <= grid[None, :]).astype(float) - grid[None, :]
+    observed = float(n*np.mean(residual.mean(axis=0)**2))
+    centered = residual - residual.mean(axis=0, keepdims=True)
+    rng = np.random.default_rng(seed)
+    null = np.empty(reps)
+    for i in range(reps):
+        idx = _block_indices(n, block, rng)
+        null[i] = n*np.mean(centered[idx].mean(axis=0)**2)
+    return {"n": n, "statistic": observed, "p_raw": float((1 + np.sum(null >= observed))/(reps+1))}
+
 def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
     first = minimum_history - 1
     last = n_obs - max(HORIZONS) - 1
