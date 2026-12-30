@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "generative-agent"
 version = "0.1.0"
-description = "Open research framework for probabilistic financial time-series modelling"
+description = "Research-only statistical framework for financial time-series analysis"
 requires-python = ">=3.11"
 dependencies = [
   "pandas>=2.2",
@@ -18,7 +18,6 @@ dependencies = [
   "ruptures>=1.1.9",
   "exchange-calendars>=4.5",
   "matplotlib>=3.8",
-  "jsonschema>=4.22",
 ]
 
 [project.optional-dependencies]

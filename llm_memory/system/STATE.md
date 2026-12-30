@@ -32,13 +32,13 @@ Primary evaluation design:
 - preserve the existing chronological development/purge/sealed segmentation, while explicitly marking the previously inspected sealed period as exploratory rather than untouched confirmation;
 - primary horizons 5 and 20; 60/120/240 remain support-limited exploratory horizons;
 - main MBB block length 5, with 3/10/20 as predeclared sensitivity configurations;
-- use origin moving-block bootstrap for uncertainty and account for overlapping targets;
+- use origin moving-block bootstrap for uncertainty and account for overlapping targets; rolling 756/1260 history windows are available as sensitivity runs;
 - apply Holm correction within predeclared primary test families.
 
 Primary marginal calibration tests:
 - randomized finite-ensemble PIT Cramér–von Mises statistic with dependence-aware bootstrap calibration;
 - q05/q95 coverage deviations with origin-block bootstrap confidence intervals;
-- Berkowitz transformed-PIT likelihood-ratio test with block-bootstrap calibration;
+- Berkowitz transformed-PIT likelihood-ratio statistic with asymptotic reference plus a separate dependence-aware block-bootstrap score test;
 - Ljung–Box PIT dynamics at lags 1/5/10 as a secondary diagnostic.
 
 Risk/tail tests:
@@ -49,7 +49,7 @@ Risk/tail tests:
 Joint/path tests:
 - Energy Score and Variogram Score with origin-block bootstrap intervals;
 - joint-tail Brier score and calibration intervals for predeclared events;
-- drawdown-distribution CRPS/quantile loss and drawdown-duration diagnostics where support permits.
+- drawdown-distribution CRPS/quantile loss and fixed-threshold drawdown-event calibration.
 
 Risk utility:
 - VaR95 frequency/independence and ES tests only where supported;
