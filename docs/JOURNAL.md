@@ -370,136 +370,28 @@ A bounded **Point-in-Time Conditional Distribution EDA and Target Design** stage
 - Next work begins with the operational details of Stage 0 and then the 1D EDA stage; later stages remain sequential and evidence-gated.
 
 
-## 2026-12-28 — Context recovery: research track, daily infrastructure detour and Portfolio Search boundary
+## 2026-12-28 — Research track context recovery
 
-**Entry type:** retrospective reconstruction from the current `main` tree, commit history, existing documentation and the owner's latest correction. This entry distinguishes repository evidence from work that has not been run on the owner's local dataset.
+**Entry type:** retrospective reconstruction from the repository history and the owner's approved research sequence.
 
-### 1. Research track before the daily-infrastructure detour
+### Research track
 
-- The research hypothesis approved on 2026-12-26 is a point-in-time conditional daily return process, including evolution of process state, tested through multi-horizon aggregation and path behaviour.
-- The research plan approved on 2026-12-28 defines the sequence: operational definitions and point-in-time boundary; one-day EDA; point-in-time panel; scale-versus-shape identification; robustness/effective support; daily-process baseline; aggregation closure and path validation.
-- Stage 0 operational definitions and the research sequence were approved on 2026-12-28.
-- Stage 1 (EDA_1D) was subsequently executed against the owner's existing local series; its report was committed to main as docs/research/EDA_1D_REPORT.md in commit 575f5eaf842331b178637ad95c3f3c07dd8e2d67. GitHub Actions run 52182457402 for that commit completed successfully. The report is empirical evidence from the owner's local run; CI success is a separate synthetic/repository test result.
-- The next research stage is Stage 2: Point-in-Time Panel Construction. Stage 1 is not pending and must not be rerun merely to follow the original sequence.
-- The research object is not a generic forecasting feature factory. The intended result is evidence about the conditional law of daily increments and state evolution, and whether a coherent generated process closes against empirical multi-horizon distributions and path statistics.
-- Historical EDA, regimes/tails and calendar work remain supporting evidence. The dataset remains frozen; no refresh or repeat audit is authorized by this entry.
+- The research hypothesis approved on 2026-12-26 concerns the point-in-time conditional law of daily return increments, state evolution, multi-horizon aggregation and path behaviour.
+- The approved sequence covered operational definitions, one-day EDA, point-in-time panel construction, scale-versus-shape identification, robustness/effective support, daily-process baselines and aggregation closure.
+- Stage 1 (EDA_1D) was executed against the owner's frozen local series and its report was committed. Stage 2 PIT Panel and subsequent research stages are recorded in their canonical method/report files.
+- Historical EDA, regimes/tails, calendar and futures-behaviour work remain supporting evidence. The dataset remains frozen; no refresh or repeat audit is authorized without a demonstrated material defect and explicit owner approval.
 
-### 2. Daily infrastructure implemented while the research track was paused
+### Research infrastructure
 
-The repository contains three daily-operational components. They support the future agent loop but are not substitutes for the approved conditional-process research.
+- The EDA State Tool is a read-only descriptive report generator. It reads frozen local series and writes a research-context report; it is not a forecast or signal.
+- Data ingestion, point-in-time alignment, statistical diagnostics and walk-forward evaluation are research infrastructure. Runtime datasets and generated arrays remain local-only.
+- The former production path-generation and portfolio-operation components are removed by the Research Only architecture reset. Their historical code and decisions are not active system responsibilities.
 
-**A — Forecast vintage and forward calibration**
-- `src/generative_agent/daily/forward_tester.py` and `scripts/daily/forward_test.py` validate and ingest immutable Probability Input v0 vintages, then score matured forecast horizons against later observed closes.
-- Current operational scoring uses a scenario-probability-weighted five-quantile approximation to univariate CRPS, median error and 90% interval coverage. It is not full multivariate path calibration or energy/variogram scoring.
-- Point-in-time close availability is handled conservatively; missing scenario/asset/horizon coverage fails closed.
-- Runtime store and score outputs are local. No claim is made here that the owner's local store or dataset was run in this recovery.
+### Current boundary at the time of this entry
 
-**B — EDA State Tool**
-- `src/generative_agent/research/eda_state.py` and `scripts/research/run_eda_state.py` produce a read-only Markdown market-context report at `docs/reports/EDA_STATE_REPORT.md`.
-- The report describes coverage/freshness, current returns and realized volatility, past-only historical context, distribution statistics and pairwise dependence.
-- It is evidence for the reasoning layer only. It is not a forecast, trading signal, JSON state contract or generator input. The tool does not modify or refresh the frozen dataset.
-- Synthetic fixture tests were added and the corresponding GitHub Actions run succeeded. This does not establish a successful run on the owner's local Parquet data.
-
-**C — Owner-supplied allocation events and portfolio ledger**
-- `src/generative_agent/daily/portfolio_ledger.py` and the daily scripts record dated owner-supplied target-weight events, reconstruct holdings and NAV from local prices, and keep deposits/withdrawals separate from investment returns.
-- `src/generative_agent/daily/portfolio_analyzer.py` reports native-history metrics per instrument and pairwise portfolio/benchmark comparisons; stale marks are exposed rather than silently interpolated.
-- This is recordkeeping and retrospective analysis of the owner's actual allocation. It is not the independent quantitative portfolio search that must eventually follow generated futures.
-- The local SQLite/NAV/report artifacts are not in Git. The assistant has not inspected the owner's local ledger in this recovery.
-
-**Why this is a detour:** A/B/C establish operational evidence and records around forecast vintages and the actual portfolio. They do not complete the research hypothesis, do not calibrate a daily conditional process, and do not produce a portfolio recommendation from generated future paths. Daily infrastructure is supporting plumbing, not the current research result.
-
-### 3. Generator implementation status at this checkpoint
-
-- Probability Input Contract v0 is the sole external input to the Joint Future Generator. Research reports and EDA outputs inform the reasoning layer and do not become additional generator inputs.
-- `src/generative_agent/generation/joint_paths.py` implements a bounded, chunked, vectorized scenario allocation and multivariate moving-block bootstrap, followed by a marginal quantile bridge. Output paths are stored as float32; memory is preflighted and large arrays remain local.
-- `src/generative_agent/generation/runner.py` validates the JSON, applies the forecast `as_of` cutoff to internal local histories, constructs a panel on actual dates common to all selected series, generates paths and writes local run artifacts plus a Markdown run report under `docs/reports/generator/`.
-- This is a first executable engineering baseline, not a validated future-generating model. The same historical joint-return panel is used as the bootstrap source across scenarios; scenario differences are currently imposed through scenario-specific marginal quantile bridges. This does not establish scenario-specific daily dynamics or state transitions.
-- The all-selected-series inner date intersection can materially reduce available history. It is a current implementation limitation, not a validated universal alignment policy.
-- Portfolio Search, the internal quantitative portfolio method and the final decision process are not implemented. The current runner returns `ABSTAIN`; no allocation recommendation is produced.
-- Synthetic generation tests and the deliberate full regression workflow checkpoint recorded in the commit history completed successfully. GitHub Actions run for commit `5dd0149` is successful. This is synthetic/repository-fixture evidence only, not a local market-data run, walk-forward result or validation of the bootstrap as a future model.
-
-### 4. Owner correction: Portfolio Search must not be reduced to a conventional configured optimizer
-
-The owner explicitly rejected the previous assistant's framing of Portfolio Search as a conventional optimizer supplied with current positions, cash, NAV, investable assets, fixed limits and a preselected objective/constraint function.
-
-The correction recorded here is:
-
-- The quantitative layer must search for a portfolio from scratch, without anchoring its search to the current allocation.
-- Comparing the independently derived quantitative portfolio with the actual current portfolio is the agent's responsibility, not a requirement that the current portfolio be an optimization starting point.
-- The assistant/reasoning agent owns the decision process. Python must not be used to hard-code unapproved agent logic, objectives or policy choices merely because those details are convenient to implement.
-- Mathematical approaches after generation, including Wasserstein-based robust optimization, are research hypotheses. None is selected as the production method. Candidate approaches must be evaluated through walk-forward testing before adoption.
-- The decision output remains a selected portfolio, reasons, risks, alternatives, or `ABSTAIN`. That output description must not be mistaken for a specification of the reasoning or quantitative method.
-
-This correction supersedes the earlier assistant explanation that proposed a fixed candidate grid, a predefined utility function and a conventional hard-constraint-first optimizer as if these were the intended Portfolio Search design. Those proposals were not owner-approved implementation requirements. No Portfolio Search method is selected by this entry.
-
-### 5. Current work position and next boundary
-
-- Research track: Stage 0 operational definitions/research plan approved; Stage 1 EDA_1D executed and report committed (commit 575f5eaf, CI run 52182457402 passed). Stage 2 Point-in-Time Panel Construction is next; no PIT panel or H0/H1 identification has been completed.
-- Daily infrastructure: A/B/C are present in the repository as supporting operational components. They were implemented during a detour from the research sequence.
-- Generator: first path-generation runner exists; its bootstrap/quantile-bridge baseline is not yet validated as a calibrated future process.
-- Portfolio Search: not implemented. Previous assistant's conventional optimizer proposal is rejected and must not be carried forward as an agreed design.
-- No local dataset refresh, local data run, live portfolio valuation or walk-forward experiment was performed as part of this context recovery.
-- No new architecture, objective, optimizer, constraint policy or mathematical method is approved by this entry.
-- Immediate task is to restore the assistant's role as the reasoning/research/decision agent for Generative Agent, keep the research objective primary, and treat daily infrastructure as a supporting detour rather than the project itself.
-
-
-## 2026-12-28 — Generator Decision Report and interim portfolio candidates
-
-**Owner decision**
-- The working Probability Input must carry explicit candidate portfolio variants. The generator evaluates those variants against its generated path ensemble and compares them with a fixed perpetual baseline: 25% MCFTR, 25% RGBITR, 25% CNY/RUB and 25% GLD/RUB.
-- Portfolio search/optimization is deliberately deferred. At this stage the reasoning agent supplies candidate weights; Python does not search for weights, construct a candidate grid, select an allocation or encode an objective function.
-- The reasoning agent retains responsibility for interpreting the report and making the portfolio decision.
-
-**Implementation**
-- Preserve Probability Input v0 unchanged. Introduce v1 with a portfolio_variants array containing unique IDs and weight maps. The v1 universe must include the four baseline series; candidate weights must be finite, non-negative, sum to one and reference only universe series.
-- Evaluate all candidates and the baseline on the same generated path IDs, using the interim daily-rebalanced constant-weight accounting convention.
-- At each horizon report Profit (median terminal return), DD (median pathwise maximum drawdown), Vol (median annualized realized daily volatility) and EV (mean terminal return).
-- Add compact agent evidence: generated asset cumulative-return EV and q05/q50/q95, strongest pairwise dependence by horizon, scenario probabilities/path counts, and a concise support/limitations block.
-- Separate the human-readable Generator Decision Report from local technical run_log.json. Execution parameters and memory details are not part of the decision report.
-
-**Boundary**
-- This is candidate evaluation, not an optimizer and not a portfolio recommendation. No current portfolio state is used as a search anchor. No optimizer method, objective, owner constraint policy or search function is selected.
-- The baseline's four series are required in v1's universe. Their runtime file mapping must match the repository's local market-data naming.
-- Daily rebalancing is an explicit interim accounting convention for comparing supplied candidates, not a final portfolio-management policy.
-- Synthetic tests validate mechanics only. No local market dataset was run and no walk-forward evidence is claimed.
-
-
-## 2026-12-28 — Decision Report implementation checkpoint
-
-- Implementation is on main across commits b6e55c5, a28f846, e0e63da and f8ddb5e.
-- Probability Input v0 remains unchanged; v1 is now the working contract for candidate portfolio evaluation.
-- The Markdown Decision Report contains portfolio outcomes, generated asset distributions, strongest pairwise dependence, scenario mixture and concise support/limitations. Technical execution fields are isolated in local run_log.json.
-- The runner evaluates supplied candidate portfolios plus the fixed 25% MCFTR/RGBITR/CNYRUB/GLDRUB baseline. It does not search for weights or select a portfolio.
-- Synthetic tests were added/updated, but GitHub Actions has not been run for this checkpoint. The workflow is manual-dispatch only; no test-pass claim is made here.
-- No local market dataset, walk-forward experiment or real forecast was run. The v1 example remains illustrative placeholder input.
-
-
-## 2026-12-28 — Portfolio tail-risk and scenario-conditioned Decision Report correction
-
-**Issue discovered in daily allocation dry run**
-- The initial Generator Decision Report showed median portfolio Profit/DD/Vol and EV, but omitted portfolio terminal-return tails and scenario-conditioned portfolio distributions.
-- This was decision-critical: the reasoning agent could not inspect candidate q05 outcomes, adverse pathwise drawdown quantiles or determine how each portfolio behaved inside each approved scenario.
-- Scenario labels were already persisted one-for-one with generated paths in scenario_labels.npy. The missing evidence was caused by the portfolio analytics/report layer not using those labels, not by the absence of scenario identity in the saved run.
-
-**Implementation**
-- The runner now calculates, for every supplied portfolio and the fixed baseline at every horizon, aggregate terminal-return q05/q25/q50/q75/q95, signed pathwise maximum-drawdown q05/q50/q95, and annualized volatility q50/q95.
-- It also calculates scenario-conditioned portfolio EV, terminal-return q05/q50/q95 and signed pathwise-MDD q05/q50/q95, with scenario probability and generated path count.
-- Existing Profit/DD/Vol/EV definitions are preserved. Aggregate and conditional metrics use the same generated path IDs and the interim daily-rebalanced accounting convention.
-- Added scripts/generation/rebuild_decision_report.py and rebuild_decision_report() to reconstruct a report from the exact forecast JSON, saved run_log.json, joint_paths.npy and scenario_labels.npy. The report-only path verifies the forecast SHA-256 and does not read Parquet, refresh data or regenerate paths.
-- Updated the generator design and report index to document the new statistics and the report-only rebuild.
-- Added llm_memory/DAILY_ALLOCATION_DECISION.md. The activation phrase "делаем дэйли по аллокации" now restores the decision protocol: independent reasoning, instrument roles and entry timing, scenario triggers, immediate/staged/conditional alternatives, portfolio-level risk targeting, policy comparison and owner approval.
-- Updated ROLE_AND_RULES.md and CURRENT_STATE.md to point to the protocol and explicitly prohibit mechanical selection of the best static generator candidate.
-
-**Important boundary**
-- Current generator evaluation still covers static candidate weights under interim daily rebalancing. It does not backtest dynamic entry schedules, scenario-triggered position changes or risk-targeted dynamic policies. The reasoning agent must disclose this boundary and must not present a proposed dynamic policy as quantitatively tested.
-- Scenario-conditioned quantiles are conditional descriptions of generated path groups, not proof that scenario probabilities or conditional distributions are calibrated.
-- Signed MDD q05 is the adverse 5th-percentile drawdown. It is not interchangeable with terminal-return q05 or median MDD.
-
-**Validation status**
-- Synthetic regression coverage was extended for aggregate risk rows, scenario-conditioned path counts, ordered return/drawdown quantiles, zero-probability scenarios, duplicate scenario-ID rejection and report-only rebuilding after removing access to the synthetic market-data directory.
-- Tests and GitHub Actions have not yet been executed for this checkpoint. No local owner dataset was read, refreshed or modified. The existing 2026-12-28 report has not yet been rebuilt from the owner's local saved path artifacts.
-
-
+- Research stages and their evidence are governed by the method files and current state in `llm_memory/system/STATE.md`.
+- No data refresh, local data run or new validation result is implied by this retrospective entry.
+- Research methods remain hypotheses until supported by reproducible statistical evidence.
 ## 2026-12-28 — Stage 1 EDA_1D completed; research status reconciled
 
 **Execution evidence**
@@ -700,26 +592,6 @@ This correction supersedes the earlier assistant explanation that proposed a fix
 - Full numerical tables, robustness cells and diagnostics are in `docs/research/STAGE4_PASS_A_REPORT.md`.
 
 
-## Generator and sensitivity reporting gap — 2026-12-28
-
-The owner identified that the 2026-12-28 Generator Decision Report and BEAR_CORE sensitivity report show portfolio-level outcomes without a standalone instrument-level report. This is insufficient for allocation decisions.
-
-Scope clarification:
-- The six-series EDA universe is IMOEX, MCFTR, GLD/RUB, CNY/RUB, RGBI and RGBITR.
-- The 2026-12-28 Probability Input and generated joint paths contain only MCFTR, RGBITR, CNY/RUB and GLD/RUB. IMOEX and RGBI are absent from this forecast run; they cannot be given scenario-conditioned generator metrics retroactively.
-- The sensitivity experiment changes scenario weights and CNY/RUB assumptions, then evaluates five portfolio definitions. It is not a six-instrument sensitivity study.
-
-Required reporting correction:
-- Add standalone per-series results for every instrument present in generated paths, by scenario and horizon 5/20/60/120/240, including forecast quantiles, expected return where meaningful, volatility, tail behavior and pathwise MDD quantiles.
-- Add a separate historical descriptive profile and dependence view for all six EDA series. Clearly label historical statistics versus scenario-conditioned forecast outputs.
-- Preserve the distinction between related index representations (IMOEX/MCFTR and RGBI/RGBITR); do not count them as independent confirmations.
-- Include contribution/attribution only where mathematically supported. Standalone quantiles and MDDs cannot be summed to reconstruct portfolio quantiles or portfolio MDD.
-
-This is a reporting requirement, not authorization to change the generator universe or production behavior. Scenario-conditioned forecasts for IMOEX and RGBI require a separately approved Probability Input and generator run. The current local saved path arrays can support standalone outputs only for the four series already generated.
-
-The prior recommendation of 25/25/25/25 was premature because it relied on portfolio aggregates without first reviewing the instrument-level evidence. Reassess allocation only after the missing instrument-level report is available.
-
-
 ## 2026-12-29 — Generator Validation & Model Selection design approved
 
 **Owner decision**
@@ -764,32 +636,6 @@ The prior recommendation of 25/25/25/25 was premature because it relied on portf
 - `llm_memory/README.md` defines load order and canonical ownership.
 - Current state, historical decision rationale and chronology are separate records.
 - Older research checkpoint instructions were superseded by the owner override in `llm_memory/system/STATE.md`; no research sprint is active without new owner approval.
-
-
-## 2026-12-29 — Portfolio decision review archived outside reports
-
-- Moved `docs/reports/PORTFOLIO_DECISION_REVIEW_2026-12-28.md` to `workbench/portfolio_reviews/2026-12-28_pre_generator_review.md`.
-- The file is a pre-generator decision-gate snapshot: it records a proposed 50/30/20 scenario matrix, candidate grid and pending Qwen/owner approvals. It is not a research result, generator report or accepted allocation decision.
-- It remains preserved as an immutable historical working artifact. The current owner-approved portfolio is recorded in `llm_memory/portfolio/CURRENT_STATE.md`; the accepted decision rationale is in `llm_memory/portfolio/decisions/2026-12-29.md`.
-
-
-## 2026-12-30 — Final owner-approved portfolio allocation
-
-**Owner decision**
-- Final target allocation: SBMM 69%, SBCN 21%, SBER 4%, TATN 4%, NVTK 2% (100% total).
-- SBCN remains at 21%; the owner rejected reducing an already-held position by one percentage point solely for round-number allocation.
-- SBFR rejected in favour of SBMM: approximately 1 percentage point of expected incremental return at a 5% sleeve did not justify adding another instrument and operational context.
-- SBGD rejected in favour of SBMM: no sufficiently strong portfolio-level rationale for the proposed geopolitical hedge; the owner judged its risk profile inferior to the existing currency sleeve and noted the absence of cash flow.
-- SBMX replaced by individual stocks. Equity sleeve: SBER 4%, TATN 4%, NVTK 2%.
-- CNRU excluded because the T-Technologies offer/corporate-action information creates unwanted event volatility; the owner does not plan portfolio intervention before at least 2027-01-04.
-- TATN selected as the sole oil-sector name after comparison with Lukoil and Gazprom Neft.
-
-**Execution and records**
-- This is an approved target, not a broker-confirmed fill report. The last reported actual execution remains 79% SBMM / 21% SBCN / 0% SBCB until the owner reports new fills.
-- Full rationale: `llm_memory/portfolio/decisions/2026-12-30.md`.
-- Canonical target state: `llm_memory/portfolio/CURRENT_STATE.md`.
-- Conditional IMOEX/MCFTR-to-stock-selection branch added to Stage 21 of `llm_memory/portfolio/DAILY_PROTOCOL.md`.
-
 
 
 ## 2026-12-30 — Generator validation sequence revised

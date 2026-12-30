@@ -1,0 +1,97 @@
+# Plain MBB Absolute Walk-Forward Validation
+
+**Status:** owner-approved implementation checkpoint, 2026-12-30.  
+**Purpose:** determine whether plain multivariate moving-block bootstrap is statistically adequate as a standalone predictive distribution, not merely whether it beats a rejected bridge.
+
+## 1. Research question
+
+Does unconditional multivariate MBB, trained only on information available at each forecast origin, produce marginal, joint and path distributions that are acceptably calibrated against subsequent realized returns?
+
+The test evaluates the model on its own absolute properties. It does not use a competing model as the acceptance criterion.
+
+## 2. Data and walk-forward design
+
+Reuse the existing frozen-data loader, common return panel, Test 1 forecast-origin calendar and existing chronological segmentation. Do not refresh, rewrite or re-audit the dataset.
+
+- Universe: MCFTR, RGBITR, CNY/RUB and RUB gold.
+- Primary horizons: 5 and 20 source observations.
+- Secondary/exploratory horizons: 60, 120 and 240.
+- Main MBB block length: 5.
+- Predeclared block-length sensitivity: 3, 10 and 20.
+- Expanding history is truncated at each origin.
+- Forecast target is the subsequent horizon only.
+- Use the existing 247 eligible origins and preserve the original development/purge/sealed map.
+- The 50-origin segment previously inspected in Test 1 is exploratory for this absolute validation, not an untouched confirmatory holdout.
+- Do not move splits, origins or thresholds after viewing results.
+
+The current common source clock and the prior Test 1 calendar are reused as-is. Any previously documented source-clock limitation remains an interpretation caveat; this work is not a data audit.
+
+## 3. Forecast construction
+
+At each origin and block-length configuration, sample aligned multivariate return vectors using the existing moving-block bootstrap primitive. Generate a finite ensemble with a frozen path count and deterministic origin-specific seed. Sum daily log returns to each horizon checkpoint. No scenario allocation, quantile bridge, feature conditioning or LLM-generated input is involved.
+
+The production generator and JSON contract have been removed. This research module calls the mathematical MBB primitive directly.
+
+## 4. Primary absolute calibration family
+
+Primary horizons are 5 and 20. The family contains the following tests, evaluated per series and horizon and adjusted together with Holm:
+
+1. **Randomized finite-ensemble PIT Cramér–von Mises.** Convert randomized ensemble ranks to PIT values. Compute the CvM statistic against Uniform(0,1). Calibrate its null distribution by a dependence-aware moving-block bootstrap over forecast origins, preserving the overlapping-horizon structure.
+2. **q05 and q95 coverage.** Report observed hit rates, exact binomial intervals as descriptive reference, and origin-block-bootstrap intervals for deviation from nominal 5%. The dependence-aware interval is primary.
+3. **Berkowitz transformed-PIT LR.** Apply the inverse-normal transform to randomized PIT. Test mean zero, variance one and first-order serial independence using the Berkowitz likelihood-ratio statistic. Obtain calibrated p-values by block bootstrap rather than relying solely on iid asymptotics.
+4. **PIT dynamics.** Ljung–Box Q at lags 1, 5 and 10 on transformed PIT. Treat as secondary diagnostic and calibrate with origin blocks.
+
+CRPS and quantile loss are proper predictive scores, not null-hypothesis calibration tests. Report their means and origin-block-bootstrap 95% intervals. They have no universal absolute pass threshold.
+
+## 5. Tail adequacy
+
+For q05/q95, report exception counts, Kupiec LRuc, Christoffersen LRind and LRcc, plus dependence-aware confidence intervals. The classical LR tests are secondary because forecast horizons overlap.
+
+For q01/q99, report exact binomial intervals and event counts. Report tail severity and conditional exceedance regression only when support is adequate. Mark ES backtests as **INSUFFICIENT SUPPORT** when exception counts cannot sustain inference. Do not interpret a non-rejection with sparse events as tail safety.
+
+## 6. Joint and path adequacy
+
+- **Energy Score:** mean joint score and origin-block-bootstrap 95% interval.
+- **Variogram Score:** mean score and origin-block-bootstrap 95% interval, with predeclared power 0.5.
+- **Joint downside events:** Brier score and calibration interval for events fixed before the run.
+- **Drawdown distribution:** CRPS and quantile loss for maximum drawdown at each supported horizon.
+- **Drawdown duration/recovery:** quantile loss where path and event support permit.
+- **Dependence:** Pearson and Spearman diagnostics with uncertainty, compared against realized target structure.
+
+Energy and Variogram scores have no universal absolute acceptance threshold. Interpret their levels, intervals and calibration guardrails together.
+
+## 7. Risk-use diagnostics
+
+- VaR95: Kupiec frequency and Christoffersen independence/conditional coverage, with origin-block-bootstrap intervals.
+- VaR99: exact binomial interval; usually support-limited.
+- Expected Shortfall: Acerbi–Szekely backtest only when exception support is adequate.
+- Joint VaR/ES: Fissler–Ziegel score as a comparative proper score, not a universal threshold.
+- Drawdown event probabilities: Brier score plus calibration regression.
+- Expected drawdown: CRPS and quantile loss.
+
+Drawdown thresholds and event definitions must be frozen before running the evaluation.
+
+## 8. Robustness and inference
+
+- Main configuration: block length 5.
+- Sensitivity: 3/10/20; these are not a competition for selecting the best configuration on the inspected sealed period.
+- Additional history-window sensitivity: expanding, rolling 756 and rolling 1260 observations.
+- Use paired moving-block bootstrap over origins for score and calibration intervals.
+- Block length for origin resampling must account for target overlap; predeclare the rule and report sensitivity.
+- Apply Holm correction within the primary marginal-calibration family. Secondary diagnostics are labeled and not silently promoted to primary evidence.
+- Report origin count, effective support, event/cluster counts, intervals and multiplicity-adjusted p-values.
+
+## 9. Interpretation and verdict
+
+A model is not accepted because it fails to be rejected by one test. Absolute adequacy requires coherent evidence across proper scores, PIT calibration, quantile coverage, tail support, joint scores and path-risk diagnostics.
+
+Use:
+- **ADEQUATE FOR DECLARED SCOPE** only when primary calibration tests, uncertainty and supported risk diagnostics are coherent and no material contradiction remains.
+- **INADEQUATE** when adequately supported tests show repeated material calibration failure or severe path/dependence misspecification.
+- **UNRESOLVED** when power, effective support, multiplicity, overlapping targets or conflicting diagnostics prevent a defensible conclusion.
+
+The previously inspected sealed period cannot provide independent confirmation. A genuinely confirmatory result requires future observations that were unavailable during this experiment.
+
+## 10. Run artifacts
+
+The runner writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Commit only the compact report and frozen method/config/code metadata.

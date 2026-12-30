@@ -1,37 +1,30 @@
-# Skill Stack
+# Research Capabilities
 
-## Current capability map
+## Implemented capability areas
 
-### Data engineering
-- Exchange REST/ISS ingestion, pagination, retries and raw response preservation.
-- Point-in-time data design and source-vintage tracking.
-- Trading calendars, instrument master data and contract lifecycle handling.
-- Columnar storage (Parquet), metadata and reproducible audits.
+- MOEX ISS data access, pagination and local candle storage.
+- Point-in-time data alignment and timestamp-aware research panels.
+- Distributional EDA, volatility diagnostics and structural-break analysis.
+- Regime, tail, scale/shape and cross-series dependence research.
+- Moving-block bootstrap and dependence-aware statistical inference.
+- Walk-forward evaluation, proper scoring rules and calibration diagnostics.
+- Reproducible Markdown reporting and synthetic implementation tests.
 
-### Statistical research
-- Time-series diagnostics, stationarity limits and structural breaks.
-- Volatility clustering and conditional heteroskedasticity.
-- Regime-switching and state-space models.
-- Cross-asset dependence, copulas and tail dependence.
-- Causal hypothesis design, event studies and historical analogues.
-- Proper scoring rules and probabilistic calibration.
+## Candidate methods
 
-### ML research candidates
-- Regularized linear and generalized additive baselines.
-- Gradient boosting for conditional distributions.
-- HMM / Markov-switching and state-space approaches.
-- GARCH-family and stochastic-volatility models.
-- Copulas, normalizing flows and conditional generative models.
-- LSTM, Transformer and neural state-space models only when diagnostics justify them.
+- Linear and regularized statistical models.
+- GARCH-family and filtered historical simulation.
+- KDE marginals and copula dependence models.
+- Regime-switching and state-space methods.
+- Boosting and neural sequence models only when a diagnosed research question justifies their complexity.
 
-## Known cautions inherited from prior research
+## Cautions
 
-- Relative-strength and ranking models do not provide absolute expected returns.
 - Historical OOS results can be regime-specific and do not establish future performance.
-- Several prior momentum, breadth and futures hypotheses failed economic or OOS barriers; retain them as warnings, not active strategies.
-- Financial return series exhibit heavy tails, volatility clustering, changing dependence and structural breaks.
-- Historical macro narratives are priors, not calibrated instrument-level probability models.
+- Heavy tails, volatility clustering, changing dependence and structural breaks limit naive extrapolation.
+- Synthetic tests verify code invariants, not empirical validity.
+- Sparse tail observations cannot support precise extreme-event or joint-crash calibration.
 
-## Learning policy
+## Method selection
 
-Do not select a fashionable architecture first. Establish baselines, identify measurable failure modes, then test the simplest model capable of addressing them. Record negative results.
+Start with the simplest falsifiable baseline. Identify a measurable failure mode before adding complexity. Record negative results and avoid selecting architectures by fashion.
