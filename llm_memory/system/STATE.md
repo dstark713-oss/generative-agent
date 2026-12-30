@@ -65,6 +65,12 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 
 ## Interpretation constraints
 
+- CRPS has no universal absolute pass threshold. Report score levels, paired effects and uncertainty.
+- Failure to reject a calibration null is not proof of calibration. Require support and effect intervals; report unresolved cells explicitly.
+- The sealed segment cannot be used to select models or claim confirmation.
+- Do not repeat the dataset audit. Reuse established loaders and frozen artifacts.
+- Research outputs do not trigger autonomous actions.
+
 ## Test 2A comprehensive audit checkpoint
 
 - First Test 2A WF reviewed: A/B did not establish suitability; optimizer convergence is roughly 20–55%, below the frozen 95% fit gate; CRPS effects did not survive Holm correction; PBO is unsupported; integration C is closed.
@@ -83,5 +89,6 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 - Runtime optimization: Numba-compiled likelihood, training-feature and recursive path-state kernels; precomputed regression matrices and shared origin/series warm state; path-level parallelism capped at four threads. RNG and candidate/origin orchestration remain deterministic and serial.
 - Model version is 2; pre-optimization checkpoints are invalidated. Per-candidate fit/simulation timings are recorded.
 - Numerical-equivalence tests cover likelihood objectives, training features and recursive path generation. Focused CI is pending; no speedup or test success is claimed yet.
-- Test 2A has not yet been run against the owner's local frozen dataset.
-- Next action after CI is green: owner runs `python scripts/research/run_test2.py` locally using the existing Test 1 baseline artifact. Review the report before deciding whether integration C is eligible.
+- The owner completed the first local Test 2A WF and committed the report at `docs/research/TEST_2_REPORT.md`. A/B did not pass; integration C is closed.
+- The current next stage is the comprehensive audit specified in `docs/research/TEST_2_OPTIMIZER_AUDIT.md`, followed by one bounded fine-tuning cycle and the planned second WF.
+- Focused CI status and local empirical run status are separate; do not infer one from the other.
