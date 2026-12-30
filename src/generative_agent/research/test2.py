@@ -957,6 +957,16 @@ def run(root: Path, config_path: Path) -> Path:
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
+    a_pass_candidates = sorted({row["candidate"] for row in calibration_rows
+        if row["candidate"].startswith("A-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
+    b_pass_candidates = sorted({row["candidate"] for row in calibration_rows
+        if row["candidate"].startswith("B-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
+    integration_gate = "ELIGIBLE_FOR_SECOND_PASS" if a_pass_candidates and b_pass_candidates else "CLOSED_NO_COMPONENT_PAIR"
+    (out / "integration_gate.json").write_text(json.dumps({
+        "status": integration_gate, "A_absolute_pass_candidates": a_pass_candidates,
+        "B_absolute_pass_candidates": b_pass_candidates,
+        "note": "C is not run in Test 2A; eligibility only opens the separately frozen second pass."
+    }, indent=2), encoding="utf-8")
     pbo_summary = [{k: v for k, v in row.items()
                     if k not in ("oos_rank_distribution", "logit_distribution")}
                    for row in pbo_rows]
