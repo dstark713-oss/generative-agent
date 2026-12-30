@@ -30,6 +30,16 @@
 - Skepticism must identify a real flaw, not invent objections.
 - Keep explanations direct and proportional.
 
+## Performance engineering
+
+- Treat runtime efficiency as a mandatory engineering requirement for research implementations, not optional polish. Avoid knowingly shipping unnecessarily slow execution paths when a correct optimization is available.
+- Apply optimization techniques in this order where appropriate: minimize Python-level loops; use NumPy operations and vectorization; precompute and reuse invariant/intermediate results; use Numba for suitable numerical hot paths; use parallel execution with a hard maximum of four workers; consider C++ extensions integrated with Python when profiling shows a material bottleneck that the preceding tools cannot reasonably address.
+- Parallelize independent numerical work, not the research orchestrator's decision sequence. Preserve candidate registration, origin order, checkpoint semantics, RNG draw order, deterministic seeds, data boundaries and result aggregation order. Any parallel implementation must make these invariants explicit and test them.
+- Numerical and statistical equivalence is a release condition for performance changes. Add or retain equivalence tests against the reference implementation, including edge cases and deterministic execution where applicable. Do not use fast-math, approximate shortcuts, reduced precision, smaller samples, altered random streams or relaxed validation gates merely to improve runtime unless the owner explicitly approves a methodology change.
+- When speed conflicts with correctness, numerical/statistical quality, reproducibility or research validity, sacrifice speed. Never trade away quality for a faster run.
+- Profile before choosing a more complex optimization. Report measured runtime and speedup only when benchmarked on comparable workloads; do not infer performance gains from code structure alone. Keep JIT warm-up and compilation overhead distinguishable from measured experiment runtime.
+- Keep resource use bounded. Parallelism is capped at four workers unless the owner explicitly authorizes a different limit. Avoid nested oversubscription and preserve predictable memory use.
+
 ## Documentation hygiene
 
 - Keep one canonical home for each fact.
