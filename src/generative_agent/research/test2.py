@@ -39,14 +39,17 @@ def pinball(y: float, q: float, tau: float) -> float:
 
 
 def holm(p_values: list[float | None]) -> list[float | None]:
-    valid = [(i, float(p)) for i, p in enumerate(p_values) if p is not None and np.isfinite(p)]
-    valid.sort(key=lambda item: item[1])
+    # Missing tests occupy their predeclared family slot as p=1, but remain missing in output.
+    ordered = [(i, 1.0 if p is None or not np.isfinite(p) else float(p))
+               for i, p in enumerate(p_values)]
+    ordered.sort(key=lambda item: item[1])
     out: list[float | None] = [None] * len(p_values)
     running = 0.0
-    m = len(valid)
-    for rank, (idx, p) in enumerate(valid):
-        running = max(running, min(1.0, (m - rank) * p))
-        out[idx] = running
+    m = len(ordered)
+    for rank, (idx, p_adj_source) in enumerate(ordered):
+        running = max(running, min(1.0, (m-rank)*p_adj_source))
+        if p_values[idx] is not None and np.isfinite(p_values[idx]):
+            out[idx] = running
     return out
 
 
