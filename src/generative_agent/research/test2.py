@@ -512,8 +512,16 @@ def run(root: Path, config_path: Path) -> Path:
             score_cols.append((candidate, vals.loc[common], base.loc[common]))
         if len(score_cols) >= 4:
             common_idx = score_cols[0][1].index
-            matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in score_cols])
-            pbo = pbo_cscv(matrix, int(cfg["pbo_blocks"]), int(cfg["pbo_in_sample_blocks"]))
+            for item in score_cols[1:]:
+                common_idx = common_idx.intersection(item[1].index)
+            if len(common_idx) >= 40:
+                matrix = np.column_stack([item[1].reindex(common_idx).to_numpy() for item in score_cols])
+                pbo = pbo_cscv(matrix, int(cfg["pbo_blocks"]), int(cfg["pbo_in_sample_blocks"]),
+                               purge=max(1, int(math.ceil(int(horizon)/int(cfg["origin_step"]))) - 1))
+            else:
+                pbo = {"status": "INSUFFICIENT_COMMON_ORIGINS", "pbo": None,
+                       "valid_splits": 0, "candidate_count": len(score_cols),
+                       "common_origins": len(common_idx)}
         else:
             pbo = {"status": "INSUFFICIENT_SUPPORT", "pbo": None,
                    "valid_splits": 0, "candidate_count": len(score_cols)}
@@ -536,6 +544,49 @@ def run(root: Path, config_path: Path) -> Path:
         row["statistical_gate"] = p_adj is not None and p_adj < .05
         row["score_gate"] = row["practical_gate"] and row["statistical_gate"]
         summaries.append(row)
+    calibration_rows = []
+    for (sid, horizon, candidate), group in dev.groupby(
+            ["series", "horizon", "candidate"], sort=True):
+        group = group.sort_values("origin")
+        block = max(4, int(math.ceil(int(horizon)/int(cfg["origin_step"]))))
+        pit_diag = _pit_cvm_diagnostic(group.pit.to_numpy(), block,
+            int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+len(calibration_rows))
+        q05_diag = _coverage_diagnostic(group.q05_hit.to_numpy(), .05, block,
+            int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+101+len(calibration_rows))
+        q95_diag = _coverage_diagnostic(group.q95_hit.to_numpy(), .05, block,
+            int(cfg["bootstrap_replicates"]), int(cfg["seed"])+horizon+202+len(calibration_rows))
+        calibration_rows.append({"series": sid, "horizon": horizon, "candidate": candidate,
+            "pit_cvm": pit_diag["statistic"], "pit_p_raw": pit_diag["p_raw"],
+            "q05_observed": q05_diag["observed"], "q05_ci_low": q05_diag["ci_low"],
+            "q05_ci_high": q05_diag["ci_high"], "q05_p_raw": q05_diag["p_raw"],
+            "q05_events": int(group.q05_hit.sum()),
+            "q95_observed": q95_diag["observed"], "q95_ci_low": q95_diag["ci_low"],
+            "q95_ci_high": q95_diag["ci_high"], "q95_p_raw": q95_diag["p_raw"],
+            "q95_events": int(group.q95_hit.sum()), "origins": len(group)})
+    for raw_col, adj_col in [("pit_p_raw", "pit_p_holm"),
+                             ("q05_p_raw", "q05_p_holm"),
+                             ("q95_p_raw", "q95_p_holm")]:
+        adjusted_cal = holm([row[raw_col] for row in calibration_rows])
+        for row, p_adj in zip(calibration_rows, adjusted_cal):
+            row[adj_col] = p_adj
+    for row in calibration_rows:
+        min_events = int(cfg["minimum_tail_events"])
+        enough = (row["q05_events"] >= min_events and row["q95_events"] >= min_events
+                  and row["pit_p_holm"] is not None
+                  and row["q05_p_holm"] is not None and row["q95_p_holm"] is not None)
+        rejected = ((row["pit_p_holm"] is not None and row["pit_p_holm"] < .05)
+                    or (row["q05_p_holm"] is not None and row["q05_p_holm"] < .05
+                        and abs(row["q05_observed"]-.05) > .02)
+                    or (row["q95_p_holm"] is not None and row["q95_p_holm"] < .05
+                        and abs(row["q95_observed"]-.05) > .02))
+        row["calibration_status"] = ("REJECTED" if rejected else
+            "UNRESOLVED" if not enough else "NO_REJECTION_ONLY")
+    pd.DataFrame(calibration_rows).to_csv(out / "absolute_calibration.csv", index=False)
+    for row in summaries:
+        match = next((x for x in calibration_rows if x["series"] == row["series"]
+                      and x["horizon"] == row["horizon"] and x["candidate"] == row["candidate"]), None)
+        row["calibration_status"] = match["calibration_status"] if match else "UNRESOLVED"
+        row["go_eligible"] = False
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
@@ -547,10 +598,12 @@ def run(root: Path, config_path: Path) -> Path:
         "- Sealed segment is exploratory only. No independent confirmation claim is permitted.", "",
         "## Candidate versus MBB", "", pd.DataFrame(summaries).to_markdown(index=False) if summaries else "No valid comparisons.", "",
         "## PBO", "", pd.DataFrame(pbo_rows).to_markdown(index=False) if pbo_rows else "No PBO estimates.", "",
+        "## Absolute marginal calibration", "", pd.DataFrame(calibration_rows).to_markdown(index=False) if calibration_rows else "No calibration estimates.", "",
         "## Candidate ledger", "",
         f"- Fit records: {len(led)}; failed fits: {int((led.status == 'FIT_FAILED').sum())}; optimizer warnings: {int((led.status == 'OPTIMIZER_WARNING').sum())}.",
         "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
-        "- Absolute PIT and tail-calibration gates remain required before any GO decision.",
+        "- Calibration rows marked NO_REJECTION_ONLY are not proof of calibration. Sparse q05/q95 events or missing tests yield UNRESOLVED.",
+        "- Berkowitz and Ljung-Box diagnostics are not yet included in this implementation checkpoint; GO is therefore disabled for every candidate.",
         "- Integration is not attempted in this implementation checkpoint; it is gated on independently passing A and B families.",
         "", "## Local artifacts", "", "- origin_scores.csv", "- candidate_ledger.csv",
         "- candidate_comparison.csv", "- pbo.csv", ""]
