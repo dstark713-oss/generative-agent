@@ -5,7 +5,6 @@ import argparse
 from hashlib import sha256
 import math
 from pathlib import Path
-from statistics import NormalDist
 from typing import Any
 
 import numpy as np
@@ -222,7 +221,7 @@ def kupiec_pof(hits: np.ndarray, nominal: float = .05) -> dict[str, float | int 
     return {"n": n, "exceptions": exceptions, "lr_uc": lr, "p_value": float(chi2.sf(lr, 1))}
 
 
-def christoffersen_tests(hits: np.ndarray) -> dict[str, float | int | None]:
+def christoffersen_tests(hits: np.ndarray, nominal: float = .05) -> dict[str, float | int | None]:
     h = np.asarray(hits, dtype=bool)
     if h.size < 3:
         return {"lr_ind": None, "lr_ind_p_value": None, "lr_cc": None, "lr_cc_p_value": None}
@@ -243,7 +242,7 @@ def christoffersen_tests(hits: np.ndarray) -> dict[str, float | int | None]:
     ll_ind_null = bernoulli_loglik(n01 + n11, n00 + n01 + n10 + n11, pooled)
     ll_ind_alt = bernoulli_loglik(n01, n00 + n01, p01) + bernoulli_loglik(n11, n10 + n11, p11)
     lr_ind = max(0.0, -2 * (ll_ind_null - ll_ind_alt))
-    uc = kupiec_pof(h, .05)
+    uc = kupiec_pof(h, nominal)
     lr_uc = float(uc["lr_uc"] or 0.0)
     lr_cc = lr_uc + lr_ind
     return {
@@ -366,8 +365,8 @@ def _origin_design(
     split_map.update({int(i): "purged" for i in purged})
     split_map.update({int(i): "sealed" for i in sealed})
     rows = [{
-        "origin_index": int(i), "origin_date": str(pd.Timestamp(i).date()) if False else "",
-        "split": split_map[int(i)], "training_observations": int(i + 1),
+        "origin_index": int(i), "split": split_map[int(i)],
+        "training_observations": int(i + 1),
     } for i in eligible]
     return eligible, split_map, pd.DataFrame(rows)
 
@@ -400,16 +399,19 @@ def _test_score_group(
             ("Berkowitz_LR_asymptotic", berk.get("lr_statistic"), berk.get("asymptotic_p_value")),
             ("Berkowitz_score_block", berk.get("block_bootstrap_score_statistic"), berk.get("block_bootstrap_p_value")),
         ]:
-            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]), "test": test,
+            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
+                         "series": sid, "horizon": int(part.horizon.iloc[0]), "test": test,
                          "n": len(pit), "statistic": stat, "p_value": p})
         for lag in (1, 5, 10):
-            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]),
+            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
+                         "series": sid, "horizon": int(part.horizon.iloc[0]),
                          "test": f"Ljung_Box_lag{lag}", "n": len(pit),
                          "statistic": lb.get(f"q_{lag}"), "p_value": lb.get(f"p_{lag}")})
         for side, column in [("q05", "q05_hit"), ("q95", "q95_hit")]:
             coverage = quantile_coverage_test(part.sort_values("origin_index")[column].to_numpy(),
                                               .05, block, reps, seed + (31 if side == "q05" else 37))
-            rows.append({"series": sid, "horizon": int(part.horizon.iloc[0]),
+            rows.append({"block_length": int(part.block_length.iloc[0]), "split": str(part.split.iloc[0]),
+                         "series": sid, "horizon": int(part.horizon.iloc[0]),
                          "test": f"{side}_coverage_block", "n": coverage["n"],
                          "statistic": (coverage["observed"] - .05) if coverage["observed"] is not None else None,
                          "p_value": coverage["p_value"],
@@ -542,12 +544,19 @@ def run(
                 origin_block = max(4, int(math.ceil(int(horizon) / origin_step)))
                 seed_base = seed + block_length * 100_003 + int(horizon) * 101 + SERIES.index(sid) * 1_009
                 crps_ci = block_bootstrap_mean_ci(group.crps.to_numpy(), origin_block, bootstrap_reps, seed_base)
+                q05_ci = block_bootstrap_mean_ci(group.q05_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 1)
+                q50_ci = block_bootstrap_mean_ci(group.q50_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 2)
+                q95_ci = block_bootstrap_mean_ci(group.q95_loss.to_numpy(), origin_block, bootstrap_reps, seed_base + 3)
                 summary_rows.append({
                     "block_length": block_length, "split": split, "horizon": int(horizon),
                     "series": sid, "origins": len(group), "crps_mean": crps_ci["mean"],
                     "crps_ci95_low": crps_ci["ci95_low"], "crps_ci95_high": crps_ci["ci95_high"],
-                    "q05_loss_mean": float(group.q05_loss.mean()), "q50_loss_mean": float(group.q50_loss.mean()),
-                    "q95_loss_mean": float(group.q95_loss.mean()),
+                    "q05_loss_mean": q05_ci["mean"], "q05_loss_ci95_low": q05_ci["ci95_low"],
+                    "q05_loss_ci95_high": q05_ci["ci95_high"],
+                    "q50_loss_mean": q50_ci["mean"], "q50_loss_ci95_low": q50_ci["ci95_low"],
+                    "q50_loss_ci95_high": q50_ci["ci95_high"],
+                    "q95_loss_mean": q95_ci["mean"], "q95_loss_ci95_low": q95_ci["ci95_low"],
+                    "q95_loss_ci95_high": q95_ci["ci95_high"],
                     "drawdown_crps_mean": float(group.drawdown_crps.mean()),
                     "drawdown_q05_loss_mean": float(group.drawdown_q05_loss.mean()),
                     "drawdown_q50_loss_mean": float(group.drawdown_q50_loss.mean()),
@@ -565,7 +574,17 @@ def run(
                     hits = group[col].to_numpy(dtype=bool)
                     coverage = quantile_coverage_test(hits, nominal, origin_block, bootstrap_reps, seed_base + len(side))
                     kupiec = kupiec_pof(hits, nominal)
-                    christ = christoffersen_tests(hits)
+                    christ = christoffersen_tests(hits, nominal)
+                    if side == "q05":
+                        severity_values = group.loc[hits, "forecast_q05"] - group.loc[hits, "actual"]
+                    elif side == "q95":
+                        severity_values = group.loc[hits, "actual"] - group.loc[hits, "forecast_q95"]
+                    else:
+                        severity_values = pd.Series(dtype=float)
+                    severity_ci = block_bootstrap_mean_ci(
+                        severity_values.to_numpy(), max(1, min(origin_block, max(1, len(severity_values)))),
+                        bootstrap_reps, seed_base + 19,
+                    ) if len(severity_values) >= 12 else {"mean": None, "ci95_low": None, "ci95_high": None}
                     es = acerbi_szekely_es_test(group.actual.to_numpy(), group.forecast_q05.to_numpy(),
                                                 group.forecast_es05.to_numpy()) if side == "q05" else {
                                                     "status": "NOT_APPLICABLE", "exceptions": int(hits.sum())}
@@ -581,6 +600,9 @@ def run(
                         "christoffersen_p_ind": christ.get("lr_ind_p_value"),
                         "christoffersen_lr_cc": christ.get("lr_cc"),
                         "christoffersen_p_cc": christ.get("lr_cc_p_value"),
+                        "tail_severity_mean": severity_ci.get("mean"),
+                        "tail_severity_ci95_low": severity_ci.get("ci95_low"),
+                        "tail_severity_ci95_high": severity_ci.get("ci95_high"),
                         "es_backtest_status": es.get("status"), "es_exceptions": es.get("exceptions"),
                         "es_statistic": es.get("statistic"),
                     })
@@ -597,11 +619,14 @@ def run(
 
     test_frame = pd.DataFrame(test_rows)
     if not test_frame.empty:
-        # Three predeclared primary families are corrected separately per split/block.
+        # Predeclared test families are corrected within each split and block length.
         for family in ("PIT_CvM_block", "Berkowitz_score_block", "q05_coverage_block", "q95_coverage_block"):
-            mask = test_frame.test == family
-            if mask.any():
-                test_frame.loc[mask, "p_holm"] = _holm(test_frame.loc[mask, "p_value"].tolist())
+            for block_length in block_lengths:
+                for split in ("development", "sealed"):
+                    mask = ((test_frame.test == family) & (test_frame.block_length == block_length)
+                            & (test_frame.split == split))
+                    if mask.any():
+                        test_frame.loc[mask, "p_holm"] = _holm(test_frame.loc[mask, "p_value"].tolist())
     summary = pd.DataFrame(summary_rows)
     joint_summary = pd.DataFrame(joint_summary_rows)
     tails = pd.DataFrame(tail_rows)
@@ -652,7 +677,7 @@ def run(
         "CRPS is reported as a score with origin-block-bootstrap 95% intervals. It is not treated as a null-hypothesis test and has no universal absolute pass threshold.",
         "", _format_table(summary), "",
         "## Primary calibration tests", "",
-        "PIT CvM uses a centered empirical-process moving-block bootstrap. Quantile coverage reports exact binomial intervals and origin-block intervals/tests. Berkowitz LR is reported with its asymptotic p-value; the dependence-aware block-bootstrap score test is reported separately. Holm adjustment is applied within each predeclared family and split.",
+        "PIT CvM uses a centered empirical-process moving-block bootstrap. Quantile coverage reports exact binomial intervals and origin-block intervals/tests. Berkowitz LR is reported with its asymptotic p-value; a dependence-aware block-bootstrap score test for its three PIT moment restrictions is reported separately. Holm adjustment is applied within each predeclared family, split and block length.",
         "", _format_table(test_frame[test_frame.horizon.isin(PRIMARY_HORIZONS)]), "",
         "## Tail and VaR diagnostics", "",
         "Kupiec and Christoffersen LR tests are secondary because forecast targets overlap. Exact binomial intervals and origin-block intervals are reported alongside counts. ES is explicitly marked insufficient when fewer than 30 exceptions are observed.",
