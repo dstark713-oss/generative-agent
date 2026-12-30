@@ -7,7 +7,7 @@
 
 Does a feature-conditioned statistical model improve the out-of-sample predictive distribution of each instrument's future returns relative to the fixed Plain MBB baseline, while satisfying absolute marginal calibration requirements?
 
-A — EGARCH(1,1) with Hansen standardized skewed Student-t innovations. Two predeclared variants: leverage disabled and enabled. Leverage is tested, not assumed from unconditional skewness.
+A — EGARCH(1,1) with standardized Fernández-Steel skewed Student-t innovations. Two predeclared variants: leverage disabled and enabled. Leverage is tested, not assumed from unconditional skewness.
 
 B — regularized distributional regression. It estimates conditional scale, skewness and tail thickness, not merely a conditional mean or quantile points. Four predeclared configurations: volatility-only versus volatility-plus-tail/asymmetry features, each with ridge penalties 0.1 and 1.0.
 
@@ -46,7 +46,7 @@ Use log-transformed positive scale features. No full-sample scaling, imputation 
 - Rolling standardized-return skewness over 60 observations.
 - Rolling standardized-return skewness over 240 observations.
 - Downside/upside semivolatility ratio over 60 observations.
-- Left/right tail exceedance-rate contrast over 240 observations, with thresholds estimated from past observations only.
+- Left/right exceedance-rate contrast over 240 observations at fixed standardized thresholds z < -2 and z > 2.
 
 The tail/asymmetry group is an ablation, not a mandatory assumption. No return-sign, momentum, RS, cross-market or future-derived features are permitted.
 
@@ -65,13 +65,13 @@ Feature standardization is fitted on each origin's training history only. The re
 
 ### A — EGARCH/skew-t
 
-Estimate a zero-mean EGARCH(1,1) conditional variance with Hansen standardized skewed Student-t innovations by maximum likelihood. Fit leverage-disabled and leverage-enabled forms. Enforce admissible parameter constraints and record convergence, boundary hits and optimizer diagnostics. Failed or inadmissible fits remain in the candidate ledger.
+Estimate a zero-mean EGARCH(1,1) conditional variance with standardized Fernández-Steel skewed Student-t innovations by maximum likelihood. Fit leverage-disabled and leverage-enabled forms. Enforce admissible parameter constraints and record convergence, boundary hits and optimizer diagnostics. Failed or inadmissible fits remain in the candidate ledger.
 
 At each simulated step, update log variance recursively using the simulated standardized innovation and draw from the fitted standardized skew-t distribution.
 
 ### B — regularized distributional regression
 
-Estimate a conditional standardized skew-t density by penalized maximum likelihood. Conditional log scale, skewness transform and degrees-of-freedom transform are linear predictors of the allowed feature set. Use ridge regularization on slopes. This is distributional regression, not ordinary mean regression and not quantile-point interpolation.
+Estimate a conditional standardized Fernández-Steel skewed-t density by penalized maximum likelihood. Conditional log scale, skewness transform and degrees-of-freedom transform are linear predictors of the allowed feature set. Use ridge regularization on slopes. This is distributional regression, not ordinary mean regression and not quantile-point interpolation.
 
 At each simulated step, recompute causal volatility and tail/asymmetry features from the simulated history, evaluate conditional density parameters, draw a standardized innovation and append the simulated return. Each Monte Carlo draw is therefore a recursively generated path, not independently forecast points joined after the fact.
 
