@@ -446,6 +446,22 @@ def _max_drawdown(paths: np.ndarray) -> np.ndarray:
     return np.min(cumulative - peaks, axis=1)
 
 
+
+def _max_drawdown_checkpoints(
+    cumulative_paths: np.ndarray, horizons: tuple[int, ...],
+) -> dict[tuple[int, int], np.ndarray]:
+    """Compute each asset's pathwise maximum drawdown once for all checkpoints."""
+    result: dict[tuple[int, int], np.ndarray] = {}
+    for asset in range(cumulative_paths.shape[2]):
+        cumulative = cumulative_paths[:, :, asset]
+        with_zero = np.concatenate([np.zeros((len(cumulative), 1)), cumulative], axis=1)
+        peaks = np.maximum.accumulate(with_zero, axis=1)[:, 1:]
+        drawdown = cumulative - peaks
+        for horizon in horizons:
+            result[(horizon, asset)] = np.min(drawdown[:, :horizon], axis=1)
+    return result
+
+
 def _pit(values: np.ndarray, observation: float, uniform: float) -> float:
     less = int(np.count_nonzero(values < observation))
     equal = int(np.count_nonzero(values == observation))
@@ -612,6 +628,7 @@ def run(
                 output_path=runtime_path,
             )
             cumulative = np.cumsum(paths, axis=1, dtype=np.float64)
+            drawdown_cache = _max_drawdown_checkpoints(cumulative, HORIZONS)
             actual_daily = panel[origin + 1:origin + max(HORIZONS) + 1]
             pit_rng = np.random.default_rng(origin_seed + 91_827)
             pit_uniforms = pit_rng.random((len(HORIZONS), len(SERIES)))
@@ -656,7 +673,7 @@ def run(
                     levels = np.quantile(values, [.01, .05, .50, .95, .99])
                     q01, q05, q50, q95, q99 = (float(v) for v in levels)
                     pit = _pit(values, y, float(pit_uniforms[h_index, asset]))
-                    drawdowns = _max_drawdown(paths[:, :horizon, asset])
+                    drawdowns = drawdown_cache[(horizon, asset)]
                     actual_dd = float(_max_drawdown(actual_daily[None, :horizon, asset])[0])
                     dd_q05, dd_q50, dd_q95 = (float(v) for v in np.quantile(drawdowns, [.05, .50, .95]))
                     dd_prob_10 = float(np.mean(drawdowns <= -.10))
