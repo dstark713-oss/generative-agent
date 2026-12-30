@@ -17,7 +17,7 @@ from generative_agent.research.test2 import (
 def test_crps_and_pinball_hand_calculation() -> None:
     assert crps_ensemble(np.array([0.0, 2.0]), 1.0) == 0.5
     assert pinball(2.0, 1.0, .5) == 0.5
-    assert pinball(0.0, 1.0, .05) == 0.05
+    assert pinball(0.0, 1.0, .05) == 0.95
 
 
 def test_fs_skew_t_sampler_is_standardized_and_skewed() -> None:
