@@ -8,6 +8,9 @@ from generative_agent.research.test2 import (
     feature_vector,
     fs_logpdf,
     fs_rvs,
+    _feature_state_init,
+    _feature_state_matrix,
+    _feature_state_update,
     holm,
     pbo_cscv,
     pinball,
@@ -75,3 +78,17 @@ def test_pbo_refuses_too_few_candidates() -> None:
     result = pbo_cscv(np.ones((100, 3)))
     assert result["status"] == "INSUFFICIENT_SUPPORT"
     assert result["pbo"] is None
+
+
+
+def test_incremental_recursive_features_match_full_causal_recalculation() -> None:
+    rng = np.random.default_rng(2027)
+    history = rng.standard_t(7, size=500) * .01
+    state = _feature_state_init(history, 2)
+    initial = _feature_state_matrix(state, True)[0]
+    assert np.allclose(initial, feature_vector(history, True), rtol=2e-5, atol=1e-7)
+    draw = np.array([.017, -.013])
+    _feature_state_update(state, draw)
+    updated = _feature_state_matrix(state, True)[0]
+    expected = feature_vector(np.concatenate([history, draw[:1]]), True)
+    assert np.allclose(updated, expected, rtol=2e-5, atol=1e-7)
