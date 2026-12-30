@@ -441,12 +441,17 @@ def run(root: Path, config_path: Path) -> Path:
             baseline = mbb[:, :, j]
             for h in HORIZONS:
                 actual = float(np.sum(y[:h]))
+                ensemble = np.sum(baseline[:, :h], axis=1)
+                rng_pit = np.random.default_rng(seed0 + j*71 + h)
+                pit = (np.sum(ensemble < actual) + rng_pit.random()) / (len(ensemble) + 1)
+                q05, q50, q95 = np.quantile(ensemble, [.05, .50, .95])
                 records.append({"origin": origin, "date": str(dates[origin].date()),
                     "split": split, "series": sid, "horizon": h, "candidate": "MBB",
-                    "crps": crps_ensemble(np.sum(baseline[:, :h], axis=1), actual),
-                    "q05_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .05)), .05),
-                    "q50_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .50)), .50),
-                    "q95_loss": pinball(actual, float(np.quantile(np.sum(baseline[:, :h], axis=1), .95)), .95)})
+                    "crps": crps_ensemble(ensemble, actual), "pit": float(pit),
+                    "q05_hit": int(actual <= q05), "q95_hit": int(actual >= q95),
+                    "q05_loss": pinball(actual, float(q05), .05),
+                    "q50_loss": pinball(actual, float(q50), .50),
+                    "q95_loss": pinball(actual, float(q95), .95)})
             series_history = history[:, j]
             candidates = []
             for leverage in cfg["egarch_leverage_variants"]:
@@ -474,12 +479,16 @@ def run(root: Path, config_path: Path) -> Path:
                     for h in HORIZONS:
                         ensemble = np.sum(paths[:, :h], axis=1)
                         actual = float(np.sum(y[:h]))
+                        rng_pit = np.random.default_rng(seed0 + j*71 + h)
+                        pit = (np.sum(ensemble < actual) + rng_pit.random()) / (len(ensemble) + 1)
+                        q05, q50, q95 = np.quantile(ensemble, [.05, .50, .95])
                         records.append({"origin": origin, "date": str(dates[origin].date()),
                             "split": split, "series": sid, "horizon": h, "candidate": name,
-                            "crps": crps_ensemble(ensemble, actual),
-                            "q05_loss": pinball(actual, float(np.quantile(ensemble, .05)), .05),
-                            "q50_loss": pinball(actual, float(np.quantile(ensemble, .50)), .50),
-                            "q95_loss": pinball(actual, float(np.quantile(ensemble, .95)), .95)})
+                            "crps": crps_ensemble(ensemble, actual), "pit": float(pit),
+                            "q05_hit": int(actual <= q05), "q95_hit": int(actual >= q95),
+                            "q05_loss": pinball(actual, float(q05), .05),
+                            "q50_loss": pinball(actual, float(q50), .50),
+                            "q95_loss": pinball(actual, float(q95), .95)})
                 except Exception as exc:
                     ledger.append({"origin": origin, "series": sid, "candidate": name,
                         "status": "FIT_FAILED", "converged": False,
