@@ -76,5 +76,8 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 - Test 1 real-data WF report was reviewed. The quantile bridge showed no demonstrated incremental value and plain MBB was retained as the fixed control.
 - Plain MBB absolute WF report completed with all 247 origin checkpoints. Its standalone calibration failures and four excluded task categories are recorded in `docs/JOURNAL.md`.
 - Test 2 specification, config, A/B runner, local-only origin checkpoints, candidate ledger, multiplicity/PBO routines, absolute calibration diagnostics, focused synthetic tests and focused CI workflow have been committed.
-- Test 2A has not yet been run against the owner's local frozen dataset. The focused GitHub Actions workflow is queued; no CI success is claimed.
+- Runtime optimization: Numba-compiled likelihood, training-feature and recursive path-state kernels; precomputed regression matrices and shared origin/series warm state; path-level parallelism capped at four threads. RNG and candidate/origin orchestration remain deterministic and serial.
+- Model version is 2; pre-optimization checkpoints are invalidated. Per-candidate fit/simulation timings are recorded.
+- Numerical-equivalence tests cover likelihood objectives, training features and recursive path generation. Focused CI is pending; no speedup or test success is claimed yet.
+- Test 2A has not yet been run against the owner's local frozen dataset.
 - Next action after CI is green: owner runs `python scripts/research/run_test2.py` locally using the existing Test 1 baseline artifact. Review the report before deciding whether integration C is eligible.
