@@ -444,7 +444,7 @@ def berkowitz_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> d
             "ljung_box_q_lag10": lb_values[10][0], "ljung_box_p": lb_values[10][1]}
 
 def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
-    first = minimum_history - 1
+    first = minimum_history + 240 - 2
     last = n_obs - 240 - 1
     eligible = np.arange(first, last + 1, step, dtype=np.int64)
     sealed_start = int(math.floor(.8 * len(eligible)))
