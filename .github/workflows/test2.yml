@@ -1,0 +1,25 @@
+name: test2-focused
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/test2.yml"
+      - "src/generative_agent/research/test2.py"
+      - "tests/research/test_test2.py"
+      - "config/research/test2.yaml"
+  workflow_dispatch:
+
+jobs:
+  test2-synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run focused Test 2 synthetic tests
+        run: python -m pytest -q tests/research/test_test2.py
