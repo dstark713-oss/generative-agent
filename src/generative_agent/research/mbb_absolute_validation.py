@@ -660,6 +660,7 @@ def run(
                     actual_dd_10, actual_dd_20 = float(actual_dd <= -.10), float(actual_dd <= -.20)
                     lower_tail = values[values <= q05]
                     es05 = float(lower_tail.mean()) if lower_tail.size else q05
+                    fz05 = fissler_ziegel_score(-y, -q05, -es05) if -es05 > 0 else float("nan")
                     score_rows.append({
                         "block_length": block_length, "split": split, "origin_index": origin,
                         "origin_date": str(dates[origin].date()), "series": sid, "horizon": horizon,
@@ -672,7 +673,7 @@ def run(
                         "pit": pit, "actual": y, "forecast_q01": q01, "forecast_q05": q05,
                         "forecast_q50": q50, "forecast_q95": q95, "forecast_q99": q99,
                         "forecast_es05": es05,
-                        "fz05_score": fissler_ziegel_score(-y, -q05, -es05),
+                        "fz05_score": fz05,
                         "drawdown_crps": crps_ensemble(drawdowns, actual_dd),
                         "drawdown_q05_loss": pinball_loss(actual_dd, dd_q05, .05),
                         "drawdown_q50_loss": pinball_loss(actual_dd, dd_q50, .50),
