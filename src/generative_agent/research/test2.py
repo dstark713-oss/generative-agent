@@ -981,12 +981,15 @@ def run(root: Path, config_path: Path) -> Path:
         "## Absolute marginal calibration", "", pd.DataFrame(calibration_rows).to_markdown(index=False) if calibration_rows else "No calibration estimates.", "",
         "## Candidate ledger", "",
         f"- Fit records: {len(led)}; failed fits: {int((led.status == 'FIT_FAILED').sum())}; optimizer warnings: {int((led.status == 'OPTIMIZER_WARNING').sum())}.",
+        f"- A absolute-pass candidates: {a_pass_candidates}; B absolute-pass candidates: {b_pass_candidates}.",
+        f"- Integration C gate: {integration_gate}; C is not run in Test 2A.",
         "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
-        "- Calibration rows marked NO_REJECTION_ONLY are not proof of calibration. Sparse q05/q95 events or missing tests yield UNRESOLVED.",
+        "- ABSOLUTELY_PASSING requires adequate tail support, coverage intervals consistent with nominal and no Holm-adjusted PIT/Berkowitz rejection. Missing support yields UNRESOLVED.",
         "- Absolute GO requires PIT, dependence-aware Berkowitz score, q05/q95 coverage, fit-coverage and PBO gates. PBO above 0.50 is flagged as selection risk, not an automatic rejection.",
         "- Integration is not attempted in this implementation checkpoint; it is gated on independently passing A and B families.",
-        "", "## Local artifacts", "", "- origin_scores.csv", "- candidate_ledger.csv",
-        "- candidate_comparison.csv", "- pbo.csv", ""]
+        "", "## Local artifacts", "", "- run_manifest.json", "- checkpoints/origin_*.json",
+        "- origin_scores.csv", "- candidate_ledger.csv", "- candidate_comparison.csv",
+        "- absolute_calibration.csv", "- pbo.csv", "- integration_gate.json", ""]
     report = root / cfg["report"]
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text("\n".join(lines), encoding="utf-8")
