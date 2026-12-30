@@ -38,8 +38,8 @@ Primary horizons are 5 and 20. The family contains the following tests, evaluate
 
 1. **Randomized finite-ensemble PIT Cramér–von Mises.** Convert randomized ensemble ranks to PIT values. Compute the CvM statistic against Uniform(0,1). Calibrate its null distribution by a dependence-aware moving-block bootstrap over forecast origins, preserving the overlapping-horizon structure.
 2. **q05 and q95 coverage.** Report observed hit rates, exact binomial intervals as descriptive reference, and origin-block-bootstrap intervals for deviation from nominal 5%. The dependence-aware interval is primary.
-3. **Berkowitz transformed-PIT LR.** Apply the inverse-normal transform to randomized PIT. Test mean zero, variance one and first-order serial independence using the Berkowitz likelihood-ratio statistic. Obtain calibrated p-values by block bootstrap rather than relying solely on iid asymptotics.
-4. **PIT dynamics.** Ljung–Box Q at lags 1, 5 and 10 on transformed PIT. Treat as secondary diagnostic and calibrate with origin blocks.
+3. **Berkowitz transformed-PIT diagnostics.** Apply the inverse-normal transform to randomized PIT. Report the classical LR statistic and its asymptotic reference p-value. In parallel, test the three PIT moment restrictions (mean, variance and lag-one product) with a dependence-aware block-bootstrap score statistic. The score-bootstrap p-value is the primary dependence-aware result; the classical LR p-value is secondary.
+4. **PIT dynamics.** Ljung–Box Q at lags 1, 5 and 10 on transformed PIT. Treat as secondary asymptotic diagnostics; overlapping forecast targets limit the classical reference distribution.
 
 CRPS and quantile loss are proper predictive scores, not null-hypothesis calibration tests. Report their means and origin-block-bootstrap 95% intervals. They have no universal absolute pass threshold.
 
@@ -47,7 +47,7 @@ CRPS and quantile loss are proper predictive scores, not null-hypothesis calibra
 
 For q05/q95, report exception counts, Kupiec LRuc, Christoffersen LRind and LRcc, plus dependence-aware confidence intervals. The classical LR tests are secondary because forecast horizons overlap.
 
-For q01/q99, report exact binomial intervals and event counts. Report tail severity and conditional exceedance regression only when support is adequate. Mark ES backtests as **INSUFFICIENT SUPPORT** when exception counts cannot sustain inference. Do not interpret a non-rejection with sparse events as tail safety.
+For q01/q99, report exact binomial intervals and event counts. Report tail severity with origin-block-bootstrap intervals only when event support is adequate. Mark ES backtests as **INSUFFICIENT SUPPORT** when exception counts cannot sustain inference. Event calibration intercept/slope is estimated for joint-downside and drawdown events using origin-block-bootstrap intervals. Do not interpret a non-rejection with sparse events as tail safety.
 
 ## 6. Joint and path adequacy
 
@@ -55,8 +55,7 @@ For q01/q99, report exact binomial intervals and event counts. Report tail sever
 - **Variogram Score:** mean score and origin-block-bootstrap 95% interval, with predeclared power 0.5.
 - **Joint downside events:** Brier score and calibration interval for events fixed before the run.
 - **Drawdown distribution:** CRPS and quantile loss for maximum drawdown at each supported horizon.
-- **Drawdown duration/recovery:** quantile loss where path and event support permit.
-- **Dependence:** Pearson and Spearman diagnostics with uncertainty, compared against realized target structure.
+- **Dependence:** Pearson and Spearman forecast dependence compared with realized cross-origin dependence, with origin-block-bootstrap intervals.
 
 Energy and Variogram scores have no universal absolute acceptance threshold. Interpret their levels, intervals and calibration guardrails together.
 
@@ -69,7 +68,7 @@ Energy and Variogram scores have no universal absolute acceptance threshold. Int
 - Drawdown event probabilities: Brier score plus calibration regression.
 - Expected drawdown: CRPS and quantile loss.
 
-Drawdown thresholds and event definitions must be frozen before running the evaluation.
+Drawdown thresholds and event definitions are frozen at -10% and -20% before running the evaluation. The current implementation does not yet score drawdown duration or recovery time.
 
 ## 8. Robustness and inference
 
@@ -94,4 +93,4 @@ The previously inspected sealed period cannot provide independent confirmation. 
 
 ## 10. Run artifacts
 
-The runner writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Commit only the compact report and frozen method/config/code metadata.
+The runner is `scripts/research/run_plain_mbb_absolute.py`. The focused synthetic suite is `tests/research/test_mbb_absolute.py`. It writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Main block length is 5; sensitivity can be run with `--block-lengths 3,5,10,20`. Commit only the compact report and frozen method/config/code metadata.

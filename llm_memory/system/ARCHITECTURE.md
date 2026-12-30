@@ -4,7 +4,7 @@
 
 The repository is a Research Only system. It contains data foundations, statistical research methods, reusable mathematical research code, tests, reports and compact learning records.
 
-There are no persistent portfolio roles, allocation workflows, production path-generation services or LLM-to-model input contracts.
+There are no production path-generation services or external LLM-to-model input contracts.
 
 ## Layers
 

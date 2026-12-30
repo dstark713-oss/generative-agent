@@ -4,7 +4,7 @@ Updated: 2026-12-30
 
 ## Project identity
 
-The repository has been reset to **Research Only**. Portfolio roles, portfolio decisions, production generation and Probability Input JSON contracts are no longer active components.
+The repository has been reset to **Research Only**. Production path generation and external model-input contracts are not part of the active architecture.
 
 - Charter: `llm_memory/system/CHARTER.md`.
 - Architecture: `llm_memory/system/ARCHITECTURE.md`.
@@ -61,10 +61,10 @@ Risk utility:
 - Failure to reject a calibration null is not proof of calibration. Report power/support and effect intervals.
 - The 2025-01-30 to 2026-01-19 sealed segment was already inspected in the MBB+bridge comparison. New absolute tests on it are exploratory, not independent confirmation.
 - Do not repeat the dataset audit. Reuse the established loader and frozen data.
-- No production promotion, capital decisions or autonomous actions exist in this repository.
+- Research outputs do not trigger autonomous actions.
 
 ## Verification
 
 - Owner confirmed 17 focused synthetic tests green for the former unconditional MBB control on 2026-12-30. These tests are historical implementation evidence only.
 - Test 1 real-data WF report was pushed and reviewed. Bridge showed no demonstrated incremental value and plain MBB was retained as the unconditional research candidate.
-- No new absolute MBB WF run or CI result is claimed yet.
+- Absolute MBB WF implementation is committed; synthetic test execution and the owner's local-data run are pending.
