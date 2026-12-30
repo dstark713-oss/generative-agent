@@ -14,7 +14,7 @@ import pandas as pd
 import yaml
 from scipy.optimize import minimize
 from scipy.special import gammaln
-from scipy.stats import t as student_t
+from scipy.stats import chi2, norm, t as student_t
 from tqdm import tqdm
 
 from generative_agent.research.eda_1d import load_prices
@@ -396,6 +396,45 @@ def _pit_cvm_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> di
         idx = _block_indices(n, block, rng)
         null[i] = n*np.mean(centered[idx].mean(axis=0)**2)
     return {"n": n, "statistic": observed, "p_raw": float((1 + np.sum(null >= observed))/(reps+1))}
+
+def berkowitz_diagnostic(pit: np.ndarray, block: int, reps: int, seed: int) -> dict[str, Any]:
+    u = np.asarray(pit, dtype=float)
+    u = u[np.isfinite(u)]
+    if len(u) < max(30, 4*block) or np.any((u <= 0) | (u >= 1)):
+        return {"n": len(u), "lr_statistic": None, "lr_p": None, "bootstrap_p": None, "ljung_box_p": None}
+    z = norm.ppf(u)
+    lag_x, lag_y = z[:-1], z[1:]
+    rho = float(np.cov(lag_x, lag_y, ddof=0)[0, 1] / max(np.var(lag_x), 1e-10))
+    intercept = float(lag_y.mean() - rho*lag_x.mean())
+    residual = lag_y - intercept - rho*lag_x
+    variance = max(float(np.mean(residual**2)), 1e-10)
+    ll1 = -.5*len(lag_y)*(math.log(2*math.pi)+math.log(variance)) - .5*np.sum(residual**2)/variance
+    ll0 = -.5*len(z)*(math.log(2*math.pi)+float(np.mean(z*z)))
+    lr = max(0.0, float(2*(ll1-ll0)))
+    moment = np.column_stack([lag_y, lag_y*lag_y-1, lag_x*lag_y])
+    cov = np.cov(moment, rowvar=False, ddof=1) + np.eye(3)*1e-8
+    inv = np.linalg.pinv(cov)
+    mean_m = moment.mean(axis=0)
+    observed = float(len(moment)*mean_m @ inv @ mean_m)
+    centered = moment - mean_m
+    rng = np.random.default_rng(seed)
+    null = np.empty(reps)
+    for i in range(reps):
+        idx = _block_indices(len(centered), block, rng)
+        m = centered[idx].mean(axis=0)
+        null[i] = len(moment)*float(m @ inv @ m)
+    boot_p = float((1+np.sum(null >= observed))/(reps+1))
+    acf = []
+    for lag in (1, 5, 10):
+        if len(z) <= lag+2 or np.std(z[:-lag]) == 0 or np.std(z[lag:]) == 0:
+            acf.append(None)
+        else:
+            acf.append(float(np.corrcoef(z[:-lag], z[lag:])[0, 1]))
+    valid_lags = [k for k, v in zip((1, 5, 10), acf) if v is not None]
+    q = float(len(z)*(len(z)+2)*sum(v*v/(len(z)-k) for k, v in zip((1,5,10), acf) if v is not None))
+    lb_p = float(chi2.sf(q, df=len(valid_lags))) if valid_lags else None
+    return {"n": len(z), "lr_statistic": lr, "lr_p": float(chi2.sf(lr, 3)),
+            "bootstrap_p": boot_p, "ljung_box_q": q, "ljung_box_p": lb_p}
 
 def origin_design(n_obs: int, minimum_history: int, step: int) -> tuple[np.ndarray, dict[int, str]]:
     first = minimum_history - 1
