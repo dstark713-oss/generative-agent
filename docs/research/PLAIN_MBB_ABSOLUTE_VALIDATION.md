@@ -34,14 +34,14 @@ The production generator and JSON contract have been removed. This research modu
 
 ## 4. Primary absolute calibration family
 
-Primary horizons are 5 and 20. The family contains the following tests, evaluated per series and horizon and adjusted together with Holm:
+Primary horizons are 5 and 20. Tests are evaluated per series and horizon. Holm correction is applied separately to each predeclared family (PIT CvM, Berkowitz score, q05 coverage, q95 coverage), within each chronological split and block-length configuration:
 
 1. **Randomized finite-ensemble PIT Cramér–von Mises.** Convert randomized ensemble ranks to PIT values. Compute the CvM statistic against Uniform(0,1). Calibrate its null distribution by a dependence-aware moving-block bootstrap over forecast origins, preserving the overlapping-horizon structure.
 2. **q05 and q95 coverage.** Report observed hit rates, exact binomial intervals as descriptive reference, and origin-block-bootstrap intervals for deviation from nominal 5%. The dependence-aware interval is primary.
 3. **Berkowitz transformed-PIT diagnostics.** Apply the inverse-normal transform to randomized PIT. Report the classical LR statistic and its asymptotic reference p-value. In parallel, test the three PIT moment restrictions (mean, variance and lag-one product) with a dependence-aware block-bootstrap score statistic. The score-bootstrap p-value is the primary dependence-aware result; the classical LR p-value is secondary.
 4. **PIT dynamics.** Ljung–Box Q at lags 1, 5 and 10 on transformed PIT. Treat as secondary asymptotic diagnostics; overlapping forecast targets limit the classical reference distribution.
 
-CRPS and quantile loss are proper predictive scores, not null-hypothesis calibration tests. Report their means and origin-block-bootstrap 95% intervals. They have no universal absolute pass threshold.
+CRPS and q05/q50/q95 quantile loss are proper predictive scores, not null-hypothesis calibration tests. Report their means and origin-block-bootstrap 95% intervals. They have no universal absolute pass threshold.
 
 ## 5. Tail adequacy
 
@@ -63,7 +63,7 @@ Energy and Variogram scores have no universal absolute acceptance threshold. Int
 
 - VaR95: Kupiec frequency and Christoffersen independence/conditional coverage, with origin-block-bootstrap intervals.
 - VaR99: exact binomial interval; usually support-limited.
-- Expected Shortfall: Acerbi–Szekely backtest only when exception support is adequate.
+- Expected Shortfall: Acerbi–Szekely diagnostic statistic only when exception support is adequate; otherwise report INSUFFICIENT SUPPORT.
 - Joint VaR/ES: Fissler–Ziegel score as a comparative proper score, not a universal threshold.
 - Drawdown event probabilities: Brier score plus calibration regression.
 - Expected drawdown: CRPS and quantile loss.
@@ -74,8 +74,8 @@ Drawdown thresholds and event definitions are frozen at -10% and -20% before run
 
 - Main configuration: block length 5.
 - Sensitivity: 3/10/20; these are not a competition for selecting the best configuration on the inspected sealed period.
-- Additional history-window sensitivity: expanding, rolling 756 and rolling 1260 observations.
-- Use paired moving-block bootstrap over origins for score and calibration intervals.
+- Additional history-window sensitivity: expanding by default, with rolling 756 and rolling 1260 available through `--history-window 756` or `--history-window 1260`. Run each configuration into a separate output/report directory.
+- Use moving-block bootstrap over forecast origins for score and calibration intervals. The origin block is max(4, ceil(horizon / origin_step)); report the resulting block size and its sensitivity.
 - Block length for origin resampling must account for target overlap; predeclare the rule and report sensitivity.
 - Apply Holm correction within the primary marginal-calibration family. Secondary diagnostics are labeled and not silently promoted to primary evidence.
 - Report origin count, effective support, event/cluster counts, intervals and multiplicity-adjusted p-values.
@@ -93,4 +93,4 @@ The previously inspected sealed period cannot provide independent confirmation. 
 
 ## 10. Run artifacts
 
-The runner is `scripts/research/run_plain_mbb_absolute.py`. The focused synthetic suite is `tests/research/test_mbb_absolute.py`. It writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Main block length is 5; sensitivity can be run with `--block-lengths 3,5,10,20`. Commit only the compact report and frozen method/config/code metadata.
+The runner is `scripts/research/run_plain_mbb_absolute.py`. The focused synthetic suite is `tests/research/test_mbb_absolute.py`. It writes a Markdown report under `docs/research/` and keeps per-origin scores, forecast arrays and manifests under local-only `data/processed/plain_mbb_absolute/`. Main block length is 5; sensitivity can be run with `--block-lengths 3,5,10,20`. The default history is expanding; rolling-window sensitivity is available with `--history-window 756` or `--history-window 1260`. Commit only the compact report and frozen method/config/code metadata.

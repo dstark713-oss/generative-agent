@@ -4,6 +4,7 @@ block_length: 5
 seed: 20261230
 origin_step: 5
 minimum_history: 756
+history_window: null # null = expanding; optional rolling window: 756 or 1260
 bootstrap_replicates: 1000
 chunk_size: 256
 memory_budget_mb: 1024

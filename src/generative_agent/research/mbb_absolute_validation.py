@@ -576,7 +576,7 @@ def run(
     n_paths: int = 20_000, block_lengths: tuple[int, ...] = (5,),
     seed: int = 20261230, origin_step: int = 5, minimum_history: int = 756,
     bootstrap_reps: int = 1_000, chunk_size: int = 256,
-    memory_budget_mb: int = 1_024,
+    memory_budget_mb: int = 1_024, history_window: int | None = None,
 ) -> dict[str, Path]:
     root = root.resolve()
     data_config = (root / data_config).resolve() if not data_config.is_absolute() else data_config.resolve()
@@ -584,6 +584,8 @@ def run(
     output_dir = (root / output_dir).resolve() if not output_dir.is_absolute() else output_dir.resolve()
     if min(n_paths, origin_step, minimum_history, bootstrap_reps, chunk_size, memory_budget_mb) <= 0:
         raise ValueError("Run parameters must be positive")
+    if history_window is not None and history_window < minimum_history:
+        raise ValueError("history_window must be at least minimum_history")
     if not block_lengths or any(b <= 0 or b > max(HORIZONS) for b in block_lengths):
         raise ValueError("block lengths must be positive and no longer than the maximum evaluated horizon")
     panel, dates, hashes = _load_common_panel(root, data_config)
@@ -600,7 +602,8 @@ def run(
         for origin in tqdm(eligible, desc=f"Plain MBB block={block_length}", unit="origin"):
             origin = int(origin)
             split = split_map[origin]
-            history = panel[:origin + 1]
+            history_start = 0 if history_window is None else max(0, origin + 1 - history_window)
+            history = panel[history_start:origin + 1]
             origin_seed = int((seed + origin * 1_000_003 + block_length * 97_409) % (2**32 - 1))
             paths = generate_unconditional_mbb(
                 history, n_paths, max(HORIZONS), block_length, origin_seed,
@@ -869,6 +872,8 @@ def run(
     run_meta = pd.DataFrame([{
         "n_paths": n_paths, "block_lengths": list(block_lengths), "seed": seed,
         "origin_step": origin_step, "minimum_history": minimum_history,
+        "history_window": history_window if history_window is not None else "expanding",
+        "origin_bootstrap_block_by_horizon": {str(h): max(4, int(math.ceil(h / origin_step))) for h in HORIZONS},
         "bootstrap_replicates": bootstrap_reps, "horizons": list(HORIZONS),
         "series": list(SERIES), "eligible_origins": len(eligible),
         "development_origins": int((origin_frame.split == "development").sum()),
@@ -935,6 +940,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--origin-step", type=int, default=None)
     parser.add_argument("--minimum-history", type=int, default=None)
+    parser.add_argument("--history-window", type=int, default=None,
+                        help="Optional rolling training window, e.g. 756 or 1260; default expanding")
     parser.add_argument("--bootstrap-reps", type=int, default=None)
     parser.add_argument("--chunk-size", type=int, default=None)
     parser.add_argument("--memory-budget-mb", type=int, default=None)
@@ -957,6 +964,7 @@ def main() -> int:
         bootstrap_reps=args.bootstrap_reps or int(cfg["bootstrap_replicates"]),
         chunk_size=args.chunk_size or int(cfg["chunk_size"]),
         memory_budget_mb=args.memory_budget_mb or int(cfg["memory_budget_mb"]),
+        history_window=args.history_window,
     )
     for name, path in outputs.items():
         print(f"{name}: {path}")
