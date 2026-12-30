@@ -209,3 +209,44 @@ def test_checkpoint_checksum_detects_modified_cache_file(tmp_path):
     with (path / "marginal.parquet").open("ab") as handle:
         handle.write(b"corruption")
     assert _load_origin_checkpoint(path, "signature-a", 5, 12) is None
+
+
+
+@pytest.mark.parametrize(
+    "probability, data_seed, expected_max_p",
+    [
+        (0.05, 2026, 1.0),
+        (0.20, 2027, 0.01),
+        (0.005, 2028, 0.01),
+    ],
+)
+def test_coverage_bootstrap_is_centered_at_empirical_rate(
+    probability, data_seed, expected_max_p,
+):
+    hits = np.random.default_rng(data_seed).binomial(1, probability, 1000).astype(float)
+    result = quantile_coverage_test(hits, 0.05, 5, 999, data_seed + 500)
+    assert result["status"] == "ESTIMATED"
+    assert 0.0 <= result["p_value"] <= 1.0
+    if probability == 0.05:
+        assert result["p_value"] > 0.05
+    else:
+        assert result["p_value"] <= expected_max_p
+
+
+def test_coverage_bootstrap_withholds_inference_for_zero_or_all_hits():
+    zero = quantile_coverage_test(np.zeros(100), 0.05, 5, 999, 11)
+    one = quantile_coverage_test(np.ones(100), 0.05, 5, 999, 12)
+    for result in (zero, one):
+        assert result["status"] == "DEGENERATE_NULL_SUPPORT"
+        assert result["p_value"] is None
+        assert result["ci95_low"] is None
+        assert result["ci95_high"] is None
+        assert result["exact_ci95_low"] is not None
+        assert result["exact_ci95_high"] is not None
+
+
+def test_coverage_bootstrap_validates_binary_hits_and_nominal_level():
+    with pytest.raises(ValueError, match="zero/one"):
+        quantile_coverage_test(np.array([0.0, 0.5, 1.0]), 0.05, 1, 100, 1)
+    with pytest.raises(ValueError, match="nominal coverage"):
+        quantile_coverage_test(np.array([0.0, 1.0]), 1.0, 1, 100, 1)
