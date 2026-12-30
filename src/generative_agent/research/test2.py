@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from itertools import combinations
 import math
 from pathlib import Path
@@ -464,6 +466,13 @@ def pbo_cscv(score_matrix: np.ndarray, n_blocks: int = 10,
             "rank_below_median_share": float(np.mean(np.asarray(ranks) < .5))}
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024*1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def run(root: Path, config_path: Path) -> Path:
     with config_path.open(encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
@@ -479,8 +488,22 @@ def run(root: Path, config_path: Path) -> Path:
         & baseline_frame.series.isin(SERIES)
     ].copy()
     baseline_frame = baseline_frame.set_index(["origin_index", "series", "horizon"])
-    out = root / cfg["output_dir"]
+    with (root / cfg["data_config"]).open(encoding="utf-8") as handle:
+        data_cfg = yaml.safe_load(handle)
+    data_files = [root / data_cfg["data_dir"] / f"{sid}_candles.parquet" for sid in SERIES]
+    input_hashes = {str(path): _sha256_file(path) for path in data_files}
+    input_hashes[str(baseline_path)] = _sha256_file(baseline_path)
+    input_hashes[str(root / cfg["data_config"])] = _sha256_file(root / cfg["data_config"])
+    input_hashes[str(config_path)] = _sha256_file(config_path)
+    input_hashes[str(Path(__file__).resolve())] = _sha256_file(Path(__file__).resolve())
+    signature = hashlib.sha256(json.dumps(input_hashes, sort_keys=True).encode()).hexdigest()
+    out = root / cfg["output_dir"] / signature[:16]
     out.mkdir(parents=True, exist_ok=True)
+    (out / "run_manifest.json").write_text(json.dumps({"signature": signature,
+        "input_hashes": input_hashes, "candidate_registry": {
+        "egarch_leverage_variants": cfg["egarch_leverage_variants"],
+        "regression_feature_sets": cfg["regression_feature_sets"],
+        "ridge_penalties": cfg["ridge_penalties"]}}, indent=2), encoding="utf-8")
     records: list[dict[str, Any]] = []
     ledger: list[dict[str, Any]] = []
     n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
@@ -501,6 +524,7 @@ def run(root: Path, config_path: Path) -> Path:
                     raise ValueError(f"Missing frozen MBB baseline row: origin={origin}, series={sid}, horizon={h}") from exc
                 records.append({"origin": origin, "date": str(dates[origin].date()),
                     "split": split, "series": sid, "horizon": h, "candidate": "MBB",
+                    "fit_converged": True,
                     "crps": float(base.crps), "pit": float(base.pit),
                     "q05_hit": int(base.q05_hit), "q95_hit": int(base.q95_hit),
                     "q05_loss": float(base.q05_loss), "q50_loss": float(base.q50_loss),
@@ -537,6 +561,7 @@ def run(root: Path, config_path: Path) -> Path:
                         q05, q50, q95 = np.quantile(ensemble, [.05, .50, .95])
                         records.append({"origin": origin, "date": str(dates[origin].date()),
                             "split": split, "series": sid, "horizon": h, "candidate": name,
+                            "fit_converged": bool(fitted["converged"]),
                             "crps": crps_ensemble(ensemble, actual), "pit": float(pit),
                             "q05_hit": int(actual <= q05), "q95_hit": int(actual >= q95),
                             "q05_loss": pinball(actual, float(q05), .05),
