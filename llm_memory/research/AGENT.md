@@ -48,13 +48,15 @@ The earlier MBB + quantile-bridge experiment is historical. Its report is retain
 
 ## Execution contract
 
-### Current Test 2A audit
+### Current Test 2A comprehensive audit
 
-The first local Test 2A report has severe optimizer convergence shortfall versus the frozen 95% gate. Before any second WF or integration C, follow `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. Diagnose first; do not relax gates or tune against the inspected sealed segment. A corrected rerun of the first WF is required if a confirmed implementation correction changes estimates or scores. A truly independent second WF is considered only after the corrected first run passes and choices are frozen, preferably on future unseen observations.
+The first Test 2A WF did not establish A/B suitability: convergence is roughly 20–55% against the frozen 95% fit gate, CRPS comparisons did not survive Holm correction, PBO is unsupported, and integration C is closed.
 
+Follow `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. This is a comprehensive model-failure audit, not merely an optimizer/code audit. It must diagnose:
+- implementation, likelihood, optimizer and estimation integrity, including scored non-converged fits;
+- whether the approved point-in-time features contain incremental predictive information for scale and standardized shape;
+- whether A's conditional-scale/static-shape structure or B's linear distributional mapping is conceptually misspecified;
+- forecast accuracy and calibration errors by location, scale, asymmetry, tail thickness, dynamics, state, series and horizon;
+- why CRPS effects are or are not significant after dependence-aware inference and Holm correction, including effective power and detectable effect size.
 
-- Work on `main` only unless explicitly authorized otherwise.
-- Discuss scope before code or documentation changes; implement only the approved scope.
-- The owner runs Windows/local-data commands. Provide exact commands and inspect pushed reports.
-- Do not ask for a successful synthetic test to be rerun absent a concrete failure.
-- Do not commit raw data, runtime CSVs, arrays, caches or databases.
+Research roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned. Same-history fine-tuning means its results are development evidence, not independent confirmation; the previously inspected sealed segment remains exploratory. Do not expand the registry, relax gates, tune on sealed data or start an unbounded tuning loop.
