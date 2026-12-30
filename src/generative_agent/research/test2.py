@@ -957,15 +957,21 @@ def run(root: Path, config_path: Path) -> Path:
     pd.DataFrame(summaries).to_csv(out / "candidate_comparison.csv", index=False)
     pd.DataFrame(pbo_rows).to_csv(out / "pbo.csv", index=False)
 
-    a_pass_candidates = sorted({row["candidate"] for row in calibration_rows
-        if row["candidate"].startswith("A-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
-    b_pass_candidates = sorted({row["candidate"] for row in calibration_rows
-        if row["candidate"].startswith("B-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
-    integration_gate = "ELIGIBLE_FOR_SECOND_PASS" if a_pass_candidates and b_pass_candidates else "CLOSED_NO_COMPONENT_PAIR"
+    integration_cells = []
+    for sid in SERIES:
+        for horizon in HORIZONS:
+            cell = [row for row in calibration_rows if row["series"] == sid and row["horizon"] == horizon]
+            a_names = sorted({row["candidate"] for row in cell
+                if row["candidate"].startswith("A-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
+            b_names = sorted({row["candidate"] for row in cell
+                if row["candidate"].startswith("B-") and row["calibration_status"] == "ABSOLUTELY_PASSING"})
+            if a_names and b_names:
+                integration_cells.append({"series": sid, "horizon": horizon,
+                    "A_candidates": a_names, "B_candidates": b_names})
+    integration_gate = "ELIGIBLE_FOR_SECOND_PASS" if integration_cells else "CLOSED_NO_COMPONENT_PAIR"
     (out / "integration_gate.json").write_text(json.dumps({
-        "status": integration_gate, "A_absolute_pass_candidates": a_pass_candidates,
-        "B_absolute_pass_candidates": b_pass_candidates,
-        "note": "C is not run in Test 2A; eligibility only opens the separately frozen second pass."
+        "status": integration_gate, "eligible_cells": integration_cells,
+        "note": "C is not run in Test 2A; eligibility is evaluated per series and horizon."
     }, indent=2), encoding="utf-8")
     pbo_summary = [{k: v for k, v in row.items()
                     if k not in ("oos_rank_distribution", "logit_distribution")}
@@ -981,8 +987,7 @@ def run(root: Path, config_path: Path) -> Path:
         "## Absolute marginal calibration", "", pd.DataFrame(calibration_rows).to_markdown(index=False) if calibration_rows else "No calibration estimates.", "",
         "## Candidate ledger", "",
         f"- Fit records: {len(led)}; failed fits: {int((led.status == 'FIT_FAILED').sum())}; optimizer warnings: {int((led.status == 'OPTIMIZER_WARNING').sum())}.",
-        f"- A absolute-pass candidates: {a_pass_candidates}; B absolute-pass candidates: {b_pass_candidates}.",
-        f"- Integration C gate: {integration_gate}; C is not run in Test 2A.",
+        f"- Integration C gate: {integration_gate}; eligible series/horizon cells: {integration_cells}. C is not run in Test 2A.",
         "- PBO and Holm correction are selection/inference controls, not evidence of absolute calibration.",
         "- ABSOLUTELY_PASSING requires adequate tail support, coverage intervals consistent with nominal and no Holm-adjusted PIT/Berkowitz rejection. Missing support yields UNRESOLVED.",
         "- Absolute GO requires PIT, dependence-aware Berkowitz score, q05/q95 coverage, fit-coverage and PBO gates. PBO above 0.50 is flagged as selection risk, not an automatic rejection.",
