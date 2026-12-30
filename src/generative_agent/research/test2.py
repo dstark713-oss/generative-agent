@@ -799,6 +799,13 @@ def run(root: Path, config_path: Path) -> Path:
         for candidate, vals, base_vals, fit_coverage, convergence_share in score_cols:
             common = vals.index.intersection(base_vals.index)
             imp = (base_vals.loc[common] - vals.loc[common]).to_numpy()
+            candidate_scores = group[group.candidate == candidate].set_index("origin").loc[common]
+            baseline_scores = group[group.candidate == "MBB"].set_index("origin").loc[common]
+            qloss_improvements = {
+                f"{q}_loss_improvement": float(baseline_scores[f"{q}_loss"].mean()
+                    - candidate_scores[f"{q}_loss"].mean())
+                for q in ("q05", "q50", "q95")
+            }
             block = int(cfg["primary_origin_bootstrap_block"])
             test = paired_block_test(imp, block, int(cfg["bootstrap_replicates"]),
                 int(cfg["seed"]) + horizon*101 + len(test_rows))
@@ -817,7 +824,7 @@ def run(root: Path, config_path: Path) -> Path:
                 "origins": len(common), "fit_coverage": fit_coverage,
                 "converged_share": convergence_share, "fit_gate": fit_gate,
                 "relative_crps_improvement": relative, "status": "ESTIMATED",
-                **test, **sensitivity})
+                **qloss_improvements, **test, **sensitivity})
     adjusted = [None] * len(test_rows)
     for horizon in HORIZONS:
         idxs = [i for i, row in enumerate(test_rows) if row["horizon"] == horizon]
