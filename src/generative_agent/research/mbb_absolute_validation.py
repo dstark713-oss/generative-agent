@@ -577,6 +577,7 @@ def run(
     seed: int = 20261230, origin_step: int = 5, minimum_history: int = 756,
     bootstrap_reps: int = 1_000, chunk_size: int = 256,
     memory_budget_mb: int = 1_024, history_window: int | None = None,
+    run_config_sha256: str | None = None,
 ) -> dict[str, Path]:
     root = root.resolve()
     data_config = (root / data_config).resolve() if not data_config.is_absolute() else data_config.resolve()
@@ -881,6 +882,8 @@ def run(
         "sealed_origins": int((origin_frame.split == "sealed").sum()),
         "data_config_sha256": config_hash, "validation_module_sha256": module_hash,
         "mbb_module_sha256": mbb_hash, "dataset_sha256": str(hashes),
+        "experiment_config_sha256": run_config_sha256,
+        "cli_sha256": _sha256_file(root / "scripts/research/run_plain_mbb_absolute.py"),
     }])
     calendar_gaps = dates.to_series().diff().dt.total_seconds().div(86400).dropna()
     lines = [
@@ -947,7 +950,14 @@ def main() -> int:
     parser.add_argument("--memory-budget-mb", type=int, default=None)
     args = parser.parse_args()
     root = Path.cwd().resolve()
-    cfg = _read_yaml((root / args.config).resolve())
+    config_path = (root / args.config).resolve()
+    cfg = _read_yaml(config_path)
+    if tuple(cfg.get("horizons", HORIZONS)) != HORIZONS:
+        raise ValueError(f"Configured horizons must remain {HORIZONS}")
+    if tuple(cfg.get("primary_horizons", PRIMARY_HORIZONS)) != PRIMARY_HORIZONS:
+        raise ValueError(f"Configured primary horizons must remain {PRIMARY_HORIZONS}")
+    if tuple(cfg.get("series", SERIES)) != SERIES:
+        raise ValueError(f"Configured series must remain {SERIES}")
     data_config = args.data_config or Path(cfg["data_config"])
     report = args.report or Path(cfg["report"])
     output = args.output_dir or Path(cfg["output_dir"])
@@ -965,6 +975,7 @@ def main() -> int:
         chunk_size=args.chunk_size or int(cfg["chunk_size"]),
         memory_budget_mb=args.memory_budget_mb or int(cfg["memory_budget_mb"]),
         history_window=args.history_window if args.history_window is not None else cfg.get("history_window"),
+        run_config_sha256=_sha256_file(config_path),
     )
     for name, path in outputs.items():
         print(f"{name}: {path}")
