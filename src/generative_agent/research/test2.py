@@ -558,6 +558,20 @@ def run(root: Path, config_path: Path) -> Path:
         split = split_map[origin]
         if split == "purged":
             continue
+        checkpoint_dir = out / "checkpoints"
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint = checkpoint_dir / f"origin_{origin:06d}.json"
+        if checkpoint.exists():
+            try:
+                cached = json.loads(checkpoint.read_text(encoding="utf-8"))
+                if not isinstance(cached.get("records"), list) or not isinstance(cached.get("ledger"), list):
+                    raise ValueError("invalid origin checkpoint schema")
+                records.extend(cached["records"])
+                ledger.extend(cached["ledger"])
+                continue
+            except Exception:
+                checkpoint.unlink(missing_ok=True)
+        record_start, ledger_start = len(records), len(ledger)
         history = panel[:origin+1]
         seed0 = int((int(cfg["seed"]) + origin*1_000_003
                      + int(cfg["mbb_block_length"])*97_409) % (2**32-1))
@@ -617,6 +631,10 @@ def run(root: Path, config_path: Path) -> Path:
                     ledger.append({"origin": origin, "series": sid, "candidate": name,
                         "status": "FIT_FAILED", "converged": False,
                         "message": f"{type(exc).__name__}: {exc}", "n_train": None})
+        checkpoint_payload = {"records": records[record_start:], "ledger": ledger[ledger_start:]}
+        temporary = checkpoint.with_suffix(".tmp")
+        temporary.write_text(json.dumps(checkpoint_payload), encoding="utf-8")
+        temporary.replace(checkpoint)
     frame, led = pd.DataFrame(records), pd.DataFrame(ledger)
     frame.to_csv(out / "origin_scores.csv", index=False)
     led.to_csv(out / "candidate_ledger.csv", index=False)
