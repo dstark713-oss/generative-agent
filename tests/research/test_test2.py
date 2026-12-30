@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import numpy as np
+
+from generative_agent.research.test2 import (
+    _fs_moments,
+    crps_ensemble,
+    feature_vector,
+    fs_logpdf,
+    fs_rvs,
+    holm,
+    pbo_cscv,
+    pinball,
+)
+
+
+def test_crps_and_pinball_hand_calculation() -> None:
+    assert crps_ensemble(np.array([0.0, 2.0]), 1.0) == 0.5
+    assert pinball(2.0, 1.0, .5) == 0.5
+    assert pinball(0.0, 1.0, .05) == 0.05
+
+
+def test_fs_skew_t_sampler_is_standardized_and_skewed() -> None:
+    rng = np.random.default_rng(20261231)
+    sample = fs_rvs(rng, .25, 7.0, 100_000)
+    assert abs(float(sample.mean())) < .025
+    assert .97 < float(sample.std()) < 1.03
+    assert float(np.mean(sample**3)) > 0.1
+    mean, sd = _fs_moments(.25, 7.0)
+    assert mean > 0
+    assert sd > 0
+    assert np.isfinite(fs_logpdf(sample[:100], .25, 7.0)).all()
+
+
+def test_feature_vector_is_finite_and_changes_only_with_supplied_history() -> None:
+    rng = np.random.default_rng(17)
+    history = rng.standard_t(6, size=400) * .01
+    volatility = feature_vector(history, False)
+    shape = feature_vector(history, True)
+    assert volatility.shape == (5,)
+    assert shape.shape == (9,)
+    assert np.isfinite(volatility).all()
+    assert np.isfinite(shape).all()
+    # The feature builder has no access to a future target or global data object.
+    assert np.array_equal(feature_vector(history.copy(), True), shape)
+
+
+def test_holm_step_down_is_monotone_and_preserves_missing() -> None:
+    adjusted = holm([.01, .04, .03, None])
+    assert adjusted[:3] == [.03, .06, .06]
+    assert adjusted[3] is None
+
+
+def test_pbo_cscv_is_deterministic_and_reports_candidate_count() -> None:
+    rng = np.random.default_rng(123)
+    base = rng.normal(size=200)
+    scores = np.column_stack([
+        base + rng.normal(0, .05, 200),
+        base + rng.normal(0, .10, 200),
+        base + rng.normal(0, .15, 200),
+        base + rng.normal(0, .20, 200),
+    ])
+    first = pbo_cscv(scores, n_blocks=10, in_sample_blocks=5, purge=2)
+    second = pbo_cscv(scores, n_blocks=10, in_sample_blocks=5, purge=2)
+    assert first == second
+    assert first["status"] == "ESTIMATED"
+    assert first["candidate_count"] == 4
+    assert first["valid_splits"] == 252
+    assert 0.0 <= first["pbo"] <= 1.0
+
+
+def test_pbo_refuses_too_few_candidates() -> None:
+    result = pbo_cscv(np.ones((100, 3)))
+    assert result["status"] == "INSUFFICIENT_SUPPORT"
+    assert result["pbo"] is None
