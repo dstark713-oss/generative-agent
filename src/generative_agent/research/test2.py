@@ -16,7 +16,6 @@ from scipy.stats import t as student_t
 from tqdm import tqdm
 
 from generative_agent.research.eda_1d import load_prices
-from generative_agent.research.mbb import generate_unconditional_mbb
 
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 HORIZONS = (5, 20)
@@ -470,6 +469,16 @@ def run(root: Path, config_path: Path) -> Path:
         cfg = yaml.safe_load(handle)
     panel, dates = _load_panel(root, root / cfg["data_config"])
     origins, split_map = origin_design(len(panel), int(cfg["minimum_history"]), int(cfg["origin_step"]))
+    baseline_path = root / cfg["baseline_scores"]
+    if not baseline_path.exists():
+        raise FileNotFoundError(f"Required fixed Test 1 baseline scores not found: {baseline_path}")
+    baseline_frame = pd.read_parquet(baseline_path)
+    baseline_frame = baseline_frame[
+        (baseline_frame.block_length == int(cfg["mbb_block_length"]))
+        & baseline_frame.horizon.isin(HORIZONS)
+        & baseline_frame.series.isin(SERIES)
+    ].copy()
+    baseline_frame = baseline_frame.set_index(["origin_index", "series", "horizon"])
     out = root / cfg["output_dir"]
     out.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
@@ -477,29 +486,25 @@ def run(root: Path, config_path: Path) -> Path:
     n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
     for origin in tqdm(origins, desc="Test 2 walk-forward", unit="origin"):
         origin = int(origin)
-        history = panel[:origin+1]
-        mbb_block = int(cfg["mbb_block_length"])
-        seed0 = int((int(cfg["seed"]) + origin*1_000_003 + mbb_block*97_409) % (2**32-1))
-        mbb = generate_unconditional_mbb(history, n_paths, 240,
-            mbb_block, seed0, chunk_size=int(cfg["simulation_chunk_size"]),
-            memory_budget_mb=int(cfg["memory_budget_mb"]))
         split = split_map[origin]
+        if split == "purged":
+            continue
+        history = panel[:origin+1]
+        seed0 = int((int(cfg["seed"]) + origin*1_000_003
+                     + int(cfg["mbb_block_length"])*97_409) % (2**32-1))
         for j, sid in enumerate(SERIES):
             y = panel[origin+1:origin+max_h+1, j]
-            baseline = mbb[:, :, j]
             for h in HORIZONS:
-                actual = float(np.sum(y[:h]))
-                ensemble = np.sum(baseline[:, :h], axis=1)
-                rng_pit = np.random.default_rng(seed0 + j*71 + h)
-                pit = (np.sum(ensemble < actual) + rng_pit.random()) / (len(ensemble) + 1)
-                q05, q50, q95 = np.quantile(ensemble, [.05, .50, .95])
+                try:
+                    base = baseline_frame.loc[(origin, sid, h)]
+                except KeyError as exc:
+                    raise ValueError(f"Missing frozen MBB baseline row: origin={origin}, series={sid}, horizon={h}") from exc
                 records.append({"origin": origin, "date": str(dates[origin].date()),
                     "split": split, "series": sid, "horizon": h, "candidate": "MBB",
-                    "crps": crps_ensemble(ensemble, actual), "pit": float(pit),
-                    "q05_hit": int(actual <= q05), "q95_hit": int(actual >= q95),
-                    "q05_loss": pinball(actual, float(q05), .05),
-                    "q50_loss": pinball(actual, float(q50), .50),
-                    "q95_loss": pinball(actual, float(q95), .95)})
+                    "crps": float(base.crps), "pit": float(base.pit),
+                    "q05_hit": int(base.q05_hit), "q95_hit": int(base.q95_hit),
+                    "q05_loss": float(base.q05_loss), "q50_loss": float(base.q50_loss),
+                    "q95_loss": float(base.q95_loss)})
             series_history = history[:, j]
             candidates = []
             for leverage in cfg["egarch_leverage_variants"]:
