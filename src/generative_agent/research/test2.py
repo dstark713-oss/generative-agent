@@ -702,7 +702,8 @@ def run(root: Path, config_path: Path) -> Path:
     for row, p_adj in zip(test_rows, adjusted):
         row["p_holm"] = p_adj
         row["holm_family_size"] = len(candidate_registry) * len(SERIES)
-        row["practical_gate"] = row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"])
+        row["practical_gate"] = (row["relative_crps_improvement"] is not None
+            and row["relative_crps_improvement"] >= float(cfg["practical_crps_improvement"]))
         row["statistical_gate"] = p_adj is not None and p_adj < .05
         row["score_gate"] = row["fit_gate"] and row["practical_gate"] and row["statistical_gate"]
         summaries.append(row)
