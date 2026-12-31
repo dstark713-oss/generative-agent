@@ -60,3 +60,11 @@ Follow `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. This is a comprehensive model-
 - why CRPS effects are or are not significant after dependence-aware inference and Holm correction, including effective power and detectable effect size.
 
 Research roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned. Same-history fine-tuning means its results are development evidence, not independent confirmation; the previously inspected sealed segment remains exploratory. Do not expand the registry, relax gates, tune on sealed data or start an unbounded tuning loop.
+
+
+
+### Audit runner correction — 2026-12-31
+
+The audit runner now excludes sealed/purged origins from diagnostic summaries, applies Holm separately to all-scored and converged-only families, preserves the full origin calendar and missingness in paired block bootstrap, and estimates power at relative CRPS effects of 1%, 2%, 3% and 5%. Parameter summaries are stratified by convergence status and B coefficients are mapped to registered feature names.
+
+The report must explicitly retain UNRESOLVED labels for feature-level predictive attribution, location/scale/shape decomposition, daily recursive-path diagnostics, regime-conditioned performance and optimizer gradient/Hessian geometry when those data were not persisted. Fine-tuning remains blocked pending CI and owner-side report regeneration.
