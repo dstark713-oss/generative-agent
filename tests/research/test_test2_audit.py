@@ -68,7 +68,8 @@ class TestFullTest2Audit(unittest.TestCase):
             subprocess.run(["git", "add", relative], cwd=root, check=True)
             subprocess.run(["git", "commit", "-m", "historical source"],
                            cwd=root, check=True, capture_output=True)
-            expected = hashlib.sha256(source.read_bytes()).hexdigest()
+            # Simulate the original manifest hashing a Windows CRLF worktree.
+            expected = hashlib.sha256(b"historical source\\r\\n").hexdigest()
             source.write_text("current corrected source\\n", encoding="utf-8")
             recorded = {str(source): expected}
             signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
