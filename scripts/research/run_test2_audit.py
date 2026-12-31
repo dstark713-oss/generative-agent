@@ -736,18 +736,18 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         raise ValueError("Run signature does not match the frozen first Test 2A WF.")
     if ledger.duplicated(KEYS).any() or scores.duplicated(["origin", "series", "horizon", "candidate"]).any():
         raise ValueError("Duplicate fit or score keys detected.")
+    audit_bar.set_postfix_str("loading and verifying frozen inputs")
     context = _context(root, config_path) if reconstruct and root is not None and config_path is not None else None
     provenance = _verify_manifest_hashes(root, manifest) if context is not None else {}
     baseline_check = _baseline_reconciliation(root, config_path, scores, context[6]) if context is not None else {}
     implementation = _implementation_checks(root) if context is not None else pd.DataFrame()
-    audit_bar.set_postfix_str("frozen provenance and baseline")
     audit_bar.update(1)
+    audit_bar.set_postfix_str("fit census and paired inference")
     census, status_table, messages = _fit_census(ledger, scores)
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
     forecast = daily = feature_diag = feature_panel = pd.DataFrame()
     matched_comparisons = _matched_model_comparisons(scores, ledger, reps)
-    audit_bar.set_postfix_str("fit census and paired inference")
     audit_bar.update(1)
     optimizer_detail = optimizer_summary = pd.DataFrame()
     reconstruction = {}
@@ -755,15 +755,15 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     if reconstruct:
         if root is None or config_path is None:
             raise ValueError("Full empirical audit requires repository root and Test 2 config.")
+        audit_bar.set_postfix_str("reconstructing 20,000-path ensembles")
         forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path, context)
-        audit_bar.set_postfix_str("forecast reconstruction")
         audit_bar.update(1)
-        optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
         audit_bar.set_postfix_str("optimizer gradients and Hessian samples")
+        optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
         audit_bar.update(1)
+        audit_bar.set_postfix_str("causal features and state diagnostics")
         feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps, context)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
-        audit_bar.set_postfix_str("causal features and state diagnostics")
         audit_bar.update(1)
     else:
         audit_bar.set_postfix_str("empirical stages skipped (synthetic mode)")
