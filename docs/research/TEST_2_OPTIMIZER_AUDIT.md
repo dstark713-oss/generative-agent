@@ -361,3 +361,14 @@ All tuning-facing analysis excludes purged and sealed origins. The script recons
 The script writes only docs/research/TEST_2_AUDIT_REPORT.md. It keeps raw data, ledgers, checkpoints, reconstructed path arrays and intermediate tables local. The --skip-reconstruction option is permitted only for synthetic unit tests and is not a valid empirical audit.
 
 If deterministic score reproduction fails, the forecast decomposition is marked unresolved and must not be used for fine-tuning. Local finite-difference gradients and sampled Hessian curvature are diagnostics, not a substitute for the missing optimizer iteration history or a formal covariance estimate. No new diagnostic run, model refit, dataset change or extra audit phase is implied by this script.
+
+### Runner performance and progress instrumentation — 2026-12-31
+
+The full audit runner uses exact-workload optimizations only:
+- moving-block bootstrap replicates are generated in a vectorized matrix; the implementation test verifies identical sampled means and identical NumPy RNG state versus the former scalar loop;
+- forecast reconstruction indexes ledger fits and persisted scores once instead of repeatedly filtering full DataFrames, and computes all 20 daily marginal quantile columns in one vectorized call;
+- B training matrices are cached by origin × series × feature-set and reused across the three Ridge penalties;
+- MDE80 shift-power calculations are vectorized;
+- no path count, bootstrap replicate count, sample size, optimizer-fit coverage, or statistical gate is reduced.
+
+The CLI displays a six-stage overall progress bar, plus workload bars for provenance hashes, paired bootstrap cells, matched ablations, reconstructed origins, optimizer fits, feature construction and feature × target diagnostics. Progress bars are automatically disabled in non-interactive CI output. These changes have not yet been benchmarked on the owner's machine; no runtime speedup is claimed until comparable timing is measured.
