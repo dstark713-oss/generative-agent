@@ -292,7 +292,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                 for lead in range(max_h):
                     v = paths[:, lead].astype(float)
                     q = np.quantile(v, [.05, .50, .95])
-                    daily_rows.append({"origin": origin, "series": sid, "candidate": cand, "lead": lead+1,
+                    daily_rows.append({"origin": origin, "series": sid, "candidate": cand, "converged": bool(r.converged), "lead": lead+1,
                         "actual": float(y[lead]), "forecast_mean": float(v.mean()), "forecast_sd": float(v.std(ddof=1)),
                         "q05": float(q[0]), "q50": float(q[1]), "q95": float(q[2]),
                         "q05_hit": int(y[lead] <= q[0]), "q95_hit": int(y[lead] >= q[2])})
@@ -304,7 +304,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                     pit_rng = np.random.default_rng(seed0+j*71+h)
                     pit = (np.sum(ens < actual)+pit_rng.random())/(len(ens)+1)
                     forecast_rows.append({"origin": origin, "date": str(dates[origin].date()),
-                        "series": sid, "candidate": cand, "horizon": h, "actual": actual,
+                        "series": sid, "candidate": cand, "converged": bool(r.converged), "horizon": h, "actual": actual,
                         "forecast_mean": float(ens.mean()), "forecast_sd": float(ens.std(ddof=1)),
                         "q05": float(q05), "q50": float(q50), "q95": float(q95),
                         "left_width": float(q50-q05), "right_width": float(q95-q50),
@@ -411,25 +411,25 @@ def _slice_diagnostics(forecasts: pd.DataFrame, feature_panel: pd.DataFrame,
                                "vol_state": state, "tail_state": tail_state})
         joined = forecasts.merge(pd.DataFrame(labels), on=["origin", "series"], how="left")
         for state_col in ("vol_state", "tail_state"):
-            for keys, g in joined.groupby(["series", "horizon", "candidate", state_col]):
+            for keys, g in joined.groupby(["series", "horizon", "candidate", "converged", state_col]):
                 if len(g) >= 10:
                     rows.append({"series": keys[0], "horizon": keys[1], "candidate": keys[2],
-                        "slice": f"{state_col}:{keys[3]}", "n": len(g),
+                        "converged": keys[3], "slice": f"{state_col}:{keys[4]}", "n": len(g),
                         "mean_location_error": g.location_error.mean(),
                         "median_scale_ratio": g.scale_ratio.median(),
                         "mean_abs_location_error": g.location_error.abs().mean(),
                         "pit_mean": g.pit.mean()})
-        for (sid, h, cand), g in joined.groupby(["series", "horizon", "candidate"]):
+        for (sid, h, cand, converged), g in joined.groupby(["series", "horizon", "candidate", "converged"]):
             g = g.sort_values("origin")
             for k, ix in enumerate(np.array_split(np.arange(len(g)), 3), 1):
                 d = g.iloc[ix]
                 if len(d) >= 10:
-                    rows.append({"series": sid, "horizon": h, "candidate": cand,
+                    rows.append({"series": sid, "horizon": h, "candidate": cand, "converged": converged,
                         "slice": f"time_tertile_{k}", "n": len(d),
                         "mean_location_error": d.location_error.mean(),
                         "median_scale_ratio": d.scale_ratio.median(),
                         "mean_abs_location_error": d.location_error.abs().mean(), "pit_mean": d.pit.mean()})
-    daily_summary = daily.groupby(["series", "candidate", "lead"]).agg(
+    daily_summary = daily.groupby(["series", "candidate", "converged", "lead"]).agg(
         n=("actual", "size"), actual_mean=("actual", "mean"),
         forecast_mean=("forecast_mean", "mean"), actual_abs_mean=("actual", lambda x: float(np.mean(np.abs(x)))),
         forecast_sd=("forecast_sd", "mean"), q05_hit_rate=("q05_hit", "mean"),
@@ -735,7 +735,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
             f"- Reconstruction failures/non-finite ensembles: {reconstruction['reconstruction_failures']}.",
             *[f"  - origin={x['origin']} series={x['series']} candidate={x['candidate']}: {x['error']}" for x in reconstruction['failure_examples']],
             "### Location / scale / asymmetry", "",
-            _md(forecast.groupby(["series", "horizon", "candidate"]).agg(
+            _md(forecast.groupby(["series", "horizon", "candidate", "converged"]).agg(
                 n=("actual", "size"), mean_location_error=("location_error", "mean"),
                 median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
                 median_forecast_sd=("forecast_sd", "median"), median_left_width=("left_width", "median"),
