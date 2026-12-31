@@ -274,7 +274,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                      for r in stored.itertuples()}
     forecast_rows, daily_rows, checks, failures = [], [], [], []
     progress = tqdm(dev_origins, desc="Reconstruct forecasts", unit="origin",
-                    dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty())
+                    dynamic_ncols=True, leave=True, position=1, disable=not sys.stderr.isatty())
     for origin in progress:
         hist = panel[:origin+1]
         seed0 = int((int(cfg["seed"])+origin*1_000_003+int(cfg["mbb_block_length"])*97_409) % (2**32-1))
@@ -387,7 +387,7 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
     feature_tasks = [(sid, h, g.sort_values("origin")) for (sid, h), g in panel_features.groupby(["series", "horizon"])]
     total_tasks = len(feature_tasks)*len(FEATURES)*len(targets)
     task_bar = tqdm(total=total_tasks, desc="Feature × forward-target tests", unit="test",
-                    dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty())
+                    dynamic_ncols=True, leave=True, position=1, disable=not sys.stderr.isatty())
     for sid, h, g in feature_tasks:
         g = g.sort_values("origin")
         calendar = g.origin.to_numpy()
@@ -522,7 +522,7 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, con
     rows = []
     training_cache = {}
     progress = tqdm(dev.itertuples(), total=len(dev), desc="Optimizer geometry",
-                    unit="fit", dynamic_ncols=True, leave=True,
+                    unit="fit", dynamic_ncols=True, leave=True, position=1,
                     disable=not sys.stderr.isatty())
     for r in progress:
         params = _json_obj(r.parameters)
@@ -702,6 +702,8 @@ def _baseline_reconciliation(root: Path, config_path: Path, scores: pd.DataFrame
 def build_report(run_dir: Path, output: Path, reps: int = 2000,
                  root: Path | None = None, config_path: Path | None = None,
                  reconstruct: bool = True) -> Path:
+    audit_bar = tqdm(total=6, desc="Full Test 2A audit", unit="stage", position=0,
+                      dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty())
     lp, sp, mp = run_dir/"candidate_ledger.csv", run_dir/"origin_scores.csv", run_dir/"run_manifest.json"
     for p in (lp, sp, mp):
         if not p.exists():
@@ -719,11 +721,15 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     provenance = _verify_manifest_hashes(root, manifest) if context is not None else {}
     baseline_check = _baseline_reconciliation(root, config_path, scores, context[6]) if context is not None else {}
     implementation = _implementation_checks(root) if context is not None else pd.DataFrame()
+    audit_bar.set_postfix_str("frozen provenance and baseline")
+    audit_bar.update(1)
     census, status_table, messages = _fit_census(ledger, scores)
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
     forecast = daily = feature_diag = feature_panel = pd.DataFrame()
     matched_comparisons = _matched_model_comparisons(scores, ledger, reps)
+    audit_bar.set_postfix_str("fit census and paired inference")
+    audit_bar.update(1)
     optimizer_detail = optimizer_summary = pd.DataFrame()
     reconstruction = {}
     slices = daily_diag = pd.DataFrame()
@@ -731,9 +737,15 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         if root is None or config_path is None:
             raise ValueError("Full empirical audit requires repository root and Test 2 config.")
         forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path, context)
+        audit_bar.set_postfix_str("forecast reconstruction")
+        audit_bar.update(1)
         optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
-        feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps, context)
+        audit_bar.set_postfix_str("optimizer gradients and Hessian samples")
+        audit_bar.update(1)
+        feature_diag, feature_panel = _feature_diagnostics(root, ledger, config_path, reps, context)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
+        audit_bar.set_postfix_str("causal features and state diagnostics")
+        audit_bar.update(1)
     forecast_summary = forecast.groupby(["series", "horizon", "candidate", "converged"]).agg(
         n=("actual", "size"), mean_location_error=("location_error", "mean"),
         median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
@@ -828,6 +840,9 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     ]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines), encoding="utf-8")
+    audit_bar.set_postfix_str("Markdown report written")
+    audit_bar.update(1)
+    audit_bar.close()
     return output
 
 
