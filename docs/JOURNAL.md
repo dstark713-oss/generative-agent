@@ -756,3 +756,16 @@ The absolute-validation evidence supports this boundary: development primary cal
 - Reaffirmed the roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned and is not cancelled by the first-run failure.
 - If the second run reuses the same historical origins after fine-tuning, it is development evidence rather than independent confirmation. The previously inspected sealed segment remains exploratory.
 - No dataset, candidate registry, primary horizon, MBB baseline, optimizer acceptance gate, 2% practical threshold, multiplicity family or calibration threshold was changed by this documentation update.
+
+
+### Test 2A comprehensive audit — preliminary evidence review
+
+- Added `docs/research/TEST_2_AUDIT_REPORT.md` with the first evidence review. It is explicitly PARTIAL; local origin-level artifacts are still required.
+- The committed report contains 6,368 candidate-origin fits, 3,907 optimizer warnings and 14 failed fits. Finite parameters from warning fits are still simulated and scored, so descriptive CRPS/calibration results are contaminated by non-converged estimates.
+- H5: all 32 candidate-cell mean CRPS effects are positive (unweighted mean +3.72%); 16/32 intervals exclude zero, but minimum Holm p=0.176. H20: 21/32 effects positive (unweighted mean +2.47%); only 1/32 intervals excludes zero, minimum Holm p=0.272. These are descriptive, not validated performance.
+- A/B absolute calibration has no passing cells (21 rejected, 43 unresolved); MBB has 4 passing and 4 unresolved cells. PBO is unsupported because zero candidates satisfy the 95% convergence requirement.
+- Preliminary conceptual explanations include A's static standardized shape, B's linear/possibly weakly identified distributional mapping, insufficient stable incremental feature information, and recursive path dynamics relative to MBB. No root cause is confirmed yet.
+- Stage 3A conditional-shape prequential evidence is series-specific: stronger in RGBI/RGBITR and not established in CNY/RUB, Gold, IMOEX or MCFTR. It does not directly validate Test 2's B model.
+- The current report generator has a stale “implementation run required” status string despite the completed numerical report; the `fit_coverage` field is score-record coverage rather than converged-fit coverage. Both are recorded as reporting defects, with no source changes made in this audit pass.
+- Next evidence required from the exact run directory: `candidate_ledger.csv`, `origin_scores.csv`, `run_manifest.json`. No raw market data or runtime CSVs are to be committed.
+- Fine-tuning remains blocked until origin-level audit is complete.
