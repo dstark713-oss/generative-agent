@@ -577,7 +577,6 @@ def _implementation_checks(root: Path) -> pd.DataFrame:
     patterns = [
         ("regression_nll", "nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))"),
         ("regression_parameters", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
-        ("regression_step", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
     ]
     rows = []
     for name, pattern in patterns:
@@ -746,7 +745,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "| Failure | Evidence | Alternative explanation | Classification |",
         "|---|---|---|---|",
         f"| Fit reliability below 95% gate | {census['convergence_share']:.1%} convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |",
-        f"| B degrees-of-freedom transform | Numba likelihood and simulation kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus | Python reference uses logaddexp; nu can fall below the intended lower bound | CONFIRMED IMPLEMENTATION DEFECT |",
+        f"| B degrees-of-freedom transform | Numba likelihood and parameter-generation kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus | Python reference uses logaddexp; nu can fall below the intended lower bound | CONFIRMED IMPLEMENTATION DEFECT |",
         f"| Non-converged fits were scored | {census['contamination_share']:.1%} of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |",
         "| Feature predictive information | Forward-target table and expanding OOS MSE gain above | Overlapping targets and low effective n can mask small effects | WEAK / UNSTABLE or UNRESOLVED by feature |",
         "| A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |",
