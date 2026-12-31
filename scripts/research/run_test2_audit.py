@@ -267,16 +267,24 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
     n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
     series_idx = {s: i for i, s in enumerate(SERIES)}
     dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
-    stored = scores[(scores.split == "development") & (~scores.candidate.eq("MBB"))]
+    dev_ledger = ledger[ledger.split.eq("development")]
+    fits_by_key = {key: group for key, group in dev_ledger.groupby(["origin", "series"], sort=False)}
+    stored = scores[scores.split.eq("development") & ~scores.candidate.eq("MBB")]
+    stored_lookup = {(int(r.origin), str(r.series), str(r.candidate), int(r.horizon)): r
+                     for r in stored.itertuples()}
     forecast_rows, daily_rows, checks, failures = [], [], [], []
-    for origin in dev_origins:
+    progress = tqdm(dev_origins, desc="Reconstruct forecasts", unit="origin",
+                    dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty())
+    for origin in progress:
         hist = panel[:origin+1]
         seed0 = int((int(cfg["seed"])+origin*1_000_003+int(cfg["mbb_block_length"])*97_409) % (2**32-1))
         for sid, j in series_idx.items():
             y = panel[origin+1:origin+max_h+1, j]
             if len(y) != max_h:
                 raise ValueError(f"Insufficient future observations at origin={origin}, series={sid}.")
-            fits = ledger[(ledger.split == "development") & (ledger.origin == origin) & (ledger.series == sid)]
+            fits = fits_by_key.get((origin, sid))
+            if fits is None:
+                continue
             for r in fits.itertuples():
                 p = _json_obj(r.parameters)
                 if not p:
@@ -303,16 +311,23 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                     failures.append({"origin": origin, "series": sid, "candidate": cand,
                                      "error": "non-finite reconstructed path values"})
                     continue
-                # Preserve the original float32 cumulative summation used by the WF runner.
-                cum = None
+
+                # One vectorized cross-section pass replaces 20 separate quantile calls.
+                paths64 = paths.astype(np.float64, copy=False)
+                daily_q = np.quantile(paths64, [.05, .50, .95], axis=0)
+                daily_mean = paths64.mean(axis=0)
+                daily_sd = paths64.std(axis=0, ddof=1)
                 for lead in range(max_h):
-                    v = paths[:, lead].astype(float)
-                    q = np.quantile(v, [.05, .50, .95])
-                    daily_rows.append({"origin": origin, "series": sid, "candidate": cand, "converged": bool(r.converged), "lead": lead+1,
-                        "actual": float(y[lead]), "forecast_mean": float(v.mean()), "forecast_sd": float(v.std(ddof=1)),
-                        "q05": float(q[0]), "q50": float(q[1]), "q95": float(q[2]),
-                        "q05_hit": int(y[lead] <= q[0]), "q95_hit": int(y[lead] >= q[2])})
+                    daily_rows.append({"origin": origin, "series": sid, "candidate": cand,
+                        "converged": bool(r.converged), "lead": lead+1, "actual": float(y[lead]),
+                        "forecast_mean": float(daily_mean[lead]), "forecast_sd": float(daily_sd[lead]),
+                        "q05": float(daily_q[0, lead]), "q50": float(daily_q[1, lead]),
+                        "q95": float(daily_q[2, lead]), "q05_hit": int(y[lead] <= daily_q[0, lead]),
+                        "q95_hit": int(y[lead] >= daily_q[2, lead])})
+
                 for h in HORIZONS:
+                    # Keep np.sum over each original float32 path slice: it is part of
+                    # the original WF score reconstruction contract.
                     ens = np.sum(paths[:, :h], axis=1).astype(float)
                     actual = float(np.sum(y[:h]))
                     q05, q50, q95 = np.quantile(ens, [.05, .50, .95])
@@ -320,27 +335,25 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                     pit_rng = np.random.default_rng(seed0+j*71+h)
                     pit = (np.sum(ens < actual)+pit_rng.random())/(len(ens)+1)
                     forecast_rows.append({"origin": origin, "date": str(dates[origin].date()),
-                        "series": sid, "candidate": cand, "converged": bool(r.converged), "horizon": h, "actual": actual,
-                        "forecast_mean": float(ens.mean()), "forecast_sd": float(ens.std(ddof=1)),
-                        "q05": float(q05), "q50": float(q50), "q95": float(q95),
-                        "left_width": float(q50-q05), "right_width": float(q95-q50),
+                        "series": sid, "candidate": cand, "converged": bool(r.converged),
+                        "horizon": h, "actual": actual, "forecast_mean": float(ens.mean()),
+                        "forecast_sd": float(ens.std(ddof=1)), "q05": float(q05), "q50": float(q50),
+                        "q95": float(q95), "left_width": float(q50-q05), "right_width": float(q95-q50),
                         "location_error": float(actual-q50),
                         "scale_ratio": float((q95-q05)/max(1e-12, 3.2897072539*float(ens.std(ddof=1)))),
                         "pit": float(pit), "crps_rebuilt": crps})
-                    old = stored[(stored.origin == origin) & (stored.series == sid) &
-                                 (stored.candidate == cand) & (stored.horizon == h)]
-                    if len(old) == 1:
-                        checks.append({"crps_error": abs(crps-float(old.iloc[0].crps)),
-                                       "pit_error": abs(pit-float(old.iloc[0].pit))})
-    f, d, c = pd.DataFrame(forecast_rows), pd.DataFrame(daily_rows), pd.DataFrame(checks)
-    summary = {"reconstructed_forecasts": len(f), "score_checks": len(c),
-        "max_crps_abs_error": float(c.crps_error.max()) if len(c) else None,
-        "max_pit_abs_error": float(c.pit_error.max()) if len(c) else None,
-        "exact_reproduction": bool(len(c) and not failures and c.crps_error.max() < 1e-9 and c.pit_error.max() < 1e-12),
+                    old_score = stored_lookup.get((origin, sid, cand, h))
+                    if old_score is not None:
+                        checks.append({"crps_error": abs(crps-float(old_score.crps)),
+                                       "pit_error": abs(pit-float(old_score.pit))})
+    f, d, check_frame = pd.DataFrame(forecast_rows), pd.DataFrame(daily_rows), pd.DataFrame(checks)
+    summary = {"reconstructed_forecasts": len(f), "score_checks": len(check_frame),
+        "max_crps_abs_error": float(check_frame.crps_error.max()) if len(check_frame) else None,
+        "max_pit_abs_error": float(check_frame.pit_error.max()) if len(check_frame) else None,
+        "exact_reproduction": bool(len(check_frame) and not failures and check_frame.crps_error.max() < 1e-9 and check_frame.pit_error.max() < 1e-12),
         "reconstruction_failures": len(failures), "failure_examples": failures[:20],
         "paths_per_candidate_origin": n_paths, "development_origins": len(dev_origins)}
     return f, d, summary
-
 
 def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None):
     context = context or _context(root, config_path)
