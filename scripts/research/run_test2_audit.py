@@ -3,12 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
+from tqdm import tqdm
 
 EXPECTED_RUN_SIGNATURE = "f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289"
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
@@ -52,6 +54,17 @@ def _sample_blocks(x: np.ndarray, block: int, rng: np.random.Generator) -> np.nd
     return x[idx]
 
 
+def _bootstrap_block_means(x: np.ndarray, block: int, reps: int,
+                           rng: np.random.Generator) -> np.ndarray:
+    """Vectorized equivalent of repeated _sample_blocks(...).mean(), preserving RNG draw order."""
+    n = len(x)
+    n_blocks = math.ceil(n/block)
+    starts = rng.integers(0, n, size=(reps, n_blocks))
+    offsets = np.arange(block)
+    indices = ((starts[:, :, None] + offsets[None, None, :]) % n).reshape(reps, -1)[:, :n]
+    return np.nanmean(np.asarray(x, dtype=float)[indices], axis=1)
+
+
 def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
                     calendar: np.ndarray | None = None, block: int = 4,
                     reps: int = 2000, seed: int = 20261231,
@@ -74,10 +87,10 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
         return result
     rng = np.random.default_rng(seed + block*1009 + len(cal))
     observed = float(np.nanmean(x))
-    boot = np.asarray([np.nanmean(_sample_blocks(x, block, rng)) for _ in range(reps)])
+    boot = _bootstrap_block_means(x, block, reps, rng)
     centered = x.copy()
     centered[np.isfinite(centered)] -= observed
-    null = np.asarray([np.nanmean(_sample_blocks(centered, block, rng)) for _ in range(reps)])
+    null = _bootstrap_block_means(centered, block, reps, rng)
     adjacent = np.isfinite(x[:-1]) & np.isfinite(x[1:])
     rho = float(np.corrcoef(x[:-1][adjacent], x[1:][adjacent])[0, 1]) if adjacent.sum() >= 3 and np.std(x[:-1][adjacent]) > 0 and np.std(x[1:][adjacent]) > 0 else 0.0
     rho = float(np.clip(rho, -.99, .99)) if np.isfinite(rho) else 0.0
@@ -85,8 +98,9 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
     scale = effect_scale if effect_scale is not None and effect_scale > 0 else 1.0
     critical = float(np.quantile(null, 1-.05/32))
     shifts = np.linspace(0.0, max(4.0*float(np.nanstd(null)), abs(observed)*3.0, 1e-12), 200)
-    mde80 = next((float(shift) for shift in shifts
-                  if np.mean(null+shift > critical) >= .80), None)
+    shift_power = np.mean(null[:, None] + shifts[None, :] > critical, axis=0)
+    eligible = np.flatnonzero(shift_power >= .80)
+    mde80 = float(shifts[eligible[0]]) if len(eligible) else None
     result.update({"mean": observed, "ci_low": float(np.quantile(boot, .025)),
         "ci_high": float(np.quantile(boot, .975)),
         "p": float((1+np.sum(null >= observed))/(reps+1)),
