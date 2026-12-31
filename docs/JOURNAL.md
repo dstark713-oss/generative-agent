@@ -794,3 +794,57 @@ Corrected the audit implementation after review found defects in the first gener
 The report explicitly marks feature-level predictive attribution, location/scale/asymmetry/tail decomposition, daily recursive-path errors, causal regime-conditioned performance and optimizer geometry unresolved where the first WF did not persist the necessary telemetry. No proxies are substituted.
 
 Implementation commits: `cc5d86a`, `d45f755`, `10bf6e2`. Synthetic tests were expanded, but CI has not yet reported a run for the latest commit. No owner-side empirical report regeneration has occurred. Fine-tuning remains blocked.
+
+## 2026-12-31 — Test 2A full first-WF audit completed; second-WF decision opened
+
+**Evidence and integrity**
+
+- The owner-committed full report is `docs/research/TEST_2_AUDIT_REPORT.md` (historical run signature `f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289`; report commit `ff458e1617d943257c829ae3cd6c046817c62d1a`).
+- Frozen provenance: 15/15 input hashes match. Cached Plain MBB baseline: 1,192 rows reconciled, no missing rows or discrepancies.
+- Deterministic reconstruction: 9,524 forecast distributions; zero reconstruction failures. Maximum absolute CRPS difference is (9.9963\times10^{-17}), maximum PIT difference (1.1102\times10^{-16}). Exact CRPS/PIT reproduction passes. Forecast decomposition is therefore interpretable for the historical v2 run.
+- The report is based on the frozen local panel and saved v2 parameters. It does not refit the models or refresh data. Purged and previously inspected sealed origins are excluded from tuning-facing diagnostics.
+
+**Estimation and score integrity**
+
+- Development fit census: 4,768 origin × series × candidate fits; 1,733 converged (36.3%), 3,029 optimizer warnings (ABNORMAL), 6 failures.
+- Of 9,524 model score rows, 6,058 (63.6%) were generated from non-converged fits. Consequently, all-scored performance is contaminated and remains descriptive; converged-only is a sensitivity analysis and cannot bypass the 95% fit-coverage gate.
+- Family-level fit success: A-EGARCH 532/1,192 (44.6%); B volatility-only 669/1,788 (37.4%); B volatility + tail/asymmetry 532/1,788 (29.8%). Adding tail/asymmetry features is associated with materially worse fit success in this implementation.
+- Saved-fit gradients and sampled Hessian curvature indicate weak optimization/identification in many fits. The original L-BFGS iteration/evaluation trace (including nit/nfev and termination details) was not persisted; the exact stopping mechanism remains unresolved. A nominal `FIT_OK` is not treated as proof of stationarity.
+
+**Forecast accuracy and calibration**
+
+- All-scored CRPS: H5 improvements are positive in 32/32 candidate × series cells, mean +3.72%; H20 positive in 21/32, mean +2.47%. No all-scored candidate survives the registered Holm correction (smallest adjusted p approximately 0.272).
+- Converged-only sensitivity has one Holm-significant cell: RGBITR H20, B volatility + tail, Ridge 3.0, +13.108% CRPS improvement, Holm p=0.031984. It has only 50/149 converged origins (33.6% coverage), while the all-scored comparison is not significant. This is selection-sensitive sensitivity evidence, not a pass.
+- A/B absolute calibration: 21 REJECTED, 47 UNRESOLVED, zero ABSOLUTELY_PASSING cells. Plain MBB: 4 ABSOLUTELY_PASSING, 4 UNRESOLVED. MBB remains the fixed comparator, not a certified standalone risk model.
+- PBO is unavailable: zero valid CSCV splits / eligible candidates in all eight series × horizon cells. This is INSUFFICIENT_SUPPORT, not a measured low or high PBO. Integration C remains closed because no same-cell A/B pair independently passes.
+
+**Model-specific diagnosis**
+
+- A-EGARCH changes conditional scale, while standardized skew/tail shape is static within each fit. The fitted skew parameter is generally small. The transformed Student-t degrees-of-freedom parameter kappa repeatedly sits near its upper bound (about 4.99, corresponding to nu around 7.1); combined with large local gradients this is boundary pressure / weak identification evidence, not proof of a well-identified optimum. Leverage did not establish robust incremental value.
+- B learns some conditional-scale dependence: the stronger registered volatility features have nontrivial coefficients. Its skew head slopes are generally small, and tail-feature slopes are close to zero; the tail intercept remains near its starting level (around 6). In this fitted implementation, B does not demonstrate meaningfully dynamic conditional skew/tail shape.
+- Adding tail/asymmetry features worsens B fit success and sampled conditioning. Matched tail ablations have too few common successful origins for a strong incremental-value conclusion.
+- The feature-to-forward-target diagnostics show the clearest individual-feature evidence for future realized volatility: 57/72 comparisons have positive expanding-OOS MSE gain and 18/72 intervals have a positive lower bound. For future cumulative return the corresponding counts are 11/72 and 0/72; for future absolute cumulative return 50/72 and 0/72; for future standardized skew 8/72 and 1/72; for future tail rate 11/72 and 0/72. These are one-feature diagnostics, overlapping targets and an uncorrected 360-comparison family; they are suggestive, not confirmatory evidence of joint predictive information.
+- The combined evidence is consistent with scale being more predictable than standardized shape under the tested feature pool. It does not prove that no joint or nonlinear shape information exists.
+
+**Confirmed implementation defect and version boundary**
+
+- Historical B v2 used an incorrect degrees-of-freedom transform for negative linear predictors. Production model version 3 now uses stable softplus; the historical v2 transform is isolated behind an explicit legacy path for exact reconstruction. The Python recursive reference and float32 PIT rank reconstruction were also corrected.
+- The empirical audit remains evidence about the historical v2 run. No v3 walk-forward has been run. A v3 rerun on the same frozen origins would be corrected development evidence, not independent confirmation and not a genuinely independent second WF.
+- Latest inspected focused CI run `52966587032`: 20 passed, 2 failed. Failures are in the legacy-transform compatibility test (the deliberately defective v2 transform returns a non-finite value for the negative-predictor fixture) and the implementation-check synthetic fixture. CI is not green; no full-suite success is claimed.
+
+**Scientific interpretation and decision boundary**
+
+- The audit rejects suitability of the tested A/B implementations under the registered gates. It does not establish that conditional distribution forecasting as a general concept is invalid.
+- The strongest supported mechanisms are: severe estimation/convergence failure; score contamination from non-converged fits; A's static standardized shape; B's weakly dynamic shape heads; stronger feature information for scale than for shape; no robust CRPS advantage after multiplicity correction; and inadequate support for PBO.
+- The audit does not justify adding nonlinear models, regime models, cross-market predictors or integration C automatically. Nor does it justify treating a scale-only signal as proof that the full conditional distribution is predictable.
+- **Test 2A audit checkpoint: CLOSED. Second-WF decision: OPEN / NOT AUTHORIZED.** The owner must choose among stopping the tested A/B line, a corrected v3 replication on the same historical origins, or a separately specified narrower scale-only experiment. No second WF or fine-tuning is launched by this journal entry.
+
+**Literature consulted**
+
+- Gneiting, Balabdaoui & Raftery (2007), “Probabilistic forecasts, calibration and sharpness,” *JRSS B*, DOI: https://doi.org/10.1111/j.1467-9868.2007.00587.x. Proper scores must be interpreted together with calibration and sharpness; PIT diagnostics are not interchangeable with forecast skill.
+- Giacomini & White (2006), “Tests of Conditional Predictive Ability,” *Econometrica*, DOI: https://doi.org/10.1111/j.1468-0262.2006.00618.x. Forecast comparisons can be conditional on available information and accommodate potentially misspecified forecasting models.
+- Berkowitz (2001), “Testing Density Forecasts, with Applications to Risk Management,” *JBES*, DOI: https://doi.org/10.1198/07350010152596718. Density forecasts should be assessed as distributions, while finite-sample power and support remain important.
+- Patton (2011), “Volatility forecast comparison using imperfect volatility proxies,” *Journal of Econometrics*, DOI: https://doi.org/10.1016/j.jeconom.2010.03.034. Noisy realized-volatility proxies and loss-function choice can distort forecast rankings; the feature-to-future-RV results are therefore diagnostic, not a direct validation of distribution forecasts.
+- Rigby & Stasinopoulos (2005), “Generalized additive models for location, scale and shape,” *JRSS C*, DOI: https://doi.org/10.1111/j.1467-9876.2005.00510.x. Distributional regression is a broad model class, but a valid class does not validate this experiment's linear parameter maps or available predictors.
+- Wang, Hyndman, Li & Kang (2023), “Forecast combinations: An over 50-year review,” *International Journal of Forecasting*, DOI: https://doi.org/10.1016/j.ijforecast.2022.11.005. Combination is a legitimate later research family, not a shortcut around failed component calibration.
+
