@@ -848,3 +848,12 @@ Implementation commits: `cc5d86a`, `d45f755`, `10bf6e2`. Synthetic tests were ex
 - Rigby & Stasinopoulos (2005), “Generalized additive models for location, scale and shape,” *JRSS C*, DOI: https://doi.org/10.1111/j.1467-9876.2005.00510.x. Distributional regression is a broad model class, but a valid class does not validate this experiment's linear parameter maps or available predictors.
 - Wang, Hyndman, Li & Kang (2023), “Forecast combinations: An over 50-year review,” *International Journal of Forecasting*, DOI: https://doi.org/10.1016/j.ijforecast.2022.11.005. Combination is a legitimate later research family, not a shortcut around failed component calibration.
 
+## 2026-12-31 — Test 2B commissioned; Path 2 transition fixed
+
+The owner commissioned a new scale-only Test 2B with the sequence: specification → code → walk-forward run → result analysis → (if failure) one comprehensive single-script knowledge audit, or (if positive) one positive-result verification → mandatory transition to Path 2 regardless of Test 2B outcome.
+
+- Test 2B is a new, narrower hypothesis following the negative Test 2A audit. It is not a rescue or relabeling of A/B.
+- Proposed method is documented in `docs/research/TEST_2B_METHOD.md` (commit `47370cbb6ab37e3530d6ca43c2b264309e08b6a8`). The detailed specification is marked PROPOSED pending owner approval. It proposes a fixed symmetric standardized Student-t(8.0) innovation and a causal scale-only log-variance regression using the five existing volatility features; no dynamic skew/tail heads.
+- Test 2B is a development experiment on the frozen existing panel/origin design; it is not independent confirmation. The previously inspected sealed origins remain excluded from selection and confirmation.
+- The owner requires only one audit script if Test 2B fails, solely to understand the failure. No iterative audit layers or automatic tuning are authorized. If positive, run a bounded positive-result verification, not a second WF.
+- **After Test 2B reaches GO / DEAD / UNRESOLVED and its conditional audit/verification is complete, transition to Path 2: Filtered Historical Simulation (FHS), regardless of outcome.** FHS is a separate branch, not a Test 2B fallback or candidate.
