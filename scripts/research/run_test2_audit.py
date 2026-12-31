@@ -507,7 +507,8 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
             rows.append({"origin": int(r.origin), "series": r.series, "candidate": candidate,
                 "converged": bool(r.converged), "objective_at_saved_parameters": None,
                 "gradient_norm": None, "projected_gradient_norm": None, "active_bounds": None,
-                "hessian_sample": False, "diagnostic_error": f"{type(exc).__name__}: {exc}"})
+                "hessian_sample": False, "diagnostic_error": f"{type(exc).__name__}: {exc}",
+                **(nu_diagnostics if not candidate.startswith("A-") else {})})
     detail = pd.DataFrame(rows)
     if detail.empty:
         return detail, pd.DataFrame()
