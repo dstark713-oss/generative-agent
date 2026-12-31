@@ -32,48 +32,23 @@ Read:
 - `learning/LEARNING_SYSTEM.md`;
 - the active method, implementation, tests and report.
 
-## Active research checkpoint
+## Completed checkpoint: Test 2A comprehensive audit
 
-Plain unconditional MBB absolute validation is closed. It is suitable only as the fixed research baseline, not as a standalone calibrated marginal, tail-risk, joint-dependence or path-risk model.
+Test 2A's full first-WF audit is complete and recorded in `docs/research/TEST_2_AUDIT_REPORT.md` and `docs/JOURNAL.md`. The current state and decision boundary are in `llm_memory/system/STATE.md`.
 
-The active checkpoint is Test 2A: standalone feature-conditioned marginal models versus the fixed Plain MBB baseline. Read:
-- `docs/research/TEST_2_METHOD.md`;
-- `config/research/test2.yaml`;
-- `src/generative_agent/research/test2.py`;
-- `llm_memory/system/STATE.md`.
+The historical A/B candidates did not establish suitability under the registered gates. Fit convergence was 36.3%, 63.6% of model score rows came from non-converged fits, no all-scored CRPS result survived Holm, A/B had zero absolutely passing calibration cells, and PBO was unsupported. The exact CRPS/PIT reconstruction passed. The audit identifies a confirmed historical v2 B softplus defect, corrected in production model version 3; no v3 WF has been run.
 
-Test 2A evaluates EGARCH/skew-t leverage variants and regularized distributional regression feature/penalty variants. Multiplicity and PBO are mandatory. Integration C is a gated second pass only after at least one A and one B candidate independently pass absolute calibration. The historical sealed segment remains exploratory.
+Do not state that the general concept of conditional distribution forecasting is disproven. Evidence is stronger for scale predictability than for conditional skew/tail shape under the tested features. The A/B implementations are rejected under the registered gates; broader concept validity remains unresolved.
 
-The earlier MBB + quantile-bridge experiment is historical. Its report is retained as research history; the bridge and production generator are not active components.
+**Second-WF status: OPEN / NOT AUTHORIZED.** The owner must choose whether to close the tested line, run a corrected v3 replication on the same historical origins (development evidence only), or commission a separately specified scale-only experiment. Do not start fine-tuning, a second WF, new model families, regime models or integration C without explicit approval.
 
 ## Execution contract
 
-### Current Test 2A comprehensive audit
-
-The first Test 2A WF did not establish A/B suitability: convergence is roughly 20–55% against the frozen 95% fit gate, CRPS comparisons did not survive Holm correction, PBO is unsupported, and integration C is closed.
-
-Follow `docs/research/TEST_2_OPTIMIZER_AUDIT.md`. This is a comprehensive model-failure audit, not merely an optimizer/code audit. It must diagnose:
-- implementation, likelihood, optimizer and estimation integrity, including scored non-converged fits;
-- whether the approved point-in-time features contain incremental predictive information for scale and standardized shape;
-- whether A's conditional-scale/static-shape structure or B's linear distributional mapping is conceptually misspecified;
-- forecast accuracy and calibration errors by location, scale, asymmetry, tail thickness, dynamics, state, series and horizon;
-- why CRPS effects are or are not significant after dependence-aware inference and Holm correction, including effective power and detectable effect size.
-
-Research roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED. The second WF remains planned. Same-history fine-tuning means its results are development evidence, not independent confirmation; the previously inspected sealed segment remains exploratory. Do not expand the registry, relax gates, tune on sealed data or start an unbounded tuning loop.
-
-
-
-### Canonical full audit runner — 2026-12-31
-
-The single canonical runner is scripts/research/run_test2_audit.py. It supersedes the earlier ledger-only report generator. It verifies the frozen run signature/input hashes and cached MBB baseline, performs development-only fit/contamination and dependence-aware inference, reconstructs the original A/B ensembles from saved parameters with the original path count and seeds, and checks CRPS/PIT reproduction before interpreting forecast decompositions.
-
-It also rebuilds the registered causal features from the frozen local panel, measures forward-target information with expanding-window one-feature diagnostics, evaluates lead-wise recursive marginal behaviour and causal volatility/time slices, and computes finite-difference gradients at all saved development fits plus deterministic sampled Hessian curvature. It statically checks the Numba Student-t degrees-of-freedom transforms. The original L-BFGS iteration/evaluation trace remains unavailable and must stay labelled as such.
-
-All tuning-facing summaries exclude purged and sealed origins. The script writes only docs/research/TEST_2_AUDIT_REPORT.md; raw data, ledgers, checkpoints and reconstructed paths remain local. Fine-tuning remains blocked until the full local report is regenerated, reviewed and implementation defects are addressed under the approved scope.
-
-The CLI now has a six-stage overall progress bar and nested workload bars. Exact-workload optimizations vectorize block-bootstrap resampling, index reconstruction inputs once, vectorize daily marginal quantiles, cache B training matrices across Ridge penalties and reuse regression state templates across candidates. No samples, paths, bootstrap repetitions, or gates are reduced. Runtime speedup remains unbenchmarked until owner-side execution.
-
-
-### Final audit implementation correction — 2026-12-31
-
-The v2 B softplus defect is corrected in production model version 3. The v2 transform is isolated behind an explicit legacy flag for historical reconstruction only. The recursive Python reference handles scalar warm-window comparisons, and PIT rank reconstruction preserves the original float32 ensemble dtype. The existing empirical report remains historical v2 evidence; no additional audit layer is planned.
+- Work on `main` only. No branches, worktrees or PRs without explicit permission.
+- Preserve the frozen dataset, MBB baseline, candidate registry and acceptance gates unless the owner approves a versioned methodological change.
+- Do not use the previously inspected sealed segment for selection or confirmation.
+- A corrected rerun on the same origins is not independent confirmation.
+- Separate model estimation reliability, forecast accuracy, absolute calibration, statistical significance and concept-level conclusions.
+- Do not infer model validity from synthetic tests, plausible paths or a single significant sensitivity cell.
+- Do not claim CI success: the latest inspected focused run was 20 passed / 2 failed.
+- No more audit layers or result archaeology. The completed audit is the evidence base for the owner's decision.
