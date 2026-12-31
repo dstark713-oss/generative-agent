@@ -769,3 +769,13 @@ The absolute-validation evidence supports this boundary: development primary cal
 - The current report generator has a stale “implementation run required” status string despite the completed numerical report; the `fit_coverage` field is score-record coverage rather than converged-fit coverage. Both are recorded as reporting defects, with no source changes made in this audit pass.
 - Next evidence required from the exact run directory: `candidate_ledger.csv`, `origin_scores.csv`, `run_manifest.json`. No raw market data or runtime CSVs are to be committed.
 - Fine-tuning remains blocked until origin-level audit is complete.
+
+
+### Test 2A audit runner implemented
+
+- Added `scripts/research/run_test2_audit.py` to process local `candidate_ledger.csv`, `origin_scores.csv` and `run_manifest.json` without loading raw market data or exposing CSV contents in the research discussion.
+- The runner generates only `docs/research/TEST_2_AUDIT_REPORT.md`: fit/message census; non-converged-score contamination; all-scored versus converged-only CRPS and quantile-loss sensitivity; paired circular block inference at lengths 4 and 8; lag-1 dependence, approximate effective support and empirical MDE80; matched B tail-feature ablation and A leverage comparisons; parameter stability summaries.
+- Added synthetic tests and included them in the focused Test 2 workflow.
+- No local empirical audit has been run yet. The existing report remains PARTIAL until the runner is executed against the exact first-WF local run directory.
+- The current run did not persist per-origin features, realized outcomes and forecast quantiles, optimizer gradient/Hessian telemetry or daily path diagnostics. The runner explicitly marks those questions unresolved instead of fabricating feature importance or forecast-error decomposition.
+- No dataset, model, candidate, threshold or research-method change.
