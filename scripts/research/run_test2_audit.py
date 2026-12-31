@@ -693,7 +693,7 @@ def _historical_git_hash_matches(root: Path, relative: str, expected: str) -> bo
             git_bytes = blob.stdout
             candidates = (
                 git_bytes,
-                git_bytes.replace(b"\\r\\n", b"\\n").replace(b"\\n", b"\\r\\n"),
+                git_bytes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"),
             )
             if any(hashlib.sha256(candidate).hexdigest() == expected for candidate in candidates):
                 return True
