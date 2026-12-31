@@ -317,7 +317,8 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                         if template is None:
                             template = test2._feature_state_init(hist[:, j], 1, max_h)
                             state_template_cache[template_key] = template
-                        paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
+                        paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed,
+                                                          state_template=template, legacy_df_transform=True)
                 except Exception as exc:
                     failures.append({"origin": origin, "series": sid, "candidate": cand,
                                      "error": f"{type(exc).__name__}: {exc}"})
@@ -343,12 +344,13 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                 for h in HORIZONS:
                     # Keep np.sum over each original float32 path slice: it is part of
                     # the original WF score reconstruction contract.
-                    ens = np.sum(paths[:, :h], axis=1).astype(float)
+                    ensemble_native = np.sum(paths[:, :h], axis=1)
+                    ens = ensemble_native.astype(float)
                     actual = float(np.sum(y[:h]))
                     q05, q50, q95 = np.quantile(ens, [.05, .50, .95])
-                    crps = test2.crps_ensemble(ens, actual)
+                    crps = test2.crps_ensemble(ensemble_native, actual)
                     pit_rng = np.random.default_rng(seed0+j*71+h)
-                    pit = (np.sum(ens < actual)+pit_rng.random())/(len(ens)+1)
+                    pit = (np.sum(ensemble_native < actual)+pit_rng.random())/(len(ensemble_native)+1)
                     forecast_rows.append({"origin": origin, "date": str(dates[origin].date()),
                         "series": sid, "candidate": cand, "converged": bool(r.converged),
                         "horizon": h, "actual": actual, "forecast_mean": float(ens.mean()),
@@ -571,7 +573,7 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, con
             design = np.column_stack([np.ones(len(features)), (features-mean)/scale])
             p = design.shape[1]
             ridge = float(params["ridge"]) if "ridge" in params else float(candidate.rsplit("R", 1)[1])
-            objective = lambda theta: float(regression_nll(design, target, theta, ridge, p))
+            objective = lambda theta: float(regression_nll(design, target, theta, ridge, p, legacy_df_transform=True))
             eta_n = np.clip(design @ x[2*p:3*p], -8.0, 8.0)
             nu_bug = 2.1 + eta_n + np.log1p(np.exp(-np.abs(eta_n)))
             nu_correct = 2.1 + np.logaddexp(0.0, eta_n)
@@ -646,18 +648,21 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, con
 def _implementation_checks(root: Path) -> pd.DataFrame:
     source = (root/"src/generative_agent/research/test2_kernels.py").read_text(encoding="utf-8")
     patterns = [
-        ("regression_nll", "nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))"),
-        ("regression_parameters", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
+        ("regression_nll", "nu = 2.1 + max(en, 0.0) + math.log1p(math.exp(-abs(en)))"),
+        ("regression_parameters", "nu[i] = 2.1 + max(en, 0.0) + math.log1p(math.exp(-abs(en)))"),
     ]
+    legacy_patterns = ("nu = 2.1 + en + math.log1p(math.exp(-abs(en)))",
+                       "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))")
     rows = []
-    for name, pattern in patterns:
+    for index, (name, pattern) in enumerate(patterns):
         start = source.find("def "+name+"(")
         end = source.find("\ndef ", start+5) if start >= 0 else -1
         body = source[start:end if end >= 0 else len(source)] if start >= 0 else ""
-        present = pattern in body
-        rows.append({"component": name, "check": "softplus parameterization",
-                     "status": "CONFIRMED DEFECT" if present else "pattern not present",
-                     "evidence": pattern if present else "manual source review required"})
+        correct, legacy = pattern in body, legacy_patterns[index] in body
+        status = "PASS" if correct and legacy else ("CONFIRMED DEFECT" if legacy and not correct else "UNRESOLVED")
+        evidence = "stable production transform; v2 expression retained only behind legacy flag" if status == "PASS" else "production transform / legacy separation not verified"
+        rows.append({"component": name, "check": "production/legacy softplus separation",
+                     "status": status, "evidence": evidence})
     return pd.DataFrame(rows)
 
 
@@ -837,7 +842,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "| Failure | Evidence | Alternative explanation | Classification |",
         "|---|---|---|---|",
         f"| Fit reliability below 95% gate | {census['convergence_share']:.1%} convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |",
-        f"| B degrees-of-freedom transform | Numba likelihood and parameter-generation kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus | Python reference uses logaddexp; nu can fall below the intended lower bound | CONFIRMED IMPLEMENTATION DEFECT |",
+        "| B degrees-of-freedom transform | First-WF v2 used the incorrect expression; production kernels now use stable softplus, with the exact v2 transform isolated behind the audit-only legacy flag | Historical first-WF scores describe defective v2, not corrected v3 | CONFIRMED HISTORICAL DEFECT; CORRECTED IN v3 |",
         f"| Non-converged fits were scored | {census['contamination_share']:.1%} of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |",
         "| Feature predictive information | Forward-target table and expanding OOS MSE gain above | Overlapping targets and low effective n can mask small effects | WEAK / UNSTABLE or UNRESOLVED by feature |",
         "| A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |",
@@ -846,15 +851,15 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "| Optimizer gradient/Hessian geometry | Finite-difference gradient at all saved fits; sampled Hessian curvature above | L-BFGS termination metadata (nit/nfev/status) was not persisted; local geometry is not the full optimization trace | PARTIALLY DIAGNOSED; termination history UNRESOLVED |",
         "",
         "## 11. Bounded fine-tuning proposal", "",
-        "1. Replace the incorrect degrees-of-freedom expression in regression_nll and regression_parameters with stable softplus max(eta, 0) + log1p(exp(-abs(eta))); regression_step must consume the corrected nu unchanged. Add negative/zero/positive eta tests, assert nu > 2.1, and restore NLL and pathwise equivalence. This is an implementation correction, not a model redesign.",
+        "1. The v3 production kernels now use stable softplus; the original v2 expression remains only behind an explicit legacy flag for historical reconstruction. The Python recursive reference and float32 PIT comparison are also corrected. This is an implementation correction, not a model redesign.",
         "2. Use reconstructed forecast diagnostics to decide whether A's static standardized shape or B's linear parameter mapping has a demonstrated material failure. Do not infer this from coefficient magnitudes.",
         "3. Do not add nonlinear models, new predictors, regime models or integration C from this audit. Require stable incremental information in the registered feature set first.",
         "4. Optimizer changes are not automatic: the original L-BFGS iteration/evaluation trace was not saved. Any estimator change must be one justified correction, not a broad search.",
-        "5. Increment model version and run signature after the kernel correction; invalidate old checkpoints. Re-run the first WF on the same frozen data/design to measure the repaired implementation. Treat that as corrected development evidence, not an independent second WF. Preserve the 95% fit gate, 2% practical threshold, Holm families, calibration gates, frozen dataset and MBB baseline.",
+        "5. Model version is now 3; v2 checkpoints cannot be reused. A corrected v3 first-WF run on the same frozen data/design is corrected development evidence, not an independent second WF. Preserve all original gates, the frozen dataset and MBB baseline.",
         "",
         "## 12. Audit boundary and roadmap", "",
         "- The runner reconstructs ensembles from saved parameters and the frozen local panel. It does not refit, refresh data or change the experiment.",
-        "- If CRPS/PIT reconstruction does not reproduce the first-WF scores within tolerance, forecast decomposition is UNRESOLVED.",
+        "- Historical reconstruction uses the isolated v2 transform and preserves float32 dtype through PIT ranking. If CRPS/PIT still fails tolerance, forecast decomposition remains UNRESOLVED.",
         "- This is the final audit layer. No further result archaeology is required; unavailable optimizer geometry remains explicitly unresolved.",
         "- The audit does not establish model suitability. Roadmap remains one bounded fine-tuning cycle, then the planned second WF.",
         "- Only this Markdown report is written. Raw data, ledgers, checkpoints, path arrays and intermediate tables remain local.",
