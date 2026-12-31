@@ -138,13 +138,14 @@ def score_audit(scores, ledger, reps):
         base = mbb[(mbb.series == series) & (mbb.horizon == horizon)][
             ["origin", "crps", "q05_loss", "q50_loss", "q95_loss"]]
         pair = g.merge(base, on="origin", suffixes=("_model", "_mbb"), validate="one_to_one")
-        calendar_origins = dev[dev.series.eq(series) & dev.horizon.eq(horizon)].origin.unique()\n        for subset, d in [("all_scored", pair), ("converged_only", pair[pair.converged])]:
+        calendar_origins = dev[dev.series.eq(series) & dev.horizon.eq(horizon)].origin.unique()
+        for subset, d in [("all_scored", pair), ("converged_only", pair[pair.converged])]:
             if d.empty:
                 continue
             bmean = float(d.crps_mbb.mean())
             diff = (d.crps_mbb-d.crps_model).to_numpy(float)
             a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=calendar_origins)
-            b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=devscores[devscores.series.eq(series) & devscores.horizon.eq(horizon)].origin.unique())
+            b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=calendar_origins)
             rows.append({"series": series, "horizon": int(horizon), "candidate": candidate,
                 "subset": subset, "origins": len(d), "converged_share": float(d.converged.mean()),
                 "relative_crps_improvement": float(diff.mean()/bmean) if bmean else None,
@@ -285,7 +286,9 @@ def build_report(run_dir: Path, output: Path, reps=2000):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate Test 2A audit report from local machine-readable artifacts.")
-    parser.add_argument("--run-dir", type=Path, required=True)
+    default_run_dir = Path("data/processed/test2") / EXPECTED_RUN_SIGNATURE[:16]
+    parser.add_argument("--run-dir", type=Path, default=default_run_dir,
+                        help=f"Local first-WF artifacts directory (default: {default_run_dir})")
     parser.add_argument("--output", type=Path, default=Path("docs/research/TEST_2_AUDIT_REPORT.md"))
     parser.add_argument("--replicates", type=int, default=2000)
     args = parser.parse_args()
