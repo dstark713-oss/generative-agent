@@ -63,8 +63,10 @@ Research roadmap: first WF → comprehensive audit → one bounded fine-tuning c
 
 
 
-### Audit runner correction — 2026-12-31
+### Canonical full audit runner — 2026-12-31
 
-The audit runner now excludes sealed/purged origins from diagnostic summaries, applies Holm separately to all-scored and converged-only families, preserves the full origin calendar and missingness in paired block bootstrap, and estimates power at relative CRPS effects of 1%, 2%, 3% and 5%. Parameter summaries are stratified by convergence status and B coefficients are mapped to registered feature names.
+The single canonical runner is scripts/research/run_test2_audit.py. It supersedes the earlier ledger-only report generator. It verifies the frozen run signature/input hashes and cached MBB baseline, performs development-only fit/contamination and dependence-aware inference, reconstructs the original A/B ensembles from saved parameters with the original path count and seeds, and checks CRPS/PIT reproduction before interpreting forecast decompositions.
 
-The report must explicitly retain UNRESOLVED labels for feature-level predictive attribution, location/scale/shape decomposition, daily recursive-path diagnostics, regime-conditioned performance and optimizer gradient/Hessian geometry when those data were not persisted. Fine-tuning remains blocked pending CI and owner-side report regeneration.
+It also rebuilds the registered causal features from the frozen local panel, measures forward-target information with expanding-window one-feature diagnostics, evaluates lead-wise recursive marginal behaviour and causal volatility/time slices, and computes finite-difference gradients at all saved development fits plus deterministic sampled Hessian curvature. It statically checks the Numba Student-t degrees-of-freedom transforms. The original L-BFGS iteration/evaluation trace remains unavailable and must stay labelled as such.
+
+All tuning-facing summaries exclude purged and sealed origins. The script writes only docs/research/TEST_2_AUDIT_REPORT.md; raw data, ledgers, checkpoints and reconstructed paths remain local. Fine-tuning remains blocked until the full local report is regenerated, reviewed and implementation defects are addressed under the approved scope.
