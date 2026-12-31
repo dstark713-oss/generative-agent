@@ -109,3 +109,16 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 - Added `scripts/research/run_test2_audit.py`: processes the exact local Test 2 run's candidate ledger, origin scores and manifest; writes only `docs/research/TEST_2_AUDIT_REPORT.md`. It reports fit/message census, warning-fit score contamination, converged-only sensitivity, dependence-aware paired CRPS/quantile-loss inference, approximate effective support/MDE80, matched B feature-group and A leverage comparisons, and parameter stability.
 - Added synthetic tests in `tests/research/test_test2_audit.py` and included them in focused Test 2 CI. No local empirical audit has been run yet; the existing audit report remains preliminary until the owner runs the script against the exact local run directory.
 - The current run did not persist feature matrices, realized target/forecast quantile values, optimizer gradient/Hessian telemetry or daily path diagnostics. Individual feature predictive value and direct location/scale/shape/path-error attribution remain unresolved; no proxy inference is allowed.
+
+
+## Test 2A comprehensive audit runner correction — 2026-12-31
+
+The audit runner was corrected after review identified four inference/reporting defects:
+- Parameter summaries now use development origins only and are stratified by convergence status; sealed/purged rows cannot influence tuning diagnostics.
+- Converged-only comparisons receive their own Holm adjustment over the registered 32-slot family per horizon.
+- Paired circular block bootstrap retains the complete development-origin calendar and missing-origin mask; sparse converged-only rows are not compressed into false adjacency.
+- Power estimates are reported for relative CRPS effects of 1%, 2%, 3% and 5%, alongside an empirical MDE80 diagnostic.
+
+B regression coefficients are labelled by the registered feature order. The report explicitly marks individual-feature predictive attribution, location/scale/shape decomposition, daily recursive-path errors, regime-conditioned performance and optimizer geometry unresolved where the first WF did not persist the required telemetry.
+
+The runner and synthetic regression tests have been updated on main. The new implementation has not yet been verified by a completed CI run or by owner-side regeneration against the frozen local artifacts. Do not start fine-tuning until the corrected report is generated and reviewed.
