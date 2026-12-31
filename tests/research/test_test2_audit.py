@@ -35,14 +35,14 @@ class TestFullTest2Audit(unittest.TestCase):
         self.assertIsNotNone(a["mde80_abs"])
         self.assertEqual(set(a["power"]), {"0.01", "0.02", "0.03", "0.05"})
 
-    def test_implementation_check_detects_incorrect_softplus_in_all_three_kernels(self):
+    def test_implementation_check_detects_incorrect_softplus_in_both_kernels(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root/"src/generative_agent/research"
             target.mkdir(parents=True)
             (target/"test2_kernels.py").write_text(
                 "def regression_nll():\n nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))\n"
-                "def regression_parameters():\n nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n"
+                "def regression_parameters():\n nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n",
                 encoding="utf-8")
             result = _implementation_checks(root)
             self.assertEqual(len(result), 2)
