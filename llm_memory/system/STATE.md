@@ -20,6 +20,23 @@ The repository is a **Research Only** system. Production path generation and ext
 - The historical MBB + quantile-bridge comparison remains archived; the bridge is not active.
 - Plain unconditional MBB absolute validation is closed. Decision: suitable only as the research baseline; not suitable for standalone calibrated marginal forecasting, tail-risk/VaR/ES inference, joint dependence modelling or drawdown/path-risk estimation. It is not approved for operational use.
 
+## Active checkpoint: Test 2B scale-only conditional marginal model
+
+**Status:** high-level scope approved by owner; detailed method specification proposed, awaiting approval before implementation. Method: `docs/research/TEST_2B_METHOD.md`. Chronological record: `docs/JOURNAL.md`.
+
+Owner-mandated sequence:
+1. Freeze Test 2B specification.
+2. Implement isolated Test 2B code/config/tests.
+3. Owner runs the frozen local-data walk-forward.
+4. Analyze the empirical result.
+5. If failure/underperformance: exactly one comprehensive audit script/report, only to gain knowledge and understand failure. No iterative audit layers or automatic tuning.
+6. If positive: one bounded positive-result verification of provenance, score/PIT reconstruction, calibration, gates and sensitivity.
+7. After terminal classification and conditional audit/verification, transition to Path 2 / Filtered Historical Simulation (FHS), regardless of Test 2B outcome.
+
+Test 2B is separate from historical Test 2A and uses the frozen dataset. The 50 previously inspected sealed origins cannot be used for selection or confirmation. No dataset refresh or mutation. No cross-market, directional, conditional skew or conditional tail features in Test 2B. The proposed fixed Student-t shape is not a claim that the true returns are symmetric.
+
+**Path 2 is mandatory after Test 2B and remains a separate research branch.** Do not merge FHS into Test 2B or cancel Path 2 because Test 2B fails or succeeds.
+
 ## Completed checkpoint: Test 2A comprehensive audit
 
 **Status:** audit CLOSED; second-WF decision OPEN and NOT AUTHORIZED. The full empirical result is committed at `docs/research/TEST_2_AUDIT_REPORT.md`; chronological decision record is in `docs/JOURNAL.md`.
