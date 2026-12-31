@@ -519,7 +519,12 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
         active_bound_fits=("active_bounds", lambda x: int((x.fillna(0)>0).sum())),
         hessian_sample_n=("hessian_sample", "sum"),
         median_hessian_condition=("hessian_abs_condition", "median"),
-        negative_curvature_samples=("negative_curvature_directions", lambda x: int((x.fillna(0)>0).sum()))
+        negative_curvature_samples=("negative_curvature_directions", lambda x: int((x.fillna(0)>0).sum())),
+        min_buggy_nu=("nu_bug_min", "min"),
+        median_buggy_nu=("nu_bug_median", "median"),
+        share_training_nu_le_2=("nu_bug_below_2_share", "mean"),
+        share_training_nu_nonpositive=("nu_bug_nonpositive_share", "mean"),
+        min_correct_nu=("nu_correct_min", "min")
     ).reset_index()
     return detail, summary
 
