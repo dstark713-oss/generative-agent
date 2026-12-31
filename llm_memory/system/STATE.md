@@ -92,3 +92,15 @@ The approved method is `docs/research/TEST_2_METHOD.md`. The first execution com
 - The owner completed the first local Test 2A WF and committed the report at `docs/research/TEST_2_REPORT.md`. A/B did not pass; integration C is closed.
 - The current next stage is the comprehensive audit specified in `docs/research/TEST_2_OPTIMIZER_AUDIT.md`, followed by one bounded fine-tuning cycle and the planned second WF.
 - Focused CI status and local empirical run status are separate; do not infer one from the other.
+
+
+## Test 2A comprehensive audit — preliminary findings
+
+- Preliminary report: `docs/research/TEST_2_AUDIT_REPORT.md`. Status is PARTIAL, not audit closure.
+- First-WF report records 6,368 fit attempts, 3,907 optimizer warnings and 14 failed fits; 2,447 attempts converged (38.4% across the full run). The runner still simulates and scores finite parameter vectors when optimizer success is false.
+- Across the 32 development candidate × series × horizon cells, H5 relative CRPS effects are positive in 32/32 (unweighted mean 3.72%; 16/32 intervals exclude zero), but the smallest Holm-adjusted p is 0.176. H20 effects are positive in 21/32 (unweighted mean 2.47%; only 1/32 interval excludes zero), smallest Holm-adjusted p 0.272. These are descriptive because non-converged fits are included.
+- A/B absolute calibration: 0/64 cells pass; 21 rejected and 43 unresolved. MBB: 4/8 pass, 4 unresolved. PBO has zero eligible candidates because none meet the convergence gate; PBO is unsupported, not estimated.
+- Preliminary conceptual hypotheses: A's static standardized innovation shape may be too restrictive; B's linear mapping may be weakly identified or lack stable incremental feature information; recursive model paths may fail to beat MBB's empirical within-block dependence. None is yet a confirmed root cause.
+- Stage 3A conditional-shape evidence is heterogeneous: positive and robust in RGBI/RGBITR, not established in CNY/RUB, Gold, IMOEX or MCFTR. This is relevant prior evidence, not a direct replication of Test 2.
+- Local origin-level evidence is required to complete optimizer diagnosis, warning-fit sensitivity, paired loss dependence, power/MDE, and state-conditioned forecast analysis. Required local files: `candidate_ledger.csv`, `origin_scores.csv`, `run_manifest.json`. Do not request raw market data or commit runtime files.
+- Fine-tuning is not ready and is not authorized by the preliminary report. Roadmap remains first WF → comprehensive audit → one bounded fine-tuning cycle → second WF.
