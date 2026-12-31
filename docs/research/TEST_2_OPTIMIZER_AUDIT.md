@@ -372,3 +372,10 @@ The full audit runner uses exact-workload optimizations only:
 - no path count, bootstrap replicate count, sample size, optimizer-fit coverage, or statistical gate is reduced.
 
 The CLI displays a six-stage overall progress bar, plus workload bars for provenance hashes, paired bootstrap cells, matched ablations, reconstructed origins, optimizer fits, feature construction and feature × target diagnostics. Progress bars are automatically disabled in non-interactive CI output. These changes have not yet been benchmarked on the owner's machine; no runtime speedup is claimed until comparable timing is measured.
+
+
+## Final implementation correction record — 2026-12-31
+
+The final source review localized the two failing equivalence checks and the PIT discrepancy. The v2 B softplus defect is corrected in production model version 3; the exact v2 transform remains behind an explicit legacy flag used only to reproduce the historical first WF. The Python recursive reference now handles scalar warm-window comparisons with array-safe integer conversion. The PIT audit preserves the original float32 ensemble dtype through rank comparison, explaining the former one-rank (1 / 20,001) discrepancy. The regression state template is read-only and was not the cause. No dataset, candidate, path count, bootstrap count, statistical gate or research hypothesis changed.
+
+The existing empirical report remains historical v2 evidence and is not silently rewritten. The canonical runner now has the compatibility path required to reproduce that run and test exact CRPS/PIT equality. The source correction is complete; no additional audit layer is required.
