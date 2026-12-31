@@ -345,7 +345,7 @@ The default run directory is data/processed/test2/f8449739b4a1cf71/. The script 
 
 The single run performs:
 
-1. Fit census once per origin × series × candidate, optimizer status/message census, scored-nonconverged contamination and development-only parameter stability.
+1. Verify the frozen run signature and every recorded input hash; reconcile the persisted MBB rows against the cached Test 1 baseline; statically inspect the registered Numba distribution-parameter transforms; then perform the fit census once per origin × series × candidate, optimizer status/message census, scored-nonconverged contamination and development-only parameter stability.
 2. All-scored and converged-only paired CRPS/quantile-loss comparisons, gap-preserving moving-block inference at blocks 4 and 8, fixed 32-slot Holm families, effective support and power at 1/2/3/5% relative effects.
 3. Reproduction of deterministic A/B path ensembles from saved fit parameters, the frozen panel, original path count and original seed derivation. Reconstructed CRPS and randomized PIT must reproduce the persisted first-WF scores within numerical tolerance before forecast decomposition is interpreted.
 4. Lead-wise daily marginal diagnostics and H5/H20 cumulative forecast location, scale, asymmetry and tail summaries.
