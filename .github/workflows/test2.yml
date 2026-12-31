@@ -9,6 +9,8 @@ on:
       - "src/generative_agent/research/test2_kernels.py"
       - "pyproject.toml"
       - "tests/research/test_test2.py"
+      - "tests/research/test_test2_audit.py"
+      - "scripts/research/run_test2_audit.py"
       - "config/research/test2.yaml"
   workflow_dispatch:
 
@@ -28,4 +30,4 @@ jobs:
       - name: Install project and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run focused Test 2 synthetic tests
-        run: python -m pytest -q tests/research/test_test2.py
+        run: python -m pytest -q tests/research/test_test2.py tests/research/test_test2_audit.py
