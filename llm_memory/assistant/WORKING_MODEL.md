@@ -20,6 +20,13 @@
 - Do not monitor or continue in the background. Stop when interrupted.
 - Do not ask the owner to repeat information already present in current repository state.
 
+## Machine-readable research artifacts
+
+- Do not read, paste, or load large CSV/JSON/runtime artifacts into the conversational context when their contents can be processed programmatically.
+- Write reproducible scripts to analyze machine-readable artifacts locally. The assistant reviews only compact, human-readable reports under `docs/`.
+- Raw datasets, ledgers, origin-level scores, checkpoints and generated intermediate tables remain local-only and are not committed. Commit only source, tests, method documentation and the final Markdown report when appropriate.
+- If an artifact lacks fields needed for a research question, state the evidence gap and design narrowly scoped future instrumentation; do not infer missing quantities from convenient proxies.
+
 ## Reasoning and communication
 
 - Separate statistical description from prediction, implementation correctness from model validity, and generated output from empirical evidence.
