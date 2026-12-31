@@ -690,6 +690,11 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
         feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps, context)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
+    forecast_summary = forecast.groupby(["series", "horizon", "candidate", "converged"]).agg(
+        n=("actual", "size"), mean_location_error=("location_error", "mean"),
+        median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
+        median_forecast_sd=("forecast_sd", "median"), median_left_width=("left_width", "median"),
+        median_right_width=("right_width", "median"), pit_mean=("pit", "mean")).reset_index() if not forecast.empty else pd.DataFrame()
     calibration_path, pbo_path = run_dir/"absolute_calibration.csv", run_dir/"pbo.csv"
     calibration = pd.read_csv(calibration_path) if calibration_path.exists() else pd.DataFrame()
     pbo = pd.read_csv(pbo_path) if pbo_path.exists() else pd.DataFrame()
@@ -736,11 +741,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
             f"- Reconstruction failures/non-finite ensembles: {reconstruction['reconstruction_failures']}.",
             *[f"  - origin={x['origin']} series={x['series']} candidate={x['candidate']}: {x['error']}" for x in reconstruction['failure_examples']],
             "### Location / scale / asymmetry", "",
-            _md(forecast.groupby(["series", "horizon", "candidate", "converged"]).agg(
-                n=("actual", "size"), mean_location_error=("location_error", "mean"),
-                median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
-                median_forecast_sd=("forecast_sd", "median"), median_left_width=("left_width", "median"),
-                median_right_width=("right_width", "median"), pit_mean=("pit", "mean")).reset_index()),
+            _md(forecast_summary),
             "",
             "### Daily recursive dynamics by lead", "", _md(daily_diag),
         ]
