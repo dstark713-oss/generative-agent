@@ -98,7 +98,7 @@ def _fs_logpdf_scalar(z: float, lam: float, nu: float) -> float:
 def egarch_nll(x: np.ndarray, theta: np.ndarray, leverage: bool, abs_mean: float) -> float:
     omega, alpha, beta, gamma, eta, kappa = theta
     lam = 0.95 * math.tanh(eta)
-    nu = 2.1 + math.log1p(math.exp(kappa))
+    nu = 2.1 + max(kappa, 0.0) + math.log1p(math.exp(-abs(kappa)))
     init_var = max(np.mean(x * x), 1e-8)
     logv = math.log(init_var)
     total = 0.0
@@ -115,7 +115,7 @@ def egarch_nll(x: np.ndarray, theta: np.ndarray, leverage: bool, abs_mean: float
 
 @njit(cache=True)
 def regression_nll(design: np.ndarray, y: np.ndarray, theta: np.ndarray,
-                   ridge: float, p: int) -> float:
+                   ridge: float, p: int, legacy_df_transform: bool = False) -> float:
     total = 0.0
     for i in range(len(y)):
         eta_s, eta_l, eta_n = 0.0, 0.0, 0.0
@@ -126,7 +126,10 @@ def regression_nll(design: np.ndarray, y: np.ndarray, theta: np.ndarray,
         sigma = math.exp(min(5.0, max(-12.0, eta_s)))
         lam = 0.95 * math.tanh(eta_l)
         en = min(8.0, max(-8.0, eta_n))
-        nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))
+        if legacy_df_transform:
+            nu = 2.1 + en + math.log1p(math.exp(-abs(en)))
+        else:
+            nu = 2.1 + max(en, 0.0) + math.log1p(math.exp(-abs(en)))
         total -= _fs_logpdf_scalar(y[i] / sigma, lam, nu) - math.log(sigma)
     penalty = 0.0
     for j in range(1, p):
@@ -139,6 +142,7 @@ def regression_parameters(
     var20, var60, rv20, rv60, rv240, sum240, sum2_240, sum3_240,
     sum60, sum2_60, sum3_60, down_sum, down_count, up_sum, up_count,
     left_count, right_count, coef, x_mean, x_scale, include_tail: bool,
+    legacy_df_transform: bool = False,
 ):
     n = len(var20)
     p = len(coef) // 3
@@ -175,7 +179,10 @@ def regression_parameters(
         sigma[i] = math.exp(min(5.0, max(-12.0, es)))
         lam[i] = 0.95 * math.tanh(el)
         en = min(8.0, max(-8.0, en))
-        nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))
+        if legacy_df_transform:
+            nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))
+        else:
+            nu[i] = 2.1 + max(en, 0.0) + math.log1p(math.exp(-abs(en)))
     return sigma, lam, nu
 
 
