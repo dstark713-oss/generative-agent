@@ -399,11 +399,11 @@ def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
     state["sum2_60"] += new_z*new_z-old60_z*old60_z
     state["sum3_60"] += new_z**3-old60_z**3
     state["down_sum"] += np.where(new_z < 0, new_z*new_z, 0)-np.where(old60_z < 0, old60_z*old60_z, 0)
-    state["down_count"] += (new_z < 0).astype(np.int32)-(old60_z < 0).astype(np.int32)
+    state["down_count"] += (new_z < 0).astype(np.int32)-np.asarray(old60_z < 0, dtype=np.int32)
     state["up_sum"] += np.where(new_z > 0, new_z*new_z, 0)-np.where(old60_z > 0, old60_z*old60_z, 0)
-    state["up_count"] += (new_z > 0).astype(np.int32)-(old60_z > 0).astype(np.int32)
-    state["left_count"] += (new_z < -2).astype(np.int32)-(old240_z < -2).astype(np.int32)
-    state["right_count"] += (new_z > 2).astype(np.int32)-(old240_z > 2).astype(np.int32)
+    state["up_count"] += (new_z > 0).astype(np.int32)-np.asarray(old60_z > 0, dtype=np.int32)
+    state["left_count"] += (new_z < -2).astype(np.int32)-np.asarray(old240_z < -2, dtype=np.int32)
+    state["right_count"] += (new_z > 2).astype(np.int32)-np.asarray(old240_z > 2, dtype=np.int32)
     state["sim_raw"][:, step] = draw
     state["sim_z"][:, step] = new_z
     state["step"] = step+1
