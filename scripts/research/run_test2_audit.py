@@ -742,10 +742,13 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
         audit_bar.set_postfix_str("optimizer gradients and Hessian samples")
         audit_bar.update(1)
-        feature_diag, feature_panel = _feature_diagnostics(root, ledger, config_path, reps, context)
+        feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps, context)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
         audit_bar.set_postfix_str("causal features and state diagnostics")
         audit_bar.update(1)
+    else:
+        audit_bar.set_postfix_str("empirical stages skipped (synthetic mode)")
+        audit_bar.update(3)
     forecast_summary = forecast.groupby(["series", "horizon", "candidate", "converged"]).agg(
         n=("actual", "size"), mean_location_error=("location_error", "mean"),
         median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
