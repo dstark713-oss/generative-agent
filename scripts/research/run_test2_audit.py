@@ -239,6 +239,7 @@ def _context(root: Path, config_path: Path):
     mp = bp.parent/"origin_manifest.csv"
     if not bp.exists() or not mp.exists():
         raise FileNotFoundError("Frozen MBB parquet and origin_manifest.csv are required.")
+    baseline = pd.read_parquet(bp)
     origin_manifest = pd.read_csv(mp)
     frozen_split = {int(r.origin_index): str(r.split) for r in origin_manifest.itertuples()}
     if frozen_split != split_map:
