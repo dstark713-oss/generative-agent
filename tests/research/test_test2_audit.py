@@ -13,9 +13,9 @@ class TestTest2Audit(unittest.TestCase):
     def test_holm_adjustment_preserves_missing_values(self):
         adjusted = holm_adjust([0.01, 0.04, None, 0.03], family_size=4)
         self.assertAlmostEqual(adjusted[0], 0.04)
-        self.assertAlmostEqual(adjusted[1], 0.06)
+        self.assertAlmostEqual(adjusted[1], 0.09)
         self.assertIsNone(adjusted[2])
-        self.assertAlmostEqual(adjusted[3], 0.06)
+        self.assertAlmostEqual(adjusted[3], 0.09)
 
     def test_block_inference_is_deterministic_and_reports_support(self):
         values = np.linspace(0.1, 1.0, 80) + np.sin(np.arange(80)) * 0.1
