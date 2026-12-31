@@ -509,7 +509,7 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
             scale = np.where(scale < 1e-8, 1.0, scale)
             design = np.column_stack([np.ones(len(features)), (features-mean)/scale])
             p = design.shape[1]
-            ridge = float(params.get("ridge", 0.0))
+            ridge = float(params["ridge"]) if "ridge" in params else float(candidate.rsplit("R", 1)[1])
             objective = lambda theta: float(regression_nll(design, target, theta, ridge, p))
             eta_n = np.clip(design @ x[2*p:3*p], -8.0, 8.0)
             nu_bug = 2.1 + eta_n + np.log1p(np.exp(-np.abs(eta_n)))
