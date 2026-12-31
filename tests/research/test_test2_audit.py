@@ -30,7 +30,7 @@ class TestTest2Audit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "run_manifest.json").write_text(
-                json.dumps({"signature": "synthetic-audit-run"}), encoding="utf-8")
+                json.dumps({"signature": "f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289"}), encoding="utf-8")
             ledger, scores = [], []
             series_ids = ["mcftr", "rgb_itr", "cny_rub", "gold_rub"]
             candidates = ["A-EGARCH-L0", "A-EGARCH-L1"]
@@ -60,7 +60,7 @@ class TestTest2Audit(unittest.TestCase):
             output = root / "TEST_2_AUDIT_REPORT.md"
             result = build_report(root, output, reps=100)
             report = result.read_text(encoding="utf-8")
-            self.assertIn("synthetic-audit-run", report)
+            self.assertIn("f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289", report)
             self.assertIn("converged-only sensitivity", report)
             self.assertIn("Individual feature predictive information is not identified", report)
 
