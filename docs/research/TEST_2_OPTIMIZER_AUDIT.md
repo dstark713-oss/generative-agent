@@ -292,3 +292,23 @@ The ledger and manifest are sufficient to begin the fit census, but not necessar
 - EDA hypothesis basis: `docs/research/EDA_SYNTHESIS.md`, `docs/research/SCALE_SHAPE_REPORT.md`, `docs/research/REGIMES_TAILS_SYNTHESIS.md`.
 - Governance: `llm_memory/research/GOVERNANCE.md`, `llm_memory/learning/LEARNING_SYSTEM.md`.
 - Current status: `llm_memory/system/STATE.md`.
+
+
+## 10. Reproducible machine-artifact audit runner
+
+Do not inspect or paste large CSV/JSON contents into the research discussion. Use the committed runner to process the exact local run directory and write one human-readable report under docs:
+
+```powershell
+python scripts/research/run_test2_audit.py --run-dir data/processed/test2/<run-signature-prefix>
+```
+
+Required inputs are only:
+- `candidate_ledger.csv`;
+- `origin_scores.csv`;
+- `run_manifest.json`.
+
+The runner produces or replaces `docs/research/TEST_2_AUDIT_REPORT.md`. It performs fit/status and warning-message census, joins fit convergence to scored forecast rows, compares all-scored versus converged-only CRPS and quantile-loss results, runs paired circular moving-block inference at block lengths 4 and 8, reports lag-1 dependence / approximate effective support / empirical MDE80, compares the B tail-feature ablation at matched ridge penalties and A leverage variants on common converged origins, and summarizes parameter stability across origins.
+
+The runner does not load raw market data and does not commit machine artifacts. Only the Markdown report is a repository deliverable.
+
+Important evidence boundary: the original run did not persist per-origin feature matrices, realized target values, forecast quantile values, optimizer gradients/Hessians or daily simulated path diagnostics. The runner must mark individual feature predictive information, direct location/scale/shape error attribution, exact optimizer geometry and recursive path error decomposition as unresolved. It must not infer them from coefficient magnitudes or substitute convenient proxies. Any new instrumentation is a separate, explicitly approved change for a future run.
