@@ -45,7 +45,7 @@ def _sample_blocks(x, block, rng):
     return x[idx]
 
 
-def block_inference(values, block, reps=2000, seed=20261231, origins=None, baseline_mean=None):
+def block_inference(values, block, reps=2000, seed=20261231, origins=None, baseline_mean=None, calendar_origins=None):
     raw = np.asarray(values, dtype=float)
     if origins is None:
         origins = np.arange(len(raw))
@@ -54,7 +54,7 @@ def block_inference(values, block, reps=2000, seed=20261231, origins=None, basel
         raise ValueError("origins and values must have equal length")
     order = np.argsort(origins, kind="stable")
     raw, origins = raw[order], origins[order]
-    calendar = np.unique(origins)
+    calendar = np.unique(origins if calendar_origins is None else np.asarray(calendar_origins))
     x = _calendar_vector(raw, origins, calendar)
     valid = np.isfinite(x)
     n = int(valid.sum())
@@ -143,8 +143,8 @@ def score_audit(scores, ledger, reps):
                 continue
             bmean = float(d.crps_mbb.mean())
             diff = (d.crps_mbb-d.crps_model).to_numpy(float)
-            a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean)
-            b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean)
+            a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=devscores[devscores.series.eq(series) & devscores.horizon.eq(horizon)].origin.unique())
+            b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=devscores[devscores.series.eq(series) & devscores.horizon.eq(horizon)].origin.unique())
             rows.append({"series": series, "horizon": int(horizon), "candidate": candidate,
                 "subset": subset, "origins": len(d), "converged_share": float(d.converged.mean()),
                 "relative_crps_improvement": float(diff.mean()/bmean) if bmean else None,
@@ -189,7 +189,7 @@ def paired_model_comparisons(scores, ledger, reps):
                 if p.empty:
                     continue
                 inf = block_inference((p.crps_left-p.crps_right).to_numpy(float), 4, reps,
-                                      origins=p.origin.to_numpy())
+                                      origins=p.origin.to_numpy(), calendar_origins=cell.origin.unique())
                 rows.append({"comparison": label, "series": sid, "horizon": int(h), "ridge": ridge,
                     "common_converged_origins": len(p), "mean_crps_advantage": inf["mean"],
                     "block4_p": inf["p"], "ci_low": inf["ci_low"], "ci_high": inf["ci_high"],
@@ -243,7 +243,7 @@ def build_report(run_dir: Path, output: Path, reps=2000):
         "### Failure messages", "", *[f"- {str(k)[:180]}: {int(v)}" for k,v in messages.items()],
         "### Status by candidate and series", "", md(status_table), "",
         "## 2. Forecast accuracy and non-converged-score sensitivity", "",
-        "All-scored rows are descriptive only when attached to non-converged fits. Converged-only rows are a sensitivity analysis, not a substitute for the frozen 95% fit gate.",
+        "All-scored rows are descriptive only when attached to non-converged fits. Converged-only sensitivity rows are a sensitivity analysis, not a substitute for the frozen 95% fit gate.",
         "### All-scored", "", md(all_rows), "",
         "### Converged-only", "", md(conv_rows), "",
         "Holm adjustment is computed separately for all-scored and converged-only families, with 32 registered slots per horizon. Missing tests remain missing and cannot pass.",
