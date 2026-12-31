@@ -371,7 +371,8 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
     rows = []
     dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
     for origin in tqdm(dev_origins, desc="Build causal features", unit="origin",
-                       dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty()):
+                       dynamic_ncols=True, leave=True, position=1,
+                       disable=not sys.stderr.isatty()):
         origin = int(origin)
         hist = panel[:origin+1]
         for j, sid in enumerate(SERIES):
@@ -661,7 +662,10 @@ def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, A
     if not isinstance(recorded, dict) or not recorded:
         raise ValueError("Run manifest has no input_hashes; frozen provenance cannot be verified.")
     checked, missing, changed = 0, [], []
-    for original, expected in recorded.items():
+    hash_progress = tqdm(recorded.items(), total=len(recorded), desc="Verify frozen input hashes",
+                         unit="file", dynamic_ncols=True, leave=True, position=1,
+                         disable=not sys.stderr.isatty())
+    for original, expected in hash_progress:
         normalized = str(original).replace(chr(92), "/")
         marker = "/generative-agent/"
         if marker not in normalized:
