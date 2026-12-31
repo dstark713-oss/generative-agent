@@ -48,6 +48,61 @@ class TestFullTest2Audit(unittest.TestCase):
         self.assertIsNotNone(a["mde80_abs"])
         self.assertEqual(set(a["power"]), {"0.01", "0.02", "0.03", "0.05"})
 
+    def test_manifest_accepts_historical_hash_for_revised_sources_only(self):
+        import hashlib
+        import subprocess
+        from scripts.research.run_test2_audit import _verify_manifest_hashes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/"generative-agent"
+            root.mkdir()
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "audit-test@example.com"],
+                           cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "Audit Test"],
+                           cwd=root, check=True)
+            relative = "src/generative_agent/research/test2.py"
+            source = root/relative
+            source.parent.mkdir(parents=True)
+            source.write_text("historical source\\n", encoding="utf-8")
+            subprocess.run(["git", "add", relative], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-m", "historical source"],
+                           cwd=root, check=True, capture_output=True)
+            expected = hashlib.sha256(source.read_bytes()).hexdigest()
+            source.write_text("current corrected source\\n", encoding="utf-8")
+            recorded = {str(source): expected}
+            signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
+            result = _verify_manifest_hashes(root, {"input_hashes": recorded, "signature": signature})
+            self.assertEqual(result["checked"], 1)
+            self.assertEqual(result["changed"], [])
+
+    def test_manifest_does_not_accept_historical_hash_for_unapproved_file(self):
+        import hashlib
+        import subprocess
+        from scripts.research.run_test2_audit import _verify_manifest_hashes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)/"generative-agent"
+            root.mkdir()
+            subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "audit-test@example.com"],
+                           cwd=root, check=True)
+            subprocess.run(["git", "config", "user.name", "Audit Test"],
+                           cwd=root, check=True)
+            relative = "data/immutable.csv"
+            target = root/relative
+            target.parent.mkdir(parents=True)
+            target.write_text("historical data\\n", encoding="utf-8")
+            subprocess.run(["git", "add", relative], cwd=root, check=True)
+            subprocess.run(["git", "commit", "-m", "historical data"],
+                           cwd=root, check=True, capture_output=True)
+            expected = hashlib.sha256(target.read_bytes()).hexdigest()
+            target.write_text("modified data\\n", encoding="utf-8")
+            recorded = {str(target): expected}
+            signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "Frozen provenance mismatch"):
+                _verify_manifest_hashes(root, {"input_hashes": recorded, "signature": signature})
+
     def test_implementation_check_detects_incorrect_softplus_in_both_kernels(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
