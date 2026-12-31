@@ -520,7 +520,11 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, con
     for (cand, sid, conv), group in dev.groupby(["candidate", "series", "converged"]):
         samples[(cand, sid, bool(conv))] = int(group.iloc[len(group)//2].origin)
     rows = []
-    for r in dev.itertuples():
+    training_cache = {}
+    progress = tqdm(dev.itertuples(), total=len(dev), desc="Optimizer geometry",
+                    unit="fit", dynamic_ncols=True, leave=True,
+                    disable=not sys.stderr.isatty())
+    for r in progress:
         params = _json_obj(r.parameters)
         if not params:
             continue
@@ -539,7 +543,12 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, con
         else:
             x = np.asarray(params["coef"], dtype=float)
             include_tail = bool(params["include_tail"])
-            features, target = test2.training_matrix(history, include_tail)
+            cache_key = (int(r.origin), str(r.series), include_tail)
+            cached = training_cache.get(cache_key)
+            if cached is None:
+                cached = test2.training_matrix(history, include_tail)
+                training_cache[cache_key] = cached
+            features, target = cached
             mean = np.asarray(params["x_mean"], dtype=float)
             scale = np.asarray(params["x_scale"], dtype=float)
             scale = np.where(scale < 1e-8, 1.0, scale)
