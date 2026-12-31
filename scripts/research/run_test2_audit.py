@@ -138,12 +138,12 @@ def score_audit(scores, ledger, reps):
         base = mbb[(mbb.series == series) & (mbb.horizon == horizon)][
             ["origin", "crps", "q05_loss", "q50_loss", "q95_loss"]]
         pair = g.merge(base, on="origin", suffixes=("_model", "_mbb"), validate="one_to_one")
-        for subset, d in [("all_scored", pair), ("converged_only", pair[pair.converged])]:
+        calendar_origins = dev[dev.series.eq(series) & dev.horizon.eq(horizon)].origin.unique()\n        for subset, d in [("all_scored", pair), ("converged_only", pair[pair.converged])]:
             if d.empty:
                 continue
             bmean = float(d.crps_mbb.mean())
             diff = (d.crps_mbb-d.crps_model).to_numpy(float)
-            a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=devscores[devscores.series.eq(series) & devscores.horizon.eq(horizon)].origin.unique())
+            a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=calendar_origins)
             b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=devscores[devscores.series.eq(series) & devscores.horizon.eq(horizon)].origin.unique())
             rows.append({"series": series, "horizon": int(horizon), "candidate": candidate,
                 "subset": subset, "origins": len(d), "converged_share": float(d.converged.mean()),
