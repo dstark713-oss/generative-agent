@@ -243,11 +243,12 @@ def _context(root: Path, config_path: Path):
     frozen_split = {int(r.origin_index): str(r.split) for r in origin_manifest.itertuples()}
     if frozen_split != split_map:
         raise ValueError("Reconstructed origin/split map differs from frozen Test 1 manifest.")
-    return test2, cfg, panel, dates, origins, split_map
+    return test2, cfg, panel, dates, origins, split_map, baseline
 
 
-def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_path: Path):
-    test2, cfg, panel, dates, origins, split_map = _context(root, config_path)
+def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_path: Path, context=None):
+    context = context or _context(root, config_path)
+    test2, cfg, panel, dates, origins, split_map, _baseline = context
     n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
     series_idx = {s: i for i, s in enumerate(SERIES)}
     dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
@@ -326,8 +327,9 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
     return f, d, summary
 
 
-def _feature_diagnostics(root: Path, config_path: Path, reps: int):
-    test2, cfg, panel, dates, origins, split_map = _context(root, config_path)
+def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None):
+    context = context or _context(root, config_path)
+    test2, cfg, panel, dates, origins, split_map, _baseline = context
     rows = []
     for origin in origins:
         origin = int(origin)
@@ -472,13 +474,13 @@ def _finite_difference_hessian(fun, x):
     return hess
 
 
-def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
+def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path, context=None):
     import yaml
     from generative_agent.research import test2
     from generative_agent.research.test2_kernels import egarch_nll, regression_nll
 
-    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    panel, _ = test2._load_panel(root, root/cfg["data_config"])
+    context = context or _context(root, config_path)
+    test2, cfg, panel, _dates, _origins, _split_map, _baseline = context
     dev = ledger[ledger.split.eq("development")].copy().sort_values(["candidate", "series", "origin"])
     samples = {}
     for (cand, sid, conv), group in dev.groupby(["candidate", "series", "converged"]):
