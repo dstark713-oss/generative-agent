@@ -92,7 +92,7 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
     return result
 
 
-def _md(frame: pd.DataFrame, max_rows: int = 140) -> str:
+def _md(frame: pd.DataFrame, max_rows: int = 1000) -> str:
     return frame.head(max_rows).to_markdown(index=False, floatfmt=".5g") if frame is not None and not frame.empty else "No supported rows."
 
 
@@ -166,6 +166,38 @@ def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) ->
                 adjusted = holm_adjust(result.loc[idx, "block4_p"].tolist(), 32)
                 result.loc[idx, "holm_p"] = [np.nan if v is None else v for v in adjusted]
     return result
+
+
+
+def _matched_model_comparisons(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) -> pd.DataFrame:
+    dev = scores[scores.split.eq("development")].merge(
+        ledger[ledger.split.eq("development")][KEYS+["converged"]].drop_duplicates(KEYS),
+        on=KEYS, how="left", validate="many_to_one")
+    rows = []
+    for sid in SERIES:
+        for h in HORIZONS:
+            cell = dev[(dev.series == sid) & (dev.horizon == h)]
+            pairs = []
+            for ridge in ("0.03", "0.3", "3.0"):
+                pairs.append(("B_tail_increment", f"B-volatility-R{ridge}",
+                              f"B-volatility_tail-R{ridge}", ridge))
+            pairs.append(("A_leverage_increment", "A-EGARCH-L0", "A-EGARCH-L1", ""))
+            calendar = np.sort(cell[cell.candidate.eq("MBB")].origin.unique())
+            for label, left, right, ridge in pairs:
+                a = cell[cell.candidate.eq(left)][["origin", "crps", "converged"]]
+                b = cell[cell.candidate.eq(right)][["origin", "crps", "converged"]]
+                pair = a.merge(b, on="origin", suffixes=("_left", "_right"))
+                pair = pair[pair.converged_left.fillna(False) & pair.converged_right.fillna(False)]
+                if pair.empty:
+                    continue
+                diff = pair.crps_left.to_numpy(float)-pair.crps_right.to_numpy(float)
+                inf = block_inference(diff, pair.origin.to_numpy(), calendar, 4, reps,
+                                      20261401+len(rows))
+                rows.append({"comparison": label, "series": sid, "horizon": h, "ridge": ridge,
+                    "common_converged_origins": len(pair), "mean_crps_advantage": float(diff.mean()),
+                    "block4_p": inf["p"], "ci_low": inf["ci_low"], "ci_high": inf["ci_high"],
+                    "effective_n": inf["effective_n"], "missing_calendar_origins": inf["missing_n"]})
+    return pd.DataFrame(rows)
 
 
 def _parameters(ledger: pd.DataFrame) -> pd.DataFrame:
@@ -624,6 +656,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
     forecast = daily = feature_diag = feature_panel = pd.DataFrame()
+    matched_comparisons = _matched_model_comparisons(scores, ledger, reps)
     optimizer_detail = optimizer_summary = pd.DataFrame()
     reconstruction = {}
     slices = daily_diag = pd.DataFrame()
@@ -659,15 +692,18 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "## 3. Forecast accuracy, paired inference and power", "",
         "All-scored and converged-only analyses are separate. The latter is sensitivity only and cannot bypass the 95% fit gate. Missing slots remain in the 32-slot Holm family.",
         _md(score_detail), "",
-        "## 4. Absolute calibration and PBO", "",
+        "## 4. Matched feature and leverage ablations", "",
+        "B tail-feature increment versus volatility-only at the same ridge penalty, and A leverage versus no leverage. Only common origins with both fits converged are compared; these are component diagnostics, not new GO families.",
+        _md(matched_comparisons), "",
+        "## 5. Absolute calibration and PBO", "",
         "Original first-WF calibration and PBO outputs, not recomputed from a reduced subset.", "",
         "### Calibration", "", _md(calibration), "",
         "### PBO", "", _md(pbo), "",
-        "## 5. Parameter stability and optimizer geometry", "",
+        "## 6. Parameter stability and optimizer geometry", "",
         "Development-only parameter summaries are stratified by convergence. Finite-difference gradients are evaluated at every saved parameter vector without refitting. Hessian eigen/conditioning diagnostics are evaluated on a deterministic median-origin sample per candidate × series × convergence status. These are local numerical diagnostics, not optimizer success certificates or covariance estimates.",
         _md(params), "",
         "### Saved-parameter objective / gradient / Hessian diagnostics", "", _md(optimizer_summary), "",
-        "## 6. Deterministic reconstruction of forecast distributions", "",
+        "## 7. Deterministic reconstruction of forecast distributions", "",
     ]
     if reconstruct:
         lines += [
@@ -687,13 +723,13 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         lines.append("Skipped only for synthetic unit-test mode; this is not an empirical audit.")
     lines += [
         "",
-        "## 7. Feature-to-forward-target predictive diagnostics", "",
+        "## 8. Feature-to-forward-target predictive diagnostics", "",
         "Features are rebuilt causally from the frozen panel at each development origin. Targets are realized future-window outcomes. Expanding-window single-feature forecasts are diagnostic only, not a feature-selection procedure. H5 standardized-shape estimates have weak support.",
         _md(feature_diag), "",
-        "## 8. Volatility-state and temporal stability", "",
+        "## 9. Volatility-state and temporal stability", "",
         "Volatility labels use expanding thresholds based only on earlier development-origin features. Chronological tertiles are descriptive, not new selection families.",
         _md(slices), "",
-        "## 9. Root-cause matrix", "",
+        "## 10. Root-cause matrix", "",
         "| Failure | Evidence | Alternative explanation | Classification |",
         "|---|---|---|---|",
         f"| Fit reliability below 95% gate | {census['convergence_share']:.1%} convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |",
@@ -705,14 +741,14 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "| Significance and multiplicity | Paired block inference, Holm, power and effective n | True effects may be smaller than detectable effects | MULTIPLICITY-LIMITED / LOW POWER where supported |",
         "| Optimizer gradient/Hessian geometry | Finite-difference gradient at all saved fits; sampled Hessian curvature above | L-BFGS termination metadata (nit/nfev/status) was not persisted; local geometry is not the full optimization trace | PARTIALLY DIAGNOSED; termination history UNRESOLVED |",
         "",
-        "## 10. Bounded fine-tuning proposal", "",
+        "## 11. Bounded fine-tuning proposal", "",
         "1. Restore numerical/reference equivalence before any empirical retest. This is an implementation correction, not a model redesign.",
         "2. Use reconstructed forecast diagnostics to decide whether A's static standardized shape or B's linear parameter mapping has a demonstrated material failure. Do not infer this from coefficient magnitudes.",
         "3. Do not add nonlinear models, new predictors, regime models or integration C from this audit. Require stable incremental information in the registered feature set first.",
         "4. Optimizer changes are not automatic: the original L-BFGS iteration/evaluation trace was not saved. Any estimator change must be one justified correction, not a broad search.",
         "5. Preserve the 95% fit gate, 2% practical threshold, Holm families, calibration gates, frozen dataset and MBB baseline.",
         "",
-        "## 11. Audit boundary and roadmap", "",
+        "## 12. Audit boundary and roadmap", "",
         "- The runner reconstructs ensembles from saved parameters and the frozen local panel. It does not refit, refresh data or change the experiment.",
         "- If CRPS/PIT reconstruction does not reproduce the first-WF scores within tolerance, forecast decomposition is UNRESOLVED.",
         "- This is the final audit layer. No further result archaeology is required; unavailable optimizer geometry remains explicitly unresolved.",
