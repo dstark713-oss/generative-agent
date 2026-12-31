@@ -165,6 +165,42 @@ def test_numba_regression_likelihood_matches_numpy_reference() -> None:
     assert np.isclose(actual, expected, rtol=2e-12, atol=2e-12)
 
 
+
+
+def test_numba_regression_parameters_use_stable_softplus_for_all_eta_signs() -> None:
+    from generative_agent.research.test2_kernels import regression_parameters
+
+    n = 3
+    ones = np.ones(n, dtype=float)
+    zeros = np.zeros(n, dtype=float)
+    counts = np.zeros(n, dtype=np.int32)
+    eta = np.array([-4.0, 0.0, 3.0])
+    observed = []
+    for value in eta:
+        coef = np.array([0.0, 0.0, value])
+        result = regression_parameters(
+            ones, ones, ones, ones, ones,
+            zeros, zeros, zeros, zeros, zeros, zeros,
+            zeros, counts, zeros, counts, counts, counts,
+            coef, np.empty(0), np.empty(0), False)
+        observed.append(float(result[2][0]))
+    expected = 2.1 + np.logaddexp(0.0, eta)
+    assert np.allclose(observed, expected, rtol=1e-14, atol=1e-14)
+    assert np.all(np.asarray(observed) > 2.1)
+
+
+def test_legacy_regression_transform_is_explicit_and_reproducible() -> None:
+    from generative_agent.research.test2_kernels import regression_nll
+
+    design = np.ones((4, 1))
+    y = np.array([-.02, -.01, .01, .02])
+    theta = np.array([0.0, 0.0, -4.0])
+    corrected = regression_nll(design, y, theta, 0.0, 1)
+    legacy = regression_nll(design, y, theta, 0.0, 1, legacy_df_transform=True)
+    assert np.isfinite(corrected) and np.isfinite(legacy)
+    assert corrected != legacy
+
+
 def test_numba_egarch_likelihood_matches_numpy_reference() -> None:
     from generative_agent.research.test2_kernels import egarch_nll
 
