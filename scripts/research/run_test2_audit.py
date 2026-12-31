@@ -529,6 +529,58 @@ def _implementation_checks(root: Path) -> pd.DataFrame:
         "evidence": pattern if pattern in source else "manual source review required"
     } for name, pattern in patterns])
 
+
+def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, Any]:
+    import hashlib
+    recorded = manifest.get("input_hashes")
+    if not isinstance(recorded, dict) or not recorded:
+        raise ValueError("Run manifest has no input_hashes; frozen provenance cannot be verified.")
+    checked, missing, changed = 0, [], []
+    for original, expected in recorded.items():
+        normalized = str(original).replace(chr(92), "/")
+        marker = "/generative-agent/"
+        if marker not in normalized:
+            missing.append(str(original))
+            continue
+        relative = normalized.rsplit(marker, 1)[1]
+        path = root/relative
+        if not path.exists():
+            missing.append(relative)
+            continue
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        checked += 1
+        if digest != expected:
+            changed.append(relative)
+    signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
+    if signature != manifest.get("signature"):
+        raise ValueError("Run signature does not match the manifest input-hash registry.")
+    if missing or changed:
+        raise ValueError(f"Frozen provenance mismatch. Missing={missing[:8]}; changed={changed[:8]}")
+    return {"checked": checked, "missing": missing, "changed": changed}
+
+
+def _baseline_reconciliation(root: Path, config_path: Path, scores: pd.DataFrame) -> dict[str, Any]:
+    import yaml
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    path = root/cfg["baseline_scores"]
+    base = pd.read_parquet(path)
+    base = base[(base.block_length == int(cfg["mbb_block_length"])) &
+                base.horizon.isin(HORIZONS) & base.series.isin(SERIES)]
+    mbb = scores[scores.split.eq("development") & scores.candidate.eq("MBB")]
+    joined = mbb.merge(base, left_on=["origin", "series", "horizon"],
+                       right_on=["origin_index", "series", "horizon"],
+                       how="left", suffixes=("_run", "_baseline"), validate="one_to_one")
+    fields = ("crps", "pit", "q05_loss", "q50_loss", "q95_loss")
+    diffs = {}
+    for field in fields:
+        a = joined[f"{field}_run"].to_numpy(float)
+        b = joined[f"{field}_baseline"].to_numpy(float)
+        diffs[field] = float(np.nanmax(np.abs(a-b))) if len(a) and np.isfinite(a-b).any() else None
+    exact = bool(len(joined) and joined["crps_baseline"].notna().all() and
+                 all(v is not None and v < 1e-12 for v in diffs.values()))
+    return {"rows": len(joined), "missing_rows": int(joined.crps_baseline.isna().sum()),
+            "max_abs_difference": diffs, "exact": exact}
+
 def build_report(run_dir: Path, output: Path, reps: int = 2000,
                  root: Path | None = None, config_path: Path | None = None,
                  reconstruct: bool = True) -> Path:
@@ -545,6 +597,8 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         raise ValueError("Run signature does not match the frozen first Test 2A WF.")
     if ledger.duplicated(KEYS).any() or scores.duplicated(["origin", "series", "horizon", "candidate"]).any():
         raise ValueError("Duplicate fit or score keys detected.")
+    provenance = _verify_manifest_hashes(root, manifest) if reconstruct and root is not None else {}
+    baseline_check = _baseline_reconciliation(root, config_path, scores) if reconstruct and root is not None and config_path is not None else {}
     implementation = _implementation_checks(root) if reconstruct and root is not None else pd.DataFrame()
     census, status_table, messages = _fit_census(ledger, scores)
     score_detail = _score_diagnostics(scores, ledger, reps)
@@ -569,7 +623,10 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         f"Bootstrap replicates: {reps}; primary block 4, sensitivity block 8.",
         "All tuning-facing diagnostics are development-only. Purged and sealed records are excluded.",
         "",
-        "## 1. Implementation integrity", "", _md(implementation),
+        "## 1. Frozen provenance and implementation integrity", "",
+        f"- Frozen run input hashes verified: {provenance.get('checked', 'not checked')}.",
+        f"- MBB cached baseline reconciliation exact: {baseline_check.get('exact', 'not run')}; rows: {baseline_check.get('rows', 'n/a')}; missing rows: {baseline_check.get('missing_rows', 'n/a')}.",
+        _md(implementation),
         "The registered softplus is max(eta, 0) + log1p(exp(-abs(eta))). A different expression for negative eta is not softplus and can violate the intended nu > 2.1 parameterization.", "",
         "## 2. Fit reliability and score contamination", "",
         f"- Fit attempts: {census['attempts']:,}; converged: {census['converged']:,} ({census['convergence_share']:.1%}).",
