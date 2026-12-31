@@ -252,7 +252,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
     series_idx = {s: i for i, s in enumerate(SERIES)}
     dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
     stored = scores[(scores.split == "development") & (~scores.candidate.eq("MBB"))]
-    forecast_rows, daily_rows, checks = [], [], []
+    forecast_rows, daily_rows, checks, failures = [], [], [], []
     for origin in dev_origins:
         hist = panel[:origin+1]
         seed0 = int((int(cfg["seed"])+origin*1_000_003+int(cfg["mbb_block_length"])*97_409) % (2**32-1))
@@ -267,17 +267,26 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                     continue
                 cand = str(r.candidate)
                 seed = seed0+j*1009+len(cand)
-                if cand.startswith("A-EGARCH-"):
-                    model = {"theta": np.asarray(p["theta"], float), "last_logv": float(p["last_logv"]),
-                             "leverage": cand.endswith("L1")}
-                    paths = test2.simulate_egarch(model, hist[:, j], n_paths, max_h, seed)
-                else:
-                    coef = np.asarray(p["coef"], float)
-                    model = {"coef": coef, "x_mean": np.asarray(p["x_mean"], float),
-                             "x_scale": np.asarray(p["x_scale"], float),
-                             "include_tail": bool(p["include_tail"]), "p": len(coef)//3}
-                    template = test2._feature_state_init(hist[:, j], 1, max_h)
-                    paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
+                try:
+                    if cand.startswith("A-EGARCH-"):
+                        model = {"theta": np.asarray(p["theta"], float), "last_logv": float(p["last_logv"]),
+                                 "leverage": cand.endswith("L1")}
+                        paths = test2.simulate_egarch(model, hist[:, j], n_paths, max_h, seed)
+                    else:
+                        coef = np.asarray(p["coef"], float)
+                        model = {"coef": coef, "x_mean": np.asarray(p["x_mean"], float),
+                                 "x_scale": np.asarray(p["x_scale"], float),
+                                 "include_tail": bool(p["include_tail"]), "p": len(coef)//3}
+                        template = test2._feature_state_init(hist[:, j], 1, max_h)
+                        paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
+                except Exception as exc:
+                    failures.append({"origin": origin, "series": sid, "candidate": cand,
+                                     "error": f"{type(exc).__name__}: {exc}"})
+                    continue
+                if not np.isfinite(paths).all():
+                    failures.append({"origin": origin, "series": sid, "candidate": cand,
+                                     "error": "non-finite reconstructed path values"})
+                    continue
                 # Preserve the original float32 cumulative summation used by the WF runner.
                 cum = None
                 for lead in range(max_h):
@@ -311,7 +320,8 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
     summary = {"reconstructed_forecasts": len(f), "score_checks": len(c),
         "max_crps_abs_error": float(c.crps_error.max()) if len(c) else None,
         "max_pit_abs_error": float(c.pit_error.max()) if len(c) else None,
-        "exact_reproduction": bool(len(c) and c.crps_error.max() < 1e-9 and c.pit_error.max() < 1e-12),
+        "exact_reproduction": bool(len(c) and not failures and c.crps_error.max() < 1e-9 and c.pit_error.max() < 1e-12),
+        "reconstruction_failures": len(failures), "failure_examples": failures[:20],
         "paths_per_candidate_origin": n_paths, "development_origins": len(dev_origins)}
     return f, d, summary
 
@@ -722,6 +732,8 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
             f"- Reconstructed cumulative distributions: {reconstruction['reconstructed_forecasts']:,}.",
             f"- Reproduction checks: {reconstruction['score_checks']:,}; maximum absolute CRPS difference: {reconstruction['max_crps_abs_error']}; maximum PIT difference: {reconstruction['max_pit_abs_error']}.",
             f"- Exact score reproduction: {reconstruction['exact_reproduction']}. If false, all downstream decomposition is unresolved.",
+            f"- Reconstruction failures/non-finite ensembles: {reconstruction['reconstruction_failures']}.",
+            *[f"  - origin={x['origin']} series={x['series']} candidate={x['candidate']}: {x['error']}" for x in reconstruction['failure_examples']],
             "### Location / scale / asymmetry", "",
             _md(forecast.groupby(["series", "horizon", "candidate"]).agg(
                 n=("actual", "size"), mean_location_error=("location_error", "mean"),
