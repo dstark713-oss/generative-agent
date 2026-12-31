@@ -779,3 +779,18 @@ The absolute-validation evidence supports this boundary: development primary cal
 - No local empirical audit has been run yet. The existing report remains PARTIAL until the runner is executed against the exact first-WF local run directory.
 - The current run did not persist per-origin features, realized outcomes and forecast quantiles, optimizer gradient/Hessian telemetry or daily path diagnostics. The runner explicitly marks those questions unresolved instead of fabricating feature importance or forecast-error decomposition.
 - No dataset, model, candidate, threshold or research-method change.
+
+
+
+## 2026-12-31 — Test 2A comprehensive audit runner correction
+
+Corrected the audit implementation after review found defects in the first generated audit report:
+- Parameter summaries now exclude sealed/purged origins and split converged from non-converged fits.
+- Holm adjustment is applied independently to all-scored and converged-only comparisons, preserving the registered 32-slot family per horizon.
+- Paired circular block bootstrap now retains the full development-origin calendar and missingness mask; sparse converged-only observations are not compressed into artificial adjacency.
+- Power is estimated at relative CRPS effects of 1%, 2%, 3% and 5%, scaled by paired MBB CRPS.
+- B coefficients are mapped to the exact registered feature order.
+
+The report explicitly marks feature-level predictive attribution, location/scale/asymmetry/tail decomposition, daily recursive-path errors, causal regime-conditioned performance and optimizer geometry unresolved where the first WF did not persist the necessary telemetry. No proxies are substituted.
+
+Implementation commits: `cc5d86a`, `d45f755`, `10bf6e2`. Synthetic tests were expanded, but CI has not yet reported a run for the latest commit. No owner-side empirical report regeneration has occurred. Fine-tuning remains blocked.
