@@ -515,6 +515,20 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
     return detail, summary
 
 
+
+def _implementation_checks(root: Path) -> pd.DataFrame:
+    source = (root/"src/generative_agent/research/test2_kernels.py").read_text(encoding="utf-8")
+    patterns = [
+        ("regression_nll", "nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))"),
+        ("regression_parameters", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
+        ("regression_step", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
+    ]
+    return pd.DataFrame([{
+        "component": name, "check": "softplus parameterization",
+        "status": "CONFIRMED DEFECT" if pattern in source else "pattern not present",
+        "evidence": pattern if pattern in source else "manual source review required"
+    } for name, pattern in patterns])
+
 def build_report(run_dir: Path, output: Path, reps: int = 2000,
                  root: Path | None = None, config_path: Path | None = None,
                  reconstruct: bool = True) -> Path:
@@ -531,6 +545,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         raise ValueError("Run signature does not match the frozen first Test 2A WF.")
     if ledger.duplicated(KEYS).any() or scores.duplicated(["origin", "series", "horizon", "candidate"]).any():
         raise ValueError("Duplicate fit or score keys detected.")
+    implementation = _implementation_checks(root) if reconstruct and root is not None else pd.DataFrame()
     census, status_table, messages = _fit_census(ledger, scores)
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
@@ -554,7 +569,9 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         f"Bootstrap replicates: {reps}; primary block 4, sensitivity block 8.",
         "All tuning-facing diagnostics are development-only. Purged and sealed records are excluded.",
         "",
-        "## 1. Fit reliability and score contamination", "",
+        "## 1. Implementation integrity", "", _md(implementation),
+        "The registered softplus is max(eta, 0) + log1p(exp(-abs(eta))). A different expression for negative eta is not softplus and can violate the intended nu > 2.1 parameterization.", "",
+        "## 2. Fit reliability and score contamination", "",
         f"- Fit attempts: {census['attempts']:,}; converged: {census['converged']:,} ({census['convergence_share']:.1%}).",
         f"- Optimizer warnings: {census['warnings']:,}; failed fits: {census['failed']:,}.",
         f"- Non-MBB score rows: {census['score_rows']:,}; attached to non-converged fits: {census['nonconverged_score_rows']:,} ({census['contamination_share']:.1%}).",
@@ -562,18 +579,18 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "### Status by candidate and series", "", _md(status_table),
         "### Non-convergence messages", "", *[f"- {k[:180]}: {v}" for k, v in messages.items()],
         "",
-        "## 2. Forecast accuracy, paired inference and power", "",
+        "## 3. Forecast accuracy, paired inference and power", "",
         "All-scored and converged-only analyses are separate. The latter is sensitivity only and cannot bypass the 95% fit gate. Missing slots remain in the 32-slot Holm family.",
         _md(score_detail), "",
-        "## 3. Absolute calibration and PBO", "",
+        "## 4. Absolute calibration and PBO", "",
         "Original first-WF calibration and PBO outputs, not recomputed from a reduced subset.", "",
         "### Calibration", "", _md(calibration), "",
         "### PBO", "", _md(pbo), "",
-        "## 4. Parameter stability and optimizer geometry", "",
+        "## 5. Parameter stability and optimizer geometry", "",
         "Development-only parameter summaries are stratified by convergence. Finite-difference gradients are evaluated at every saved parameter vector without refitting. Hessian eigen/conditioning diagnostics are evaluated on a deterministic median-origin sample per candidate × series × convergence status. These are local numerical diagnostics, not optimizer success certificates or covariance estimates.",
         _md(params), "",
         "### Saved-parameter objective / gradient / Hessian diagnostics", "", _md(optimizer_summary), "",
-        "## 5. Deterministic reconstruction of forecast distributions", "",
+        "## 6. Deterministic reconstruction of forecast distributions", "",
     ]
     if reconstruct:
         lines += [
@@ -593,31 +610,32 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         lines.append("Skipped only for synthetic unit-test mode; this is not an empirical audit.")
     lines += [
         "",
-        "## 6. Feature-to-forward-target predictive diagnostics", "",
+        "## 7. Feature-to-forward-target predictive diagnostics", "",
         "Features are rebuilt causally from the frozen panel at each development origin. Targets are realized future-window outcomes. Expanding-window single-feature forecasts are diagnostic only, not a feature-selection procedure. H5 standardized-shape estimates have weak support.",
         _md(feature_diag), "",
-        "## 7. Volatility-state and temporal stability", "",
+        "## 8. Volatility-state and temporal stability", "",
         "Volatility labels use expanding thresholds based only on earlier development-origin features. Chronological tertiles are descriptive, not new selection families.",
         _md(slices), "",
-        "## 8. Root-cause matrix", "",
+        "## 9. Root-cause matrix", "",
         "| Failure | Evidence | Alternative explanation | Classification |",
         "|---|---|---|---|",
         f"| Fit reliability below 95% gate | {census['convergence_share']:.1%} convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |",
-        f"| Non-converged fits were scored | {census['contamination_share']:.1%} of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |",
+        f"| B degrees-of-freedom transform | Numba likelihood and simulation kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus | Python reference uses logaddexp; nu can fall below the intended lower bound | CONFIRMED IMPLEMENTATION DEFECT |",
+        "| Non-converged fits were scored | {census['contamination_share']:.1%} of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |",
         "| Feature predictive information | Forward-target table and expanding OOS MSE gain above | Overlapping targets and low effective n can mask small effects | WEAK / UNSTABLE or UNRESOLVED by feature |",
         "| A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |",
         "| B linear feature mapping | Feature-level predictive diagnostics and lead-wise recursion | Linear failure alone does not establish a need for nonlinear models | UNRESOLVED unless stable residual pattern appears |",
         "| Significance and multiplicity | Paired block inference, Holm, power and effective n | True effects may be smaller than detectable effects | MULTIPLICITY-LIMITED / LOW POWER where supported |",
         "| Optimizer gradient/Hessian geometry | Finite-difference gradient at all saved fits; sampled Hessian curvature above | L-BFGS termination metadata (nit/nfev/status) was not persisted; local geometry is not the full optimization trace | PARTIALLY DIAGNOSED; termination history UNRESOLVED |",
         "",
-        "## 9. Bounded fine-tuning proposal", "",
+        "## 10. Bounded fine-tuning proposal", "",
         "1. Restore numerical/reference equivalence before any empirical retest. This is an implementation correction, not a model redesign.",
         "2. Use reconstructed forecast diagnostics to decide whether A's static standardized shape or B's linear parameter mapping has a demonstrated material failure. Do not infer this from coefficient magnitudes.",
         "3. Do not add nonlinear models, new predictors, regime models or integration C from this audit. Require stable incremental information in the registered feature set first.",
         "4. Optimizer changes are not automatic: gradient/Hessian telemetry was not saved. Any estimator change must be one justified correction, not a broad search.",
         "5. Preserve the 95% fit gate, 2% practical threshold, Holm families, calibration gates, frozen dataset and MBB baseline.",
         "",
-        "## 10. Audit boundary and roadmap", "",
+        "## 11. Audit boundary and roadmap", "",
         "- The runner reconstructs ensembles from saved parameters and the frozen local panel. It does not refit, refresh data or change the experiment.",
         "- If CRPS/PIT reconstruction does not reproduce the first-WF scores within tolerance, forecast decomposition is UNRESOLVED.",
         "- This is the final audit layer. No further result archaeology is required; unavailable optimizer geometry remains explicitly unresolved.",
