@@ -312,3 +312,16 @@ The runner produces or replaces `docs/research/TEST_2_AUDIT_REPORT.md`. It perfo
 The runner does not load raw market data and does not commit machine artifacts. Only the Markdown report is a repository deliverable.
 
 Important evidence boundary: the original run did not persist per-origin feature matrices, realized target values, forecast quantile values, optimizer gradients/Hessians or daily simulated path diagnostics. The runner must mark individual feature predictive information, direct location/scale/shape error attribution, exact optimizer geometry and recursive path error decomposition as unresolved. It must not infer them from coefficient magnitudes or substitute convenient proxies. Any new instrumentation is a separate, explicitly approved change for a future run.
+
+
+
+## 8.1 Audit runner implementation corrections
+
+The implementation must enforce the evidence boundary, not merely describe it:
+- All parameter and model diagnostics used to inform fine-tuning must be restricted to development origins. Sealed and purged rows may appear only in separately labelled integrity counts, never in tuning-facing summaries.
+- All-scored and converged-only inference are separate families of reported analyses. Apply Holm independently to each using the predeclared 32-slot family per horizon; unavailable slots remain unavailable and cannot pass.
+- Bootstrap must operate on the complete ordered development-origin calendar with a missingness mask. Never drop failed/non-converged origins and then treat formerly separated observations as adjacent.
+- Report power at relative CRPS effects of 1%, 2%, 3% and 5%, scaling effects by the paired MBB CRPS. Label this as a conditional design diagnostic, not as evidence of actual model skill.
+- Parameter summaries must be stratified by convergence and map B coefficients to the exact registered feature order: intercept; log EWMA HL20, log EWMA HL60, log RV20, log RV60, log RV240; then, for the tail set, skew60, skew240, log downside/upside semivariance ratio, left/right exceedance contrast.
+
+The existing first-WF artifacts do not contain all evidence required for the conceptual audit. Feature-to-future-target attribution, realized outcome / forecast-quantile decomposition, daily path-state error diagnostics, causal regime labels and optimizer gradient/Hessian/profile telemetry remain UNRESOLVED. Do not infer them from aggregate CRPS or parameter medians. Any extra telemetry requires a separately approved diagnostic run and must not be silently added to fine-tuning.
