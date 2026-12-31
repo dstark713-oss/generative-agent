@@ -283,6 +283,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
     stored_lookup = {(int(r.origin), str(r.series), str(r.candidate), int(r.horizon)): r
                      for r in stored.itertuples()}
     forecast_rows, daily_rows, checks, failures = [], [], [], []
+    state_template_cache = {}
     progress = tqdm(dev_origins, desc="Reconstruct forecasts", unit="origin",
                     dynamic_ncols=True, leave=True, position=1, disable=not sys.stderr.isatty())
     for origin in progress:
@@ -311,7 +312,11 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                         model = {"coef": coef, "x_mean": np.asarray(p["x_mean"], float),
                                  "x_scale": np.asarray(p["x_scale"], float),
                                  "include_tail": bool(p["include_tail"]), "p": len(coef)//3}
-                        template = test2._feature_state_init(hist[:, j], 1, max_h)
+                        template_key = (origin, sid)
+                        template = state_template_cache.get(template_key)
+                        if template is None:
+                            template = test2._feature_state_init(hist[:, j], 1, max_h)
+                            state_template_cache[template_key] = template
                         paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
                 except Exception as exc:
                     failures.append({"origin": origin, "series": sid, "candidate": cand,
