@@ -40,9 +40,9 @@ class TestFullTest2Audit(unittest.TestCase):
             target = root/"src/generative_agent/research"
             target.mkdir(parents=True)
             (target/"test2_kernels.py").write_text(
-                "nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))\n"
-                "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n"
-                "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n",
+                "def regression_nll():\n nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))\n"
+                "def regression_parameters():\n nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n"
+                "def regression_step():\n nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n",
                 encoding="utf-8")
             result = _implementation_checks(root)
             self.assertEqual(len(result), 3)
