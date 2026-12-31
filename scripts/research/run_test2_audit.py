@@ -143,6 +143,9 @@ def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) ->
         ledger[ledger.split.eq("development")][KEYS+["converged"]].drop_duplicates(KEYS),
         on=KEYS, how="left", validate="many_to_one")
     rows = []
+    progress = tqdm(total=len(SERIES)*len(HORIZONS)*len(CANDIDATES)*2,
+                    desc="CRPS / block inference", unit="cell", dynamic_ncols=True,
+                    leave=True, position=1, disable=not sys.stderr.isatty())
     for sid in SERIES:
         for h in HORIZONS:
             cell = dev[(dev.series == sid) & (dev.horizon == h)]
@@ -152,6 +155,7 @@ def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) ->
                 model = cell[cell.candidate.eq(cand)].set_index("origin")
                 common = mbb.index.intersection(model.index)
                 for subset in ("all_scored", "converged_only"):
+                    progress.update(1)
                     idx = common
                     if subset == "converged_only":
                         idx = model.loc[common].index[model.loc[common, "converged"].fillna(False)]
@@ -173,6 +177,7 @@ def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) ->
                         "missing_n": a["missing_n"]}
                     row.update({f"power_{int(float(k)*100)}pct": v for k, v in a["power"].items()})
                     rows.append(row)
+    progress.close()
     result = pd.DataFrame(rows)
     if not result.empty:
         result["holm_p"] = np.nan
@@ -191,6 +196,9 @@ def _matched_model_comparisons(scores: pd.DataFrame, ledger: pd.DataFrame, reps:
         ledger[ledger.split.eq("development")][KEYS+["converged"]].drop_duplicates(KEYS),
         on=KEYS, how="left", validate="many_to_one")
     rows = []
+    progress = tqdm(total=len(SERIES)*len(HORIZONS)*4,
+                    desc="Matched ablations", unit="pair", dynamic_ncols=True,
+                    leave=True, position=1, disable=not sys.stderr.isatty())
     for sid in SERIES:
         for h in HORIZONS:
             cell = dev[(dev.series == sid) & (dev.horizon == h)]
@@ -201,6 +209,7 @@ def _matched_model_comparisons(scores: pd.DataFrame, ledger: pd.DataFrame, reps:
             pairs.append(("A_leverage_increment", "A-EGARCH-L0", "A-EGARCH-L1", ""))
             calendar = np.sort(cell[cell.candidate.eq("MBB")].origin.unique())
             for label, left, right, ridge in pairs:
+                progress.update(1)
                 a = cell[cell.candidate.eq(left)][["origin", "crps", "converged"]]
                 b = cell[cell.candidate.eq(right)][["origin", "crps", "converged"]]
                 pair = a.merge(b, on="origin", suffixes=("_left", "_right"))
@@ -214,6 +223,7 @@ def _matched_model_comparisons(scores: pd.DataFrame, ledger: pd.DataFrame, reps:
                     "common_converged_origins": len(pair), "mean_crps_advantage": float(diff.mean()),
                     "block4_p": inf["p"], "ci_low": inf["ci_low"], "ci_high": inf["ci_high"],
                     "effective_n": inf["effective_n"], "missing_calendar_origins": inf["missing_n"]})
+    progress.close()
     return pd.DataFrame(rows)
 
 
@@ -387,7 +397,7 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
     feature_tasks = [(sid, h, g.sort_values("origin")) for (sid, h), g in panel_features.groupby(["series", "horizon"])]
     total_tasks = len(feature_tasks)*len(FEATURES)*len(targets)
     task_bar = tqdm(total=total_tasks, desc="Feature × forward-target tests", unit="test",
-                    dynamic_ncols=True, leave=True, position=1, disable=not sys.stderr.isatty())
+                    dynamic_ncols=True, leave=True, position=2, disable=not sys.stderr.isatty())
     for sid, h, g in feature_tasks:
         g = g.sort_values("origin")
         calendar = g.origin.to_numpy()
