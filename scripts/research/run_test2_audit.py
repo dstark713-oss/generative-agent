@@ -359,10 +359,10 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
     context = context or _context(root, config_path)
     test2, cfg, panel, dates, origins, split_map, _baseline = context
     rows = []
-    for origin in origins:
+    dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
+    for origin in tqdm(dev_origins, desc="Build causal features", unit="origin",
+                       dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty()):
         origin = int(origin)
-        if split_map[origin] != "development":
-            continue
         hist = panel[:origin+1]
         for j, sid in enumerate(SERIES):
             features = test2.feature_vector(hist[:, j], True)
@@ -384,12 +384,17 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
     panel_features = pd.DataFrame(rows)
     diagnostics = []
     targets = ("future_log_rv", "future_cumret", "future_log_abs_cumret", "future_std_skew", "future_tail_rate")
-    for (sid, h), g in panel_features.groupby(["series", "horizon"]):
+    feature_tasks = [(sid, h, g.sort_values("origin")) for (sid, h), g in panel_features.groupby(["series", "horizon"])]
+    total_tasks = len(feature_tasks)*len(FEATURES)*len(targets)
+    task_bar = tqdm(total=total_tasks, desc="Feature × forward-target tests", unit="test",
+                    dynamic_ncols=True, leave=True, disable=not sys.stderr.isatty())
+    for sid, h, g in feature_tasks:
         g = g.sort_values("origin")
         calendar = g.origin.to_numpy()
         for feature in FEATURES:
             x = g[feature].to_numpy(float)
             for target in targets:
+                task_bar.update(1)
                 y = g[target].to_numpy(float)
                 ok = np.isfinite(x) & np.isfinite(y)
                 idx = np.flatnonzero(ok)
@@ -417,6 +422,7 @@ def _feature_diagnostics(root: Path, config_path: Path, reps: int, context=None)
                         "expanding_oos_mse_gain": float(gain.mean()), "oos_n": len(gain),
                         "block4_p": inf["p"], "ci_low": inf["ci_low"],
                         "ci_high": inf["ci_high"], "effective_n": inf["effective_n"]})
+    task_bar.close()
     return pd.DataFrame(diagnostics), panel_features
 
 
