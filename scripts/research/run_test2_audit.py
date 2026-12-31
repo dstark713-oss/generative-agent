@@ -672,9 +672,10 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         raise ValueError("Run signature does not match the frozen first Test 2A WF.")
     if ledger.duplicated(KEYS).any() or scores.duplicated(["origin", "series", "horizon", "candidate"]).any():
         raise ValueError("Duplicate fit or score keys detected.")
-    provenance = _verify_manifest_hashes(root, manifest) if reconstruct and root is not None else {}
-    baseline_check = _baseline_reconciliation(root, config_path, scores) if reconstruct and root is not None and config_path is not None else {}
-    implementation = _implementation_checks(root) if reconstruct and root is not None else pd.DataFrame()
+    context = _context(root, config_path) if reconstruct and root is not None and config_path is not None else None
+    provenance = _verify_manifest_hashes(root, manifest) if context is not None else {}
+    baseline_check = _baseline_reconciliation(root, config_path, scores, context[6]) if context is not None else {}
+    implementation = _implementation_checks(root) if context is not None else pd.DataFrame()
     census, status_table, messages = _fit_census(ledger, scores)
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
