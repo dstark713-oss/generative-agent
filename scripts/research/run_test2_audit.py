@@ -635,11 +635,10 @@ def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, A
     return {"checked": checked, "missing": missing, "changed": changed}
 
 
-def _baseline_reconciliation(root: Path, config_path: Path, scores: pd.DataFrame) -> dict[str, Any]:
+def _baseline_reconciliation(root: Path, config_path: Path, scores: pd.DataFrame, baseline=None) -> dict[str, Any]:
     import yaml
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    path = root/cfg["baseline_scores"]
-    base = pd.read_parquet(path)
+    base = baseline if baseline is not None else pd.read_parquet(root/cfg["baseline_scores"])
     base = base[(base.block_length == int(cfg["mbb_block_length"])) &
                 base.horizon.isin(HORIZONS) & base.series.isin(SERIES)]
     mbb = scores[scores.split.eq("development") & scores.candidate.eq("MBB")]
@@ -687,9 +686,9 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     if reconstruct:
         if root is None or config_path is None:
             raise ValueError("Full empirical audit requires repository root and Test 2 config.")
-        forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path)
-        optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path)
-        feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps)
+        forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path, context)
+        optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path, context)
+        feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps, context)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
     calibration_path, pbo_path = run_dir/"absolute_calibration.csv", run_dir/"pbo.csv"
     calibration = pd.read_csv(calibration_path) if calibration_path.exists() else pd.DataFrame()
