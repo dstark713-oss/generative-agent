@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.research.run_test2_audit import (
-    block_inference, build_report, holm_adjust,
+    block_inference, build_report, holm_adjust, _implementation_checks,
 )
 
 
@@ -33,6 +33,29 @@ class TestFullTest2Audit(unittest.TestCase):
         self.assertEqual(a["missing_n"], 20)
         self.assertIsNotNone(a["effective_n"])
         self.assertEqual(set(a["power"]), {"0.01", "0.02", "0.03", "0.05"})
+
+    def test_implementation_check_detects_incorrect_softplus_in_all_three_kernels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root/"src/generative_agent/research"
+            target.mkdir(parents=True)
+            (target/"test2_kernels.py").write_text(
+                "nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))\n"
+                "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n"
+                "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))\n",
+                encoding="utf-8")
+            result = _implementation_checks(root)
+            self.assertEqual(len(result), 3)
+            self.assertTrue(result.status.eq("CONFIRMED DEFECT").all())
+
+    def test_finite_difference_gradient_matches_quadratic_reference(self):
+        from scripts.research.run_test2_audit import _finite_difference_gradient
+        def objective(x):
+            return float(3*x[0]**2 + 2*x[0]*x[1] + 4*x[1]**2)
+        x = np.array([0.7, -1.2])
+        expected = np.array([6*x[0]+2*x[1], 2*x[0]+8*x[1]])
+        actual = _finite_difference_gradient(objective, x)
+        self.assertTrue(np.allclose(actual, expected, rtol=1e-7, atol=1e-7))
 
     def test_report_uses_local_machine_artifacts_and_marks_empirical_skip(self):
         with tempfile.TemporaryDirectory() as tmp:
