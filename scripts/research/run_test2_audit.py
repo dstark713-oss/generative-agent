@@ -8,292 +8,509 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
-KEYS = ["origin", "series", "candidate"]
-N_FAMILY = 32
 EXPECTED_RUN_SIGNATURE = "f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289"
-VOL_FEATURES = ["ewma_hl20", "ewma_hl60", "rv20", "rv60", "rv240"]
-TAIL_FEATURES = ["skew60", "skew240", "down_up_semivar_log", "left_right_exceedance"]
+SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
+HORIZONS = (5, 20)
+CANDIDATES = (
+    "A-EGARCH-L0", "A-EGARCH-L1",
+    "B-volatility-R0.03", "B-volatility-R0.3", "B-volatility-R3.0",
+    "B-volatility_tail-R0.03", "B-volatility_tail-R0.3", "B-volatility_tail-R3.0",
+)
+FEATURES = (
+    "log_ewma_hl20", "log_ewma_hl60", "log_rv20", "log_rv60", "log_rv240",
+    "skew60", "skew240", "log_down_up_semivar", "left_right_exceedance",
+)
 POWER_EFFECTS = (0.01, 0.02, 0.03, 0.05)
+KEYS = ["origin", "series", "candidate"]
 
 
-def require_columns(frame, required, label):
-    missing = sorted(set(required) - set(frame.columns))
+def require_columns(frame: pd.DataFrame, required: set[str], label: str) -> None:
+    missing = sorted(required - set(frame.columns))
     if missing:
-        raise ValueError(f"{label} missing columns: {', '.join(missing)}")
+        raise ValueError(f"{label} missing required columns: {', '.join(missing)}")
 
 
-def holm_adjust(values, family_size=N_FAMILY):
+def holm_adjust(values: list[float | None], family_size: int | None = None) -> list[float | None]:
+    m = family_size or len(values)
+    if m < len(values):
+        raise ValueError("family_size cannot be smaller than supplied slots")
     valid = [(i, float(v)) for i, v in enumerate(values) if v is not None and np.isfinite(v)]
-    out = [None] * len(values)
+    out: list[float | None] = [None] * len(values)
     running = 0.0
     for rank, (idx, p) in enumerate(sorted(valid, key=lambda x: x[1])):
-        running = max(running, min(1.0, (family_size - rank) * p))
+        running = max(running, min(1.0, (m-rank)*p))
         out[idx] = running
     return out
 
 
-def _calendar_vector(values, origins, calendar):
-    lookup = {str(o): float(v) for o, v in zip(origins, values)}
-    return np.asarray([lookup.get(str(o), np.nan) for o in calendar], dtype=float)
-
-
-def _sample_blocks(x, block, rng):
+def _sample_blocks(x: np.ndarray, block: int, rng: np.random.Generator) -> np.ndarray:
     n = len(x)
-    starts = rng.integers(0, n, size=math.ceil(n / block))
+    starts = rng.integers(0, n, size=math.ceil(n/block))
     idx = np.concatenate([(s + np.arange(block)) % n for s in starts])[:n]
     return x[idx]
 
 
-def block_inference(values, block, reps=2000, seed=20261231, origins=None, baseline_mean=None, calendar_origins=None):
+def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
+                    calendar: np.ndarray | None = None, block: int = 4,
+                    reps: int = 2000, seed: int = 20261231,
+                    effect_scale: float | None = None) -> dict[str, Any]:
     raw = np.asarray(values, dtype=float)
-    if origins is None:
-        origins = np.arange(len(raw))
-    origins = np.asarray(origins)
-    if len(origins) != len(raw):
-        raise ValueError("origins and values must have equal length")
+    origins = np.arange(len(raw)) if origins is None else np.asarray(origins)
+    if len(raw) != len(origins):
+        raise ValueError("values and origins must have equal length")
     order = np.argsort(origins, kind="stable")
     raw, origins = raw[order], origins[order]
-    calendar = np.unique(origins if calendar_origins is None else np.asarray(calendar_origins))
-    x = _calendar_vector(raw, origins, calendar)
-    valid = np.isfinite(x)
-    n = int(valid.sum())
-    if n < max(20, 4 * block):
-        return {"n": n, "calendar_n": len(calendar), "missing_n": len(calendar)-n,
-                "mean": float(np.nanmean(x)) if n else None, "ci_low": None,
-                "ci_high": None, "p": None, "lag1": None, "effective_n": None,
-                "mde80_abs": None, "power": {str(e): None for e in POWER_EFFECTS}}
-    rng = np.random.default_rng(seed + block * 1009 + len(calendar))
+    cal = np.unique(origins if calendar is None else np.asarray(calendar))
+    lookup = {int(o): float(v) for o, v in zip(origins, raw)}
+    x = np.asarray([lookup.get(int(o), np.nan) for o in cal], dtype=float)
+    n = int(np.isfinite(x).sum())
+    result = {"n": n, "calendar_n": len(cal), "missing_n": len(cal)-n,
+              "mean": None, "ci_low": None, "ci_high": None, "p": None,
+              "lag1": None, "effective_n": None,
+              "power": {str(e): None for e in POWER_EFFECTS}}
+    if n < max(20, 4*block) or len(cal) < 2:
+        return result
+    rng = np.random.default_rng(seed + block*1009 + len(cal))
     observed = float(np.nanmean(x))
     boot = np.asarray([np.nanmean(_sample_blocks(x, block, rng)) for _ in range(reps)])
     centered = x.copy()
-    centered[valid] -= observed
+    centered[np.isfinite(centered)] -= observed
     null = np.asarray([np.nanmean(_sample_blocks(centered, block, rng)) for _ in range(reps)])
-    p = (1 + np.sum(null >= observed)) / (reps + 1)
-    lo, hi = np.quantile(boot, [.025, .975])
-    adjacent = valid[:-1] & valid[1:]
-    if adjacent.sum() >= 3 and np.std(x[:-1][adjacent]) and np.std(x[1:][adjacent]):
-        rho = float(np.corrcoef(x[:-1][adjacent], x[1:][adjacent])[0, 1])
-    else:
-        rho = 0.0
+    adjacent = np.isfinite(x[:-1]) & np.isfinite(x[1:])
+    rho = float(np.corrcoef(x[:-1][adjacent], x[1:][adjacent])[0, 1]) if adjacent.sum() >= 3 and np.std(x[:-1][adjacent]) > 0 and np.std(x[1:][adjacent]) > 0 else 0.0
     rho = float(np.clip(rho, -.99, .99)) if np.isfinite(rho) else 0.0
-    neff = float(np.clip(n * (1-rho)/(1+rho), 1, n))
-    critical = float(np.quantile(null, 1 - .05 / N_FAMILY))
-    scale = float(baseline_mean) if baseline_mean is not None and baseline_mean > 0 else 1.0
-    power = {}
-    for effect in POWER_EFFECTS:
-        shift = effect * scale
-        power[str(effect)] = float(np.mean(null + shift > critical))
-    shifts = np.linspace(0, max(4*np.nanstd(null), abs(observed)*3, 1e-12), 200)
-    mde = next((float(d) for d in shifts if np.mean(null+d > critical) >= .80), None)
-    return {"n": n, "calendar_n": len(calendar), "missing_n": len(calendar)-n,
-            "mean": observed, "ci_low": float(lo), "ci_high": float(hi),
-            "p": float(p), "lag1": rho, "effective_n": neff,
-            "mde80_abs": mde, "power": power}
+    neff = float(np.clip(n*(1-rho)/(1+rho), 1, n))
+    scale = effect_scale if effect_scale is not None and effect_scale > 0 else 1.0
+    critical = float(np.quantile(null, 1-.05/32))
+    result.update({"mean": observed, "ci_low": float(np.quantile(boot, .025)),
+        "ci_high": float(np.quantile(boot, .975)),
+        "p": float((1+np.sum(null >= observed))/(reps+1)),
+        "lag1": rho, "effective_n": neff,
+        "power": {str(e): float(np.mean(null+e*scale > critical)) for e in POWER_EFFECTS}})
+    return result
 
 
-def parse_params(value):
+def _md(frame: pd.DataFrame, max_rows: int = 140) -> str:
+    return frame.head(max_rows).to_markdown(index=False, floatfmt=".5g") if frame is not None and not frame.empty else "No supported rows."
+
+
+def _json_obj(value: Any) -> dict[str, Any]:
     try:
-        x = json.loads(value) if isinstance(value, str) else {}
+        x = json.loads(value) if isinstance(value, str) else value
         return x if isinstance(x, dict) else {}
     except (ValueError, TypeError):
         return {}
 
 
-def parameter_summary(ledger):
+def _fit_census(ledger: pd.DataFrame, scores: pd.DataFrame):
     dev = ledger[ledger.split.eq("development")].copy()
-    rows = []
-    for _, r in dev.iterrows():
-        p = parse_params(r.get("parameters"))
-        converged = bool(r.get("converged", False))
-        if "theta" in p:
-            for name, value in zip(["omega", "alpha", "beta", "gamma", "eta", "kappa"], p["theta"]):
-                rows.append([r.candidate, r.series, converged, name, float(value)])
-        elif "coef" in p:
-            vals = p["coef"]
-            width = len(vals) // 3
-            if width not in (6, 10):
-                continue
-            names = ["intercept"] + VOL_FEATURES + (TAIL_FEATURES if width == 10 else [])
-            for block, part in zip(["scale", "skew", "tail"],
-                                   [vals[:width], vals[width:2*width], vals[2*width:3*width]]):
-                for name, value in zip(names, part):
-                    rows.append([r.candidate, r.series, converged, block+"_"+name, float(value)])
-    if not rows:
-        return pd.DataFrame()
-    frame = pd.DataFrame(rows, columns=["candidate", "series", "converged", "parameter", "value"])
-    return frame.groupby(["candidate", "series", "converged", "parameter"]).value.agg(
-        n="count", median="median", mean="mean", std="std", minimum="min", maximum="max").reset_index()
+    dev["converged"] = dev.converged.fillna(False).astype(bool)
+    joined = scores[scores.split.eq("development") & ~scores.candidate.eq("MBB")].merge(
+        dev[KEYS+["converged", "status", "message"]], on=KEYS, how="left",
+        validate="many_to_one")
+    bad = int((~joined.converged.fillna(False)).sum())
+    summary = {"attempts": len(dev), "converged": int(dev.converged.sum()),
+        "warnings": int(dev.status.eq("OPTIMIZER_WARNING").sum()),
+        "failed": int(dev.status.eq("FIT_FAILED").sum()), "score_rows": len(joined),
+        "nonconverged_score_rows": bad, "contamination_share": bad/max(1, len(joined)),
+        "convergence_share": float(dev.converged.mean()) if len(dev) else 0.0}
+    by_status = dev.groupby(["candidate", "series", "status"], dropna=False).size().rename("fits").reset_index()
+    messages = dev.loc[~dev.converged, "message"].fillna("<missing>").astype(str).value_counts().head(20)
+    return summary, by_status, messages
 
 
-def score_audit(scores, ledger, reps):
-    dev = scores[scores.split.eq("development")].copy()
-    fits = ledger[ledger.split.eq("development")][KEYS+["converged"]].drop_duplicates(KEYS)
-    dev = dev.merge(fits, on=KEYS, how="left", validate="many_to_one")
-    dev["converged"] = np.where(dev.candidate.eq("MBB"), True, dev.converged.fillna(False)).astype(bool)
-    mbb = dev[dev.candidate.eq("MBB")]
-    rows = []
-    for (series, horizon, candidate), g in dev[~dev.candidate.eq("MBB")].groupby(
-            ["series", "horizon", "candidate"], sort=True):
-        base = mbb[(mbb.series == series) & (mbb.horizon == horizon)][
-            ["origin", "crps", "q05_loss", "q50_loss", "q95_loss"]]
-        pair = g.merge(base, on="origin", suffixes=("_model", "_mbb"), validate="one_to_one")
-        calendar_origins = dev[dev.series.eq(series) & dev.horizon.eq(horizon)].origin.unique()
-        for subset, d in [("all_scored", pair), ("converged_only", pair[pair.converged])]:
-            if d.empty:
-                continue
-            bmean = float(d.crps_mbb.mean())
-            diff = (d.crps_mbb-d.crps_model).to_numpy(float)
-            a = block_inference(diff, 4, reps, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=calendar_origins)
-            b = block_inference(diff, 8, reps, 20261232, origins=d.origin.to_numpy(), baseline_mean=bmean, calendar_origins=calendar_origins)
-            rows.append({"series": series, "horizon": int(horizon), "candidate": candidate,
-                "subset": subset, "origins": len(d), "converged_share": float(d.converged.mean()),
-                "relative_crps_improvement": float(diff.mean()/bmean) if bmean else None,
-                "q05_loss_improvement": float((d.q05_loss_mbb-d.q05_loss_model).mean()),
-                "q50_loss_improvement": float((d.q50_loss_mbb-d.q50_loss_model).mean()),
-                "q95_loss_improvement": float((d.q95_loss_mbb-d.q95_loss_model).mean()),
-                "block4_p": a["p"], "block4_ci_low": a["ci_low"], "block4_ci_high": a["ci_high"],
-                "calendar_origins": a["calendar_n"], "missing_origins": a["missing_n"],
-                "effective_n": a["effective_n"], "mde80_abs": a["mde80_abs"],
-                "power_1pct": a["power"]["0.01"], "power_2pct": a["power"]["0.02"],
-                "power_3pct": a["power"]["0.03"], "power_5pct": a["power"]["0.05"],
-                "block8_p": b["p"], "block8_ci_low": b["ci_low"], "block8_ci_high": b["ci_high"]})
-    detail = pd.DataFrame(rows)
-    if len(detail):
-        detail["holm_p"] = np.nan
-        for subset in ["all_scored", "converged_only"]:
-            for h in sorted(detail.horizon.unique()):
-                mask = detail.subset.eq(subset) & detail.horizon.eq(h)
-                idx = detail.index[mask]
-                adjusted = holm_adjust(detail.loc[idx, "block4_p"].tolist(), N_FAMILY)
-                detail.loc[idx, "holm_p"] = [np.nan if v is None else v for v in adjusted]
-    return detail
-
-
-def paired_model_comparisons(scores, ledger, reps):
+def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) -> pd.DataFrame:
     dev = scores[scores.split.eq("development")].merge(
         ledger[ledger.split.eq("development")][KEYS+["converged"]].drop_duplicates(KEYS),
         on=KEYS, how="left", validate="many_to_one")
     rows = []
-    for sid in sorted(dev.series.unique()):
-        for h in sorted(dev.horizon.unique()):
+    for sid in SERIES:
+        for h in HORIZONS:
             cell = dev[(dev.series == sid) & (dev.horizon == h)]
-            pairs = []
-            for ridge in ["0.03", "0.3", "3.0"]:
-                pairs.append(("B_tail_vs_volatility", f"B-volatility-R{ridge}", f"B-volatility_tail-R{ridge}", ridge))
-            pairs.append(("A_leverage_vs_no_leverage", "A-EGARCH-L0", "A-EGARCH-L1", ""))
-            for label, left, right, ridge in pairs:
-                a = cell[cell.candidate == left][["origin", "crps", "converged"]]
-                b = cell[cell.candidate == right][["origin", "crps", "converged"]]
-                p = a.merge(b, on="origin", suffixes=("_left", "_right"))
-                p = p[p.converged_left.fillna(False) & p.converged_right.fillna(False)]
-                if p.empty:
+            mbb = cell[cell.candidate.eq("MBB")].set_index("origin")
+            calendar = np.sort(mbb.index.to_numpy())
+            for cand in CANDIDATES:
+                model = cell[cell.candidate.eq(cand)].set_index("origin")
+                common = mbb.index.intersection(model.index)
+                for subset in ("all_scored", "converged_only"):
+                    idx = common
+                    if subset == "converged_only":
+                        idx = model.loc[common].index[model.loc[common, "converged"].fillna(False)]
+                    if not len(idx):
+                        continue
+                    d = mbb.loc[idx].crps.to_numpy(float)-model.loc[idx].crps.to_numpy(float)
+                    base = float(mbb.loc[idx].crps.mean())
+                    a = block_inference(d, idx.to_numpy(), calendar, 4, reps, 20261231, base)
+                    b = block_inference(d, idx.to_numpy(), calendar, 8, reps, 20261232, base)
+                    row = {"series": sid, "horizon": h, "candidate": cand, "subset": subset,
+                        "n": len(idx), "convergence_share": float(model.loc[idx, "converged"].mean()),
+                        "relative_crps_improvement": float(d.mean()/base) if base else None,
+                        "q05_loss_improvement": float((mbb.loc[idx].q05_loss-model.loc[idx].q05_loss).mean()),
+                        "q50_loss_improvement": float((mbb.loc[idx].q50_loss-model.loc[idx].q50_loss).mean()),
+                        "q95_loss_improvement": float((mbb.loc[idx].q95_loss-model.loc[idx].q95_loss).mean()),
+                        "block4_p": a["p"], "block4_ci_low": a["ci_low"], "block4_ci_high": a["ci_high"],
+                        "block8_ci_low": b["ci_low"], "block8_ci_high": b["ci_high"],
+                        "effective_n": a["effective_n"], "calendar_n": a["calendar_n"],
+                        "missing_n": a["missing_n"]}
+                    row.update({f"power_{int(float(k)*100)}pct": v for k, v in a["power"].items()})
+                    rows.append(row)
+    result = pd.DataFrame(rows)
+    if not result.empty:
+        result["holm_p"] = np.nan
+        for subset in ("all_scored", "converged_only"):
+            for h in HORIZONS:
+                mask = result.subset.eq(subset) & result.horizon.eq(h)
+                idx = result.index[mask]
+                adjusted = holm_adjust(result.loc[idx, "block4_p"].tolist(), 32)
+                result.loc[idx, "holm_p"] = [np.nan if v is None else v for v in adjusted]
+    return result
+
+
+def _parameters(ledger: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for r in ledger[ledger.split.eq("development")].itertuples():
+        p = _json_obj(r.parameters)
+        if "theta" in p:
+            names, vals = ("omega", "alpha", "beta", "gamma", "eta", "kappa"), p["theta"]
+        elif "coef" in p:
+            vals = p["coef"]
+            width = len(vals)//3
+            if width not in (6, 10):
+                continue
+            names0 = ["intercept"] + list(FEATURES[:width-1])
+            names = [f"{block}_{name}" for block in ("scale", "skew", "tail") for name in names0]
+        else:
+            continue
+        for name, value in zip(names, vals):
+            if np.isfinite(float(value)):
+                rows.append({"candidate": r.candidate, "series": r.series,
+                    "converged": bool(r.converged), "parameter": name, "value": float(value)})
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).groupby(
+        ["candidate", "series", "converged", "parameter"]).value.agg(
+        n="count", median="median", mean="mean", std="std", min="min", max="max").reset_index()
+
+
+def _context(root: Path, config_path: Path):
+    import yaml
+    from generative_agent.research import test2
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    panel, dates = test2._load_panel(root, root/cfg["data_config"])
+    origins, split_map = test2.origin_design(len(panel), int(cfg["minimum_history"]), int(cfg["origin_step"]))
+    bp = root/cfg["baseline_scores"]
+    mp = bp.parent/"origin_manifest.csv"
+    if not bp.exists() or not mp.exists():
+        raise FileNotFoundError("Frozen MBB parquet and origin_manifest.csv are required.")
+    origin_manifest = pd.read_csv(mp)
+    frozen_split = {int(r.origin_index): str(r.split) for r in origin_manifest.itertuples()}
+    if frozen_split != split_map:
+        raise ValueError("Reconstructed origin/split map differs from frozen Test 1 manifest.")
+    return test2, cfg, panel, dates, origins, split_map
+
+
+def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_path: Path):
+    test2, cfg, panel, dates, origins, split_map = _context(root, config_path)
+    n_paths, max_h = int(cfg["paths"]), max(HORIZONS)
+    series_idx = {s: i for i, s in enumerate(SERIES)}
+    dev_origins = [int(o) for o in origins if split_map[int(o)] == "development"]
+    stored = scores[(scores.split == "development") & (~scores.candidate.eq("MBB"))]
+    forecast_rows, daily_rows, checks = [], [], []
+    for origin in dev_origins:
+        hist = panel[:origin+1]
+        seed0 = int((int(cfg["seed"])+origin*1_000_003+int(cfg["mbb_block_length"])*97_409) % (2**32-1))
+        for sid, j in series_idx.items():
+            y = panel[origin+1:origin+max_h+1, j]
+            if len(y) != max_h:
+                raise ValueError(f"Insufficient future observations at origin={origin}, series={sid}.")
+            fits = ledger[(ledger.split == "development") & (ledger.origin == origin) & (ledger.series == sid)]
+            for r in fits.itertuples():
+                p = _json_obj(r.parameters)
+                if not p:
                     continue
-                inf = block_inference((p.crps_left-p.crps_right).to_numpy(float), 4, reps,
-                                      origins=p.origin.to_numpy(), calendar_origins=cell.origin.unique())
-                rows.append({"comparison": label, "series": sid, "horizon": int(h), "ridge": ridge,
-                    "common_converged_origins": len(p), "mean_crps_advantage": inf["mean"],
-                    "block4_p": inf["p"], "ci_low": inf["ci_low"], "ci_high": inf["ci_high"],
-                    "calendar_origins": inf["calendar_n"], "missing_origins": inf["missing_n"]})
-    return pd.DataFrame(rows)
+                cand = str(r.candidate)
+                seed = seed0+j*1009+len(cand)
+                if cand.startswith("A-EGARCH-"):
+                    model = {"theta": np.asarray(p["theta"], float), "last_logv": float(p["last_logv"]),
+                             "leverage": cand.endswith("L1")}
+                    paths = test2.simulate_egarch(model, hist[:, j], n_paths, max_h, seed)
+                else:
+                    coef = np.asarray(p["coef"], float)
+                    model = {"coef": coef, "x_mean": np.asarray(p["x_mean"], float),
+                             "x_scale": np.asarray(p["x_scale"], float),
+                             "include_tail": bool(p["include_tail"]), "p": len(coef)//3}
+                    template = test2._feature_state_init(hist[:, j], 1, max_h)
+                    paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
+                # Preserve the original float32 cumulative summation used by the WF runner.
+                cum = np.cumsum(paths, axis=1)
+                for lead in range(max_h):
+                    v = paths[:, lead].astype(float)
+                    q = np.quantile(v, [.05, .50, .95])
+                    daily_rows.append({"origin": origin, "series": sid, "candidate": cand, "lead": lead+1,
+                        "actual": float(y[lead]), "forecast_mean": float(v.mean()), "forecast_sd": float(v.std(ddof=1)),
+                        "q05": float(q[0]), "q50": float(q[1]), "q95": float(q[2]),
+                        "q05_hit": int(y[lead] <= q[0]), "q95_hit": int(y[lead] >= q[2])})
+                for h in HORIZONS:
+                    ens = cum[:, h-1].astype(float)
+                    actual = float(np.sum(y[:h]))
+                    q05, q50, q95 = np.quantile(ens, [.05, .50, .95])
+                    crps = test2.crps_ensemble(ens, actual)
+                    pit_rng = np.random.default_rng(seed0+j*71+h)
+                    pit = (np.sum(ens < actual)+pit_rng.random())/(len(ens)+1)
+                    forecast_rows.append({"origin": origin, "date": str(dates[origin].date()),
+                        "series": sid, "candidate": cand, "horizon": h, "actual": actual,
+                        "forecast_mean": float(ens.mean()), "forecast_sd": float(ens.std(ddof=1)),
+                        "q05": float(q05), "q50": float(q50), "q95": float(q95),
+                        "left_width": float(q50-q05), "right_width": float(q95-q50),
+                        "location_error": float(actual-q50),
+                        "scale_ratio": float((q95-q05)/max(1e-12, 3.2897072539*float(ens.std(ddof=1)))),
+                        "pit": float(pit), "crps_rebuilt": crps})
+                    old = stored[(stored.origin == origin) & (stored.series == sid) &
+                                 (stored.candidate == cand) & (stored.horizon == h)]
+                    if len(old) == 1:
+                        checks.append({"crps_error": abs(crps-float(old.iloc[0].crps)),
+                                       "pit_error": abs(pit-float(old.iloc[0].pit))})
+    f, d, c = pd.DataFrame(forecast_rows), pd.DataFrame(daily_rows), pd.DataFrame(checks)
+    summary = {"reconstructed_forecasts": len(f), "score_checks": len(c),
+        "max_crps_abs_error": float(c.crps_error.max()) if len(c) else None,
+        "max_pit_abs_error": float(c.pit_error.max()) if len(c) else None,
+        "exact_reproduction": bool(len(c) and c.crps_error.max() < 1e-9 and c.pit_error.max() < 1e-12),
+        "paths_per_candidate_origin": n_paths, "development_origins": len(dev_origins)}
+    return f, d, summary
 
 
-def build_report(run_dir: Path, output: Path, reps=2000):
+def _feature_diagnostics(root: Path, config_path: Path, reps: int):
+    test2, cfg, panel, dates, origins, split_map = _context(root, config_path)
+    rows = []
+    for origin in origins:
+        origin = int(origin)
+        if split_map[origin] != "development":
+            continue
+        hist = panel[:origin+1]
+        for j, sid in enumerate(SERIES):
+            features = test2.feature_vector(hist[:, j], True)
+            future = panel[origin+1:origin+max(HORIZONS)+1, j]
+            if len(future) != max(HORIZONS):
+                continue
+            for h in HORIZONS:
+                y = future[:h]
+                past_sigma = max(float(np.sqrt(np.mean(hist[-240:, j]**2))), 1e-10)
+                z = y/past_sigma
+                row = {"origin": origin, "series": sid, "horizon": h,
+                    "future_log_rv": float(np.log(max(np.sqrt(np.mean(y*y)), 1e-12))),
+                    "future_cumret": float(y.sum()),
+                    "future_log_abs_cumret": float(np.log(max(abs(y.sum()), 1e-12))),
+                    "future_std_skew": float(pd.Series(z).skew()),
+                    "future_tail_rate": float(np.mean(np.abs(z)>2))}
+                row.update(dict(zip(FEATURES, features.tolist())))
+                rows.append(row)
+    panel_features = pd.DataFrame(rows)
+    diagnostics = []
+    targets = ("future_log_rv", "future_cumret", "future_log_abs_cumret", "future_std_skew", "future_tail_rate")
+    for (sid, h), g in panel_features.groupby(["series", "horizon"]):
+        g = g.sort_values("origin")
+        calendar = g.origin.to_numpy()
+        for feature in FEATURES:
+            x = g[feature].to_numpy(float)
+            for target in targets:
+                y = g[target].to_numpy(float)
+                ok = np.isfinite(x) & np.isfinite(y)
+                idx = np.flatnonzero(ok)
+                if len(idx) < 45:
+                    continue
+                rho = spearmanr(x[ok], y[ok]).statistic
+                pred_err, base_err, pred_origins = [], [], []
+                for k in range(40, len(idx)):
+                    train, test = idx[:k], idx[k]
+                    xt, yt = x[train], y[train]
+                    if np.std(xt) < 1e-10:
+                        continue
+                    xm, xs, ym = float(xt.mean()), float(xt.std()), float(yt.mean())
+                    slope = float(np.dot(xt-xm, yt-ym)/max(np.dot(xt-xm, xt-xm), 1e-12))
+                    pred = ym+slope*(x[test]-xm)
+                    pred_err.append((y[test]-pred)**2)
+                    base_err.append((y[test]-ym)**2)
+                    pred_origins.append(int(calendar[test]))
+                if len(pred_err) >= 20:
+                    gain = np.asarray(base_err)-np.asarray(pred_err)
+                    inf = block_inference(gain, np.asarray(pred_origins), calendar, 4, reps,
+                                          20261301+len(diagnostics), float(np.mean(base_err)))
+                    diagnostics.append({"series": sid, "horizon": h, "feature": feature,
+                        "target": target, "spearman_rho": float(rho),
+                        "expanding_oos_mse_gain": float(gain.mean()), "oos_n": len(gain),
+                        "block4_p": inf["p"], "ci_low": inf["ci_low"],
+                        "ci_high": inf["ci_high"], "effective_n": inf["effective_n"]})
+    return pd.DataFrame(diagnostics), panel_features
+
+
+def _slice_diagnostics(forecasts: pd.DataFrame, feature_panel: pd.DataFrame,
+                       daily: pd.DataFrame):
+    rows = []
+    if not forecasts.empty and not feature_panel.empty:
+        fp = feature_panel[feature_panel.horizon.eq(20)][
+            ["origin", "series", "log_ewma_hl20", "skew240"]].sort_values(["series", "origin"])
+        labels = []
+        for sid, g in fp.groupby("series"):
+            v, t = g.log_ewma_hl20.to_numpy(float), np.abs(g.skew240.to_numpy(float))
+            for i, r in enumerate(g.itertuples()):
+                if i < 30:
+                    state = "warmup"
+                else:
+                    q20, q80 = np.quantile(v[:i], [.20, .80])
+                    state = "low_vol" if r.log_ewma_hl20 <= q20 else "high_vol" if r.log_ewma_hl20 >= q80 else "normal_vol"
+                labels.append({"origin": int(r.origin), "series": sid, "vol_state": state})
+        joined = forecasts.merge(pd.DataFrame(labels), on=["origin", "series"], how="left")
+        for keys, g in joined.groupby(["series", "horizon", "candidate", "vol_state"]):
+            if len(g) >= 10:
+                rows.append({"series": keys[0], "horizon": keys[1], "candidate": keys[2],
+                    "slice": keys[3], "n": len(g), "mean_location_error": g.location_error.mean(),
+                    "median_scale_ratio": g.scale_ratio.median(), "mean_abs_location_error": g.location_error.abs().mean(),
+                    "pit_mean": g.pit.mean()})
+        for (sid, h, cand), g in joined.groupby(["series", "horizon", "candidate"]):
+            g = g.sort_values("origin")
+            for k, ix in enumerate(np.array_split(np.arange(len(g)), 3), 1):
+                d = g.iloc[ix]
+                if len(d) >= 10:
+                    rows.append({"series": sid, "horizon": h, "candidate": cand,
+                        "slice": f"time_tertile_{k}", "n": len(d),
+                        "mean_location_error": d.location_error.mean(),
+                        "median_scale_ratio": d.scale_ratio.median(),
+                        "mean_abs_location_error": d.location_error.abs().mean(), "pit_mean": d.pit.mean()})
+    daily_summary = daily.groupby(["series", "candidate", "lead"]).agg(
+        n=("actual", "size"), actual_mean=("actual", "mean"),
+        forecast_mean=("forecast_mean", "mean"), actual_abs_mean=("actual", lambda x: float(np.mean(np.abs(x)))),
+        forecast_sd=("forecast_sd", "mean"), q05_hit_rate=("q05_hit", "mean"),
+        q95_hit_rate=("q95_hit", "mean")).reset_index() if not daily.empty else pd.DataFrame()
+    return pd.DataFrame(rows), daily_summary
+
+
+def build_report(run_dir: Path, output: Path, reps: int = 2000,
+                 root: Path | None = None, config_path: Path | None = None,
+                 reconstruct: bool = True) -> Path:
     lp, sp, mp = run_dir/"candidate_ledger.csv", run_dir/"origin_scores.csv", run_dir/"run_manifest.json"
     for p in (lp, sp, mp):
         if not p.exists():
             raise FileNotFoundError(p)
-    ledger = pd.read_csv(lp)
-    scores = pd.read_csv(sp)
+    ledger, scores = pd.read_csv(lp), pd.read_csv(sp)
     manifest = json.loads(mp.read_text(encoding="utf-8"))
     require_columns(ledger, {"origin", "split", "series", "candidate", "status", "converged", "message", "parameters"}, "candidate_ledger")
     require_columns(scores, {"origin", "split", "series", "horizon", "candidate", "crps",
         "q05_loss", "q50_loss", "q95_loss", "pit", "q05_hit", "q95_hit"}, "origin_scores")
-    if ledger.duplicated(KEYS).any():
-        raise ValueError("Duplicate origin × series × candidate fit rows")
     if manifest.get("signature") != EXPECTED_RUN_SIGNATURE:
-        raise ValueError("Run signature does not match the frozen first Test 2A WF")
-    devledger = ledger[ledger.split.eq("development")]
-    total, conv = len(devledger), int(devledger.converged.fillna(False).astype(bool).sum())
-    statuses = devledger.status.value_counts(dropna=False)
-    messages = devledger.loc[~devledger.converged.fillna(False).astype(bool), "message"].fillna("<missing>").astype(str).value_counts().head(15)
-    devscores = scores[(scores.split.eq("development")) & (~scores.candidate.eq("MBB"))]
-    joined = devscores.merge(devledger[KEYS+["converged"]], on=KEYS, how="left", validate="many_to_one")
-    warning_rows = int((~joined.converged.fillna(False).astype(bool)).sum())
-    detail = score_audit(scores, ledger, reps)
-    comparisons = paired_model_comparisons(scores, ledger, reps)
-    params = parameter_summary(ledger)
-    status_table = devledger.groupby(["candidate", "series", "status"]).size().unstack(fill_value=0).reset_index()
-    def md(frame):
-        return frame.to_markdown(index=False, floatfmt=".4f") if len(frame) else "No supported rows."
-    all_rows = detail[detail.subset.eq("all_scored")] if len(detail) else detail
-    conv_rows = detail[detail.subset.eq("converged_only")] if len(detail) else detail
+        raise ValueError("Run signature does not match the frozen first Test 2A WF.")
+    if ledger.duplicated(KEYS).any() or scores.duplicated(["origin", "series", "horizon", "candidate"]).any():
+        raise ValueError("Duplicate fit or score keys detected.")
+    census, status_table, messages = _fit_census(ledger, scores)
+    score_detail = _score_diagnostics(scores, ledger, reps)
+    params = _parameters(ledger)
+    forecast = daily = feature_diag = feature_panel = pd.DataFrame()
+    reconstruction = {}
+    slices = daily_diag = pd.DataFrame()
+    if reconstruct:
+        if root is None or config_path is None:
+            raise ValueError("Full empirical audit requires repository root and Test 2 config.")
+        forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path)
+        feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps)
+        slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
+    calibration_path, pbo_path = run_dir/"absolute_calibration.csv", run_dir/"pbo.csv"
+    calibration = pd.read_csv(calibration_path) if calibration_path.exists() else pd.DataFrame()
+    pbo = pd.read_csv(pbo_path) if pbo_path.exists() else pd.DataFrame()
     lines = [
-        "# Test 2A — Comprehensive Audit Report",
+        "# Test 2A — Full First-WF Audit", "",
+        f"Run signature: {manifest['signature']}",
+        f"Bootstrap replicates: {reps}; primary block 4, sensitivity block 8.",
+        "All tuning-facing diagnostics are development-only. Purged and sealed records are excluded.",
         "",
-        "**Status:** regenerated with development-only diagnostics, gap-preserving origin bootstrap and converged-only Holm correction.",
-        f"**Run signature:** {manifest['signature']}",
-        f"**Replicates:** {reps}; circular moving-block bootstrap over the complete development-origin calendar.",
+        "## 1. Fit reliability and score contamination", "",
+        f"- Fit attempts: {census['attempts']:,}; converged: {census['converged']:,} ({census['convergence_share']:.1%}).",
+        f"- Optimizer warnings: {census['warnings']:,}; failed fits: {census['failed']:,}.",
+        f"- Non-MBB score rows: {census['score_rows']:,}; attached to non-converged fits: {census['nonconverged_score_rows']:,} ({census['contamination_share']:.1%}).",
+        "- Each fit is counted once per origin × series × candidate. H5/H20 are not independent optimizer fits.",
+        "### Status by candidate and series", "", _md(status_table),
+        "### Non-convergence messages", "", *[f"- {k[:180]}: {v}" for k, v in messages.items()],
         "",
-        "## 1. Development fit reliability",
+        "## 2. Forecast accuracy, paired inference and power", "",
+        "All-scored and converged-only analyses are separate. The latter is sensitivity only and cannot bypass the 95% fit gate. Missing slots remain in the 32-slot Holm family.",
+        _md(score_detail), "",
+        "## 3. Absolute calibration and PBO", "",
+        "Original first-WF calibration and PBO outputs, not recomputed from a reduced subset.", "",
+        "### Calibration", "", _md(calibration), "",
+        "### PBO", "", _md(pbo), "",
+        "## 4. Parameter stability", "",
+        "Development-only summaries stratified by convergence. Coefficient magnitudes are not feature attribution.",
+        _md(params), "",
+        "## 5. Deterministic reconstruction of forecast distributions", "",
+    ]
+    if reconstruct:
+        lines += [
+            f"- Reconstructed cumulative distributions: {reconstruction['reconstructed_forecasts']:,}.",
+            f"- Reproduction checks: {reconstruction['score_checks']:,}; maximum absolute CRPS difference: {reconstruction['max_crps_abs_error']}; maximum PIT difference: {reconstruction['max_pit_abs_error']}.",
+            f"- Exact score reproduction: {reconstruction['exact_reproduction']}. If false, all downstream decomposition is unresolved.",
+            "### Location / scale / asymmetry", "",
+            _md(forecast.groupby(["series", "horizon", "candidate"]).agg(
+                n=("actual", "size"), mean_location_error=("location_error", "mean"),
+                median_abs_location_error=("location_error", lambda x: float(np.median(np.abs(x)))),
+                median_forecast_sd=("forecast_sd", "median"), median_left_width=("left_width", "median"),
+                median_right_width=("right_width", "median"), pit_mean=("pit", "mean")).reset_index()),
+            "",
+            "### Daily recursive dynamics by lead", "", _md(daily_diag),
+        ]
+    else:
+        lines.append("Skipped only for synthetic unit-test mode; this is not an empirical audit.")
+    lines += [
         "",
-        f"- Development fit attempts: **{total:,}**; converged: **{conv:,} ({conv/max(total,1):.1%})**.",
-        f"- Development non-MBB forecast rows: **{len(joined):,}**; attached to non-converged fits: **{warning_rows:,} ({warning_rows/max(len(joined),1):.1%})**.",
-        "- Sealed and purged fits are excluded from all diagnostic summaries and inference.",
-        "- Status totals: " + ", ".join(f"{k}={int(v)}" for k,v in statuses.items()) + ".",
-        "### Failure messages", "", *[f"- {str(k)[:180]}: {int(v)}" for k,v in messages.items()],
-        "### Status by candidate and series", "", md(status_table), "",
-        "## 2. Forecast accuracy and non-converged-score sensitivity", "",
-        "All-scored rows are descriptive only when attached to non-converged fits. Converged-only sensitivity rows are a sensitivity analysis, not a substitute for the frozen 95% fit gate.",
-        "### All-scored", "", md(all_rows), "",
-        "### Converged-only", "", md(conv_rows), "",
-        "Holm adjustment is computed separately for all-scored and converged-only families, with 32 registered slots per horizon. Missing tests remain missing and cannot pass.",
-        "Power columns estimate rejection probability for relative CRPS effects of 1%, 2%, 3% and 5%, using the paired loss-difference bootstrap null and the observed MBB CRPS as the effect scale. These are design diagnostics, not new decision thresholds.",
+        "## 6. Feature-to-forward-target predictive diagnostics", "",
+        "Features are rebuilt causally from the frozen panel at each development origin. Targets are realized future-window outcomes. Expanding-window single-feature forecasts are diagnostic only, not a feature-selection procedure. H5 standardized-shape estimates have weak support.",
+        _md(feature_diag), "",
+        "## 7. Volatility-state and temporal stability", "",
+        "Volatility labels use expanding thresholds based only on earlier development-origin features. Chronological tertiles are descriptive, not new selection families.",
+        _md(slices), "",
+        "## 8. Root-cause matrix", "",
+        "| Failure | Evidence | Alternative explanation | Classification |",
+        "|---|---|---|---|",
+        f"| Fit reliability below 95% gate | {census['convergence_share']:.1%} convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |",
+        f"| Non-converged fits were scored | {census['contamination_share']:.1%} of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |",
+        "| Feature predictive information | Forward-target table and expanding OOS MSE gain above | Overlapping targets and low effective n can mask small effects | WEAK / UNSTABLE or UNRESOLVED by feature |",
+        "| A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |",
+        "| B linear feature mapping | Feature-level predictive diagnostics and lead-wise recursion | Linear failure alone does not establish a need for nonlinear models | UNRESOLVED unless stable residual pattern appears |",
+        "| Significance and multiplicity | Paired block inference, Holm, power and effective n | True effects may be smaller than detectable effects | MULTIPLICITY-LIMITED / LOW POWER where supported |",
+        "| Optimizer gradient/Hessian geometry | Not persisted in original ledger/checkpoints | Re-optimizing is not read-only reconstruction | UNRESOLVED |",
         "",
-        "## 3. Within-family model comparisons", "",
-        "B tail-feature increment versus volatility-only at matched ridge penalty, and A leverage versus no leverage. Only common origins with both fits converged are included; the original origin calendar and gaps are retained.",
-        "", md(comparisons), "",
-        "## 4. Parameter stability — development only", "",
-        "Parameter summaries are stratified by convergence status. B coefficients are mapped to the registered feature names. They are descriptive and do not establish identification. Gradient, Hessian, objective-profile and covariance telemetry were not persisted.",
-        "", md(params), "",
-        "## 5. Conceptual diagnosis and evidence limits", "",
-        "- A changes conditional scale but holds standardized skewness and tail thickness constant within each fitted origin. The current score artifact cannot establish whether this restriction caused forecast failure.",
-        "- B tail-feature ablation tests the incremental value of the registered tail/asymmetry group over volatility-only on common converged origins; it is not individual-feature attribution.",
-        "- Individual feature predictive information is unresolved: the run did not persist per-origin feature matrices or a feature-to-future-target diagnostic panel.",
-        "- Aggregate quantile losses, PIT and tail hits do not identify separate location, scale, asymmetry and tail-thickness errors. Realized outcomes and forecast quantile values were not persisted.",
-        "- Horizon-aggregated scores cannot isolate daily recursive-state transition errors or simulated-path residual dependence.",
-        "- Regime/state-conditioned forecast performance is unresolved because origin-level causal state/features were not persisted.",
+        "## 9. Bounded fine-tuning proposal", "",
+        "1. Restore numerical/reference equivalence before any empirical retest. This is an implementation correction, not a model redesign.",
+        "2. Use reconstructed forecast diagnostics to decide whether A's static standardized shape or B's linear parameter mapping has a demonstrated material failure. Do not infer this from coefficient magnitudes.",
+        "3. Do not add nonlinear models, new predictors, regime models or integration C from this audit. Require stable incremental information in the registered feature set first.",
+        "4. Optimizer changes are not automatic: gradient/Hessian telemetry was not saved. Any estimator change must be one justified correction, not a broad search.",
+        "5. Preserve the 95% fit gate, 2% practical threshold, Holm families, calibration gates, frozen dataset and MBB baseline.",
         "",
-        "## 6. Inference integrity and effective support", "",
-        "Bootstrap resampling retains the complete ordered development-origin calendar and its missing-origin mask. Missing origins are not compressed into adjacent observations. Lag-1 correlation uses only genuinely adjacent observed pairs. Effective sample size remains an approximation.",
-        "Power is conditional on the observed paired loss-difference structure and the registered 32-slot Holm family. It does not repair optimizer failure, calibration failure or limited tail support.",
+        "## 10. Audit boundary and roadmap", "",
+        "- The runner reconstructs ensembles from saved parameters and the frozen local panel. It does not refit, refresh data or change the experiment.",
+        "- If CRPS/PIT reconstruction does not reproduce the first-WF scores within tolerance, forecast decomposition is UNRESOLVED.",
+        "- This is the final audit layer. No further result archaeology is required; unavailable optimizer geometry remains explicitly unresolved.",
+        "- The audit does not establish model suitability. Roadmap remains one bounded fine-tuning cycle, then the planned second WF.",
+        "- Only this Markdown report is written. Raw data, ledgers, checkpoints, path arrays and intermediate tables remain local.",
         "",
-        "## 7. Data boundary and next step", "",
-        "- Inputs: local candidate_ledger.csv, origin_scores.csv and run_manifest.json for the exact first-WF run. No raw market data is loaded.",
-        "- The runner writes only this Markdown report. Machine-readable inputs remain local and are not committed.",
-        "- Missing feature, forecast-quantile, gradient/Hessian and daily path telemetry is recorded as unresolved, not replaced with proxies.",
-        "- No dataset, candidate, threshold, model or methodology changes are made by this audit.",
-        "",
-        "## 8. Fine-tuning readiness", "",
-        "This report can close only the analysis supported by the persisted artifacts. Any remaining conceptual attribution requires a separately approved diagnostic-instrumentation run; it must not be fabricated from aggregate scores. Fine-tuning proposals must map to supported findings and remain within one bounded cycle.",
-        "Roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED.",
-        ""
     ]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines), encoding="utf-8")
     return output
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Generate Test 2A audit report from local machine-readable artifacts.")
-    default_run_dir = Path("data/processed/test2") / EXPECTED_RUN_SIGNATURE[:16]
-    parser.add_argument("--run-dir", type=Path, default=default_run_dir,
-                        help=f"Local first-WF artifacts directory (default: {default_run_dir})")
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Full reproducible Test 2A audit from frozen first-WF artifacts.")
+    parser.add_argument("--run-dir", type=Path, default=Path("data/processed/test2")/EXPECTED_RUN_SIGNATURE[:16])
+    parser.add_argument("--config", type=Path, default=Path("config/research/test2.yaml"))
     parser.add_argument("--output", type=Path, default=Path("docs/research/TEST_2_AUDIT_REPORT.md"))
     parser.add_argument("--replicates", type=int, default=2000)
+    parser.add_argument("--skip-reconstruction", action="store_true",
+                        help="Synthetic unit-test mode only; not a valid empirical audit.")
     args = parser.parse_args()
-    path = build_report(args.run_dir.resolve(), args.output.resolve(), args.replicates)
-    print(f"Test 2A audit report written: {path}")
+    root = Path(__file__).resolve().parents[2]
+    result = build_report((root/args.run_dir).resolve(), (root/args.output).resolve(),
+        args.replicates, root, (root/args.config).resolve(), not args.skip_reconstruction)
+    print(f"Full Test 2A audit report written: {result}")
     return 0
 
 
