@@ -26,7 +26,7 @@ from generative_agent.research.test2_kernels import (
 
 SERIES = ("mcftr", "rgb_itr", "cny_rub", "gold_rub")
 HORIZONS = (5, 20)
-MODEL_VERSION = 2
+MODEL_VERSION = 3
 
 
 def crps_ensemble(values: np.ndarray, observation: float) -> float:
@@ -399,11 +399,11 @@ def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
     state["sum2_60"] += new_z*new_z-old60_z*old60_z
     state["sum3_60"] += new_z**3-old60_z**3
     state["down_sum"] += np.where(new_z < 0, new_z*new_z, 0)-np.where(old60_z < 0, old60_z*old60_z, 0)
-    state["down_count"] += (new_z < 0).astype(np.int32)-(old60_z < 0).astype(np.int32)
+    state["down_count"] += np.asarray(new_z < 0, dtype=np.int32)-np.asarray(old60_z < 0, dtype=np.int32)
     state["up_sum"] += np.where(new_z > 0, new_z*new_z, 0)-np.where(old60_z > 0, old60_z*old60_z, 0)
-    state["up_count"] += (new_z > 0).astype(np.int32)-(old60_z > 0).astype(np.int32)
-    state["left_count"] += (new_z < -2).astype(np.int32)-(old240_z < -2).astype(np.int32)
-    state["right_count"] += (new_z > 2).astype(np.int32)-(old240_z > 2).astype(np.int32)
+    state["up_count"] += np.asarray(new_z > 0, dtype=np.int32)-np.asarray(old60_z > 0, dtype=np.int32)
+    state["left_count"] += np.asarray(new_z < -2, dtype=np.int32)-np.asarray(old240_z < -2, dtype=np.int32)
+    state["right_count"] += np.asarray(new_z > 2, dtype=np.int32)-np.asarray(old240_z > 2, dtype=np.int32)
     state["sim_raw"][:, step] = draw
     state["sim_z"][:, step] = new_z
     state["step"] = step+1
@@ -413,7 +413,8 @@ def _feature_state_update(state: dict[str, Any], draw: np.ndarray) -> None:
 
 def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int,
                         horizon: int, seed: int,
-                        state_template: dict[str, Any] | None = None) -> np.ndarray:
+                        state_template: dict[str, Any] | None = None,
+                        legacy_df_transform: bool = False) -> np.ndarray:
     rng = np.random.default_rng(seed)
     state = _feature_state_init(history, n_paths, horizon, template=state_template)
     paths = np.empty((n_paths, horizon), dtype=np.float32)
@@ -424,7 +425,8 @@ def simulate_regression(model: dict[str, Any], history: np.ndarray, n_paths: int
             state["sum60"], state["sum2_60"], state["sum3_60"],
             state["down_sum"], state["down_count"], state["up_sum"], state["up_count"],
             state["left_count"], state["right_count"], model["coef"],
-            model["x_mean"], model["x_scale"], model["include_tail"])
+            model["x_mean"], model["x_scale"], model["include_tail"],
+            legacy_df_transform)
         raw_t = rng.standard_t(nu)
         draw = regression_step(
             raw_t, sigma, lam, nu, state["raw_history"], state["z_history"],
