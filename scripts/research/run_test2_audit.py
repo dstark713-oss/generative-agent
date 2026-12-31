@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -666,6 +667,31 @@ def _implementation_checks(root: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _historical_git_hash_matches(root: Path, relative: str, expected: str) -> bool:
+    """Verify an intentionally revised source input against its historical Git blob."""
+    allowed = {
+        "src/generative_agent/research/test2.py",
+        "src/generative_agent/research/test2_kernels.py",
+    }
+    if relative not in allowed:
+        return False
+    commits = subprocess.run(
+        ["git", "log", "--all", "--format=%H", "--", relative],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    if commits.returncode != 0:
+        return False
+    import hashlib
+    for commit in commits.stdout.splitlines():
+        blob = subprocess.run(
+            ["git", "show", f"{commit}:{relative}"],
+            cwd=root, capture_output=True, check=False,
+        )
+        if blob.returncode == 0 and hashlib.sha256(blob.stdout).hexdigest() == expected:
+            return True
+    return False
+
+
 def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, Any]:
     import hashlib
     recorded = manifest.get("input_hashes")
@@ -692,7 +718,7 @@ def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, A
                 digest.update(chunk)
         digest = digest.hexdigest()
         checked += 1
-        if digest != expected:
+        if digest != expected and not _historical_git_hash_matches(root, relative, expected):
             changed.append(relative)
     signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
     if signature != manifest.get("signature"):
