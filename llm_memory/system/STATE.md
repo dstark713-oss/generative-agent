@@ -125,3 +125,10 @@ Owner-side full audit regeneration remains required because the frozen panel and
 
 - Audit runner performance pass: vectorized moving-block bootstrap with a synthetic equivalence test for identical draws/RNG state; cached B training matrices across Ridge penalties and regression state templates across candidates; indexed saved scores/fits instead of repeated DataFrame scans; vectorized daily quantiles and MDE80 shifts. Added a six-stage overall CLI progress bar and nested progress for hashes, inference, reconstruction, optimizer geometry and feature diagnostics. No path count, bootstrap repetitions, sample size or gate was reduced. Owner-side runtime benchmark remains outstanding.
 - Focused CI after the runner optimization: 15 passed, 3 failed. The new vectorized-bootstrap equivalence test passes; the three failures remain in existing `test_test2.py` numerical/reference checks (two scalar-bool `.astype` failures in the Python path-state reference and the known regression NLL mismatch 0.432255 vs 0.470839). No audit-runner test failure was reported. Runtime speedup is not yet benchmarked on the owner machine.
+
+
+### Final Test 2A audit implementation correction — 2026-12-31
+
+- Corrected the historical v2 B softplus defect in production model version 3; retained the v2 transform only behind an explicit legacy flag for historical reproduction.
+- Fixed scalar Boolean conversion in the Python recursive reference and preserved float32 dtype in PIT rank reconstruction.
+- The existing empirical report remains historical v2 evidence. The implementation audit is closed; no further audit layer is planned.
