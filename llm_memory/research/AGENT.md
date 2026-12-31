@@ -40,7 +40,7 @@ The historical A/B candidates did not establish suitability under the registered
 
 Do not state that the general concept of conditional distribution forecasting is disproven. Evidence is stronger for scale predictability than for conditional skew/tail shape under the tested features. The A/B implementations are rejected under the registered gates; broader concept validity remains unresolved.
 
-**Second-WF status: OPEN / NOT AUTHORIZED.** The owner must choose whether to close the tested line, run a corrected v3 replication on the same historical origins (development evidence only), or commission a separately specified scale-only experiment. Do not start fine-tuning, a second WF, new model families, regime models or integration C without explicit approval.
+**Test 2A is closed.** The owner has now commissioned a new scale-only Test 2B. Its detailed specification is proposed in `docs/research/TEST_2B_METHOD.md`; do not implement until the detailed specification is approved. After Test 2B's terminal result and its conditional audit/verification, Path 2 / FHS is mandatory regardless of outcome.
 
 ## Execution contract
 
@@ -52,3 +52,10 @@ Do not state that the general concept of conditional distribution forecasting is
 - Do not infer model validity from synthetic tests, plausible paths or a single significant sensitivity cell.
 - Do not claim CI success: the latest inspected focused run was 20 passed / 2 failed.
 - No more audit layers or result archaeology. The completed audit is the evidence base for the owner's decision.
+
+
+## Active owner instruction: Test 2B then Path 2
+
+The owner approved the high-level sequence: Test 2B specification → implementation → owner-side local WF run → analysis → one comprehensive audit script only if the result fails (knowledge/understanding only), or bounded positive-result verification if it succeeds → transition to Path 2 / Filtered Historical Simulation regardless of outcome.
+
+FHS is a separate research branch. Do not merge it into Test 2B or treat it as an alternative that is only pursued if Test 2B fails. Test 2B's proposed detailed specification is in `docs/research/TEST_2B_METHOD.md` and awaits owner approval before code. Preserve the frozen dataset and exclude the previously inspected sealed origins from selection/confirmation. No iterative audit layers.
