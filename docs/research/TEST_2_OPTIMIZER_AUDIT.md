@@ -345,6 +345,8 @@ The default run directory is data/processed/test2/f8449739b4a1cf71/. The script 
 
 The single run performs:
 
+The source-level check has already identified a concrete defect to be quantified in the report: the three Numba B kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus max(eta, 0) + log1p(exp(-abs(eta))). For negative eta this can produce degrees of freedom below the intended lower bound 2.1, including values below 2. The Python reference uses logaddexp. This is a kernel/reference implementation mismatch, not a result about the distributional-regression model class.
+
 1. Verify the frozen run signature and every recorded input hash; reconcile the persisted MBB rows against the cached Test 1 baseline; statically inspect the registered Numba distribution-parameter transforms; then perform the fit census once per origin × series × candidate, optimizer status/message census, scored-nonconverged contamination and development-only parameter stability.
 2. All-scored and converged-only paired CRPS/quantile-loss comparisons, gap-preserving moving-block inference at blocks 4 and 8, fixed 32-slot Holm families, effective support and power at 1/2/3/5% relative effects.
 3. Reproduction of deterministic A/B path ensembles from saved fit parameters, the frozen panel, original path count and original seed derivation. Reconstructed CRPS and randomized PIT must reproduce the persisted first-WF scores within numerical tolerance before forecast decomposition is interpreted.
