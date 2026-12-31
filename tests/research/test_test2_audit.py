@@ -24,7 +24,8 @@ class TestTest2Audit(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["n"], 80)
         self.assertIsNotNone(first["effective_n"])
-        self.assertIsNotNone(first["mde80_abs"])\n        self.assertIn("0.02", first["power"])
+        self.assertIsNotNone(first["mde80_abs"])
+        self.assertIn("0.02", first["power"])
 
     def test_build_report_uses_machine_artifacts_only(self):
         with tempfile.TemporaryDirectory() as tmp:
