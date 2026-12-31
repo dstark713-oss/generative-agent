@@ -68,7 +68,7 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
     n = int(np.isfinite(x).sum())
     result = {"n": n, "calendar_n": len(cal), "missing_n": len(cal)-n,
               "mean": None, "ci_low": None, "ci_high": None, "p": None,
-              "lag1": None, "effective_n": None,
+              "lag1": None, "effective_n": None, "mde80_abs": None,
               "power": {str(e): None for e in POWER_EFFECTS}}
     if n < max(20, 4*block) or len(cal) < 2:
         return result
@@ -84,10 +84,13 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
     neff = float(np.clip(n*(1-rho)/(1+rho), 1, n))
     scale = effect_scale if effect_scale is not None and effect_scale > 0 else 1.0
     critical = float(np.quantile(null, 1-.05/32))
+    shifts = np.linspace(0.0, max(4.0*float(np.nanstd(null)), abs(observed)*3.0, 1e-12), 200)
+    mde80 = next((float(shift) for shift in shifts
+                  if np.mean(null+shift > critical) >= .80), None)
     result.update({"mean": observed, "ci_low": float(np.quantile(boot, .025)),
         "ci_high": float(np.quantile(boot, .975)),
         "p": float((1+np.sum(null >= observed))/(reps+1)),
-        "lag1": rho, "effective_n": neff,
+        "lag1": rho, "effective_n": neff, "mde80_abs": mde80,
         "power": {str(e): float(np.mean(null+e*scale > critical)) for e in POWER_EFFECTS}})
     return result
 
@@ -152,7 +155,7 @@ def _score_diagnostics(scores: pd.DataFrame, ledger: pd.DataFrame, reps: int) ->
                         "q95_loss_improvement": float((mbb.loc[idx].q95_loss-model.loc[idx].q95_loss).mean()),
                         "block4_p": a["p"], "block4_ci_low": a["ci_low"], "block4_ci_high": a["ci_high"],
                         "block8_ci_low": b["ci_low"], "block8_ci_high": b["ci_high"],
-                        "effective_n": a["effective_n"], "calendar_n": a["calendar_n"],
+                        "effective_n": a["effective_n"], "mde80_relative": (a["mde80_abs"]/base if a["mde80_abs"] is not None and base else None), "calendar_n": a["calendar_n"],
                         "missing_n": a["missing_n"]}
                     row.update({f"power_{int(float(k)*100)}pct": v for k, v in a["power"].items()})
                     rows.append(row)
