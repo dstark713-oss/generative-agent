@@ -1,162 +1,953 @@
 # Test 2A — Comprehensive Audit Report
 
-**Status:** PARTIAL — repository evidence reviewed; local origin-level artifacts required to complete the empirical diagnosis.  
-**Audit specification:** `docs/research/TEST_2_OPTIMIZER_AUDIT.md`  
-**First WF report:** `docs/research/TEST_2_REPORT.md`  
-**Source run signature recorded in report:** `f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289`
+**Status:** generated from machine-readable run artifacts; see explicit evidence limitations below.
+**Run signature:** f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289
+**Replicates:** 2000; circular moving-block bootstrap; deterministic seeds.
 
-## 1. Scope and evidence boundary
+## 1. Fit reliability
 
-This is the first evidence review, not a closed audit. It uses the committed Test 2 report, Test 2 method/config/source, EDA synthesis, Stage 3A scale-versus-shape report, regimes/tails synthesis, governance and learning records.
+- Fit attempts: **6,368**; converged: **2,447 (38.4%)**.
+- Development non-MBB forecast rows: **9,524**; rows attached to non-converged fits: **6,058 (63.6%)**.
+- Fit count is origin × series × candidate. H5 and H20 share one fit and are not double-counted.
+- Status totals: OPTIMIZER_WARNING=3907, FIT_OK=2447, FIT_FAILED=14.
+### Failure messages
 
-No raw market data, local candidate ledger, origin score file, run manifest or checkpoint files are present in the repository. Consequently:
-- aggregate first-WF findings below are directly supported by the committed report;
-- model-structure observations are supported by the committed source and method;
-- origin-level failure clustering, exact optimizer failure causes, dependence-aware power curves, score contamination sensitivity and detailed state/horizon attribution remain unresolved pending local artifacts.
+- ABNORMAL: : 3907
+- ValueError: distributional regression optimizer returned invalid parameters: 14
+### Status by candidate and series
 
-No code, data, candidate, threshold or model-method change is made in this report.
+| candidate               | series   |   FIT_FAILED |   FIT_OK |   OPTIMIZER_WARNING |
+|:------------------------|:---------|-------------:|---------:|--------------------:|
+| A-EGARCH-L0             | cny_rub  |            0 |       93 |                 106 |
+| A-EGARCH-L0             | gold_rub |            0 |      109 |                  90 |
+| A-EGARCH-L0             | mcftr    |            0 |       82 |                 117 |
+| A-EGARCH-L0             | rgb_itr  |            0 |       91 |                 108 |
+| A-EGARCH-L1             | cny_rub  |            0 |       87 |                 112 |
+| A-EGARCH-L1             | gold_rub |            0 |      118 |                  81 |
+| A-EGARCH-L1             | mcftr    |            0 |       84 |                 115 |
+| A-EGARCH-L1             | rgb_itr  |            0 |       81 |                 118 |
+| B-volatility-R0.03      | cny_rub  |            0 |       69 |                 130 |
+| B-volatility-R0.03      | gold_rub |            0 |       68 |                 131 |
+| B-volatility-R0.03      | mcftr    |            0 |       54 |                 145 |
+| B-volatility-R0.03      | rgb_itr  |            0 |       64 |                 135 |
+| B-volatility-R0.3       | cny_rub  |            0 |       79 |                 120 |
+| B-volatility-R0.3       | gold_rub |            0 |       96 |                 103 |
+| B-volatility-R0.3       | mcftr    |            0 |       74 |                 125 |
+| B-volatility-R0.3       | rgb_itr  |            0 |       85 |                 114 |
+| B-volatility-R3.0       | cny_rub  |            1 |       77 |                 121 |
+| B-volatility-R3.0       | gold_rub |            0 |      110 |                  89 |
+| B-volatility-R3.0       | mcftr    |            0 |       69 |                 130 |
+| B-volatility-R3.0       | rgb_itr  |           10 |       80 |                 109 |
+| B-volatility_tail-R0.03 | cny_rub  |            0 |       45 |                 154 |
+| B-volatility_tail-R0.03 | gold_rub |            0 |       45 |                 154 |
+| B-volatility_tail-R0.03 | mcftr    |            1 |       35 |                 163 |
+| B-volatility_tail-R0.03 | rgb_itr  |            0 |       80 |                 119 |
+| B-volatility_tail-R0.3  | cny_rub  |            0 |       77 |                 122 |
+| B-volatility_tail-R0.3  | gold_rub |            0 |       85 |                 114 |
+| B-volatility_tail-R0.3  | mcftr    |            0 |       43 |                 156 |
+| B-volatility_tail-R0.3  | rgb_itr  |            0 |       74 |                 125 |
+| B-volatility_tail-R3.0  | cny_rub  |            0 |       67 |                 132 |
+| B-volatility_tail-R3.0  | gold_rub |            0 |      107 |                  92 |
+| B-volatility_tail-R3.0  | mcftr    |            0 |       40 |                 159 |
+| B-volatility_tail-R3.0  | rgb_itr  |            2 |       79 |                 118 |
 
-## 2. First-WF evidence summary
+## 2. Forecast accuracy and non-converged-score sensitivity
 
-### 2.1 Fit validity
+Positive CRPS improvement means better than MBB. The primary table uses the original all-scored population. The detail table separately reports converged-only sensitivity.
+### All-scored comparisons
 
-The report records 6,368 candidate-origin fit attempts, 3,907 optimizer warnings and 14 failed fits. Therefore 2,447 attempts are marked converged, or 38.4% across the full run. Across the 32 development candidate × series × horizon rows, mean convergence share is approximately 36.4%; individual candidate-cell shares range roughly 16%–55%.
+| series   |   horizon | candidate               | subset     |   origins |   converged_share |   relative_crps_improvement |   q05_loss_improvement |   q50_loss_improvement |   q95_loss_improvement |   block4_p |   block4_ci_low |   block4_ci_high |   effective_n |   mde80_abs |   block8_p |   block8_ci_low |   block8_ci_high |   holm_p |
+|:---------|----------:|:------------------------|:-----------|----------:|------------------:|----------------------------:|-----------------------:|-----------------------:|-----------------------:|-----------:|----------------:|-----------------:|--------------:|------------:|-----------:|----------------:|-----------------:|---------:|
+| cny_rub  |         5 | A-EGARCH-L0             | all_scored |       149 |            0.4430 |                      0.0511 |                 0.0018 |                 0.0001 |                 0.0002 |     0.0185 |          0.0002 |           0.0018 |       86.1169 |      0.0020 |     0.0475 |          0.0001 |           0.0021 |   0.5547 |
+| cny_rub  |         5 | A-EGARCH-L1             | all_scored |       149 |            0.3826 |                      0.0466 |                 0.0016 |                 0.0001 |                 0.0001 |     0.0260 |          0.0002 |           0.0017 |       83.2120 |      0.0018 |     0.0525 |          0.0001 |           0.0019 |   0.6757 |
+| cny_rub  |         5 | B-volatility-R0.03      | all_scored |       149 |            0.3289 |                      0.0710 |                 0.0026 |                 0.0001 |                 0.0007 |     0.0305 |          0.0002 |           0.0027 |       46.3313 |      0.0029 |     0.0785 |          0.0000 |           0.0033 |   0.7316 |
+| cny_rub  |         5 | B-volatility-R0.3       | all_scored |       149 |            0.4362 |                      0.0684 |                 0.0025 |                 0.0001 |                 0.0009 |     0.0280 |          0.0002 |           0.0026 |       43.1835 |      0.0028 |     0.0740 |          0.0001 |           0.0031 |   0.6997 |
+| cny_rub  |         5 | B-volatility-R3.0       | all_scored |       149 |            0.2953 |                      0.0411 |                 0.0015 |                 0.0000 |                 0.0004 |     0.0210 |          0.0002 |           0.0015 |       35.3654 |      0.0015 |     0.0535 |          0.0001 |           0.0018 |   0.5877 |
+| cny_rub  |         5 | B-volatility_tail-R0.03 | all_scored |       149 |            0.2013 |                      0.0775 |                 0.0030 |                 0.0001 |                 0.0004 |     0.0350 |          0.0002 |           0.0031 |       67.1039 |      0.0032 |     0.0800 |          0.0000 |           0.0037 |   0.7356 |
+| cny_rub  |         5 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3087 |                      0.0774 |                 0.0030 |                 0.0001 |                 0.0006 |     0.0330 |          0.0002 |           0.0030 |       57.8740 |      0.0030 |     0.0780 |          0.0000 |           0.0036 |   0.7356 |
+| cny_rub  |         5 | B-volatility_tail-R3.0  | all_scored |       149 |            0.2886 |                      0.0533 |                 0.0022 |                 0.0000 |                 0.0004 |     0.0235 |          0.0002 |           0.0020 |       37.8211 |      0.0019 |     0.0625 |          0.0001 |           0.0024 |   0.6342 |
+| cny_rub  |        20 | A-EGARCH-L0             | all_scored |       149 |            0.4430 |                      0.0161 |                 0.0022 |                 0.0000 |                -0.0013 |     0.2114 |         -0.0007 |           0.0023 |       82.7474 |    nan      |     0.2429 |         -0.0007 |           0.0026 |   1.0000 |
+| cny_rub  |        20 | A-EGARCH-L1             | all_scored |       149 |            0.3826 |                      0.0168 |                 0.0022 |                 0.0000 |                -0.0012 |     0.2304 |         -0.0008 |           0.0026 |       72.0885 |    nan      |     0.2569 |         -0.0009 |           0.0029 |   1.0000 |
+| cny_rub  |        20 | B-volatility-R0.03      | all_scored |       149 |            0.3289 |                      0.0469 |                 0.0046 |                 0.0001 |                -0.0015 |     0.1054 |         -0.0005 |           0.0047 |       23.6952 |    nan      |     0.1564 |         -0.0007 |           0.0056 |   1.0000 |
+| cny_rub  |        20 | B-volatility-R0.3       | all_scored |       149 |            0.4362 |                      0.0465 |                 0.0045 |                 0.0001 |                -0.0013 |     0.0930 |         -0.0004 |           0.0045 |       23.1199 |    nan      |     0.1429 |         -0.0006 |           0.0052 |   1.0000 |
+| cny_rub  |        20 | B-volatility-R3.0       | all_scored |       149 |            0.2953 |                      0.0258 |                 0.0025 |                 0.0000 |                -0.0009 |     0.0700 |         -0.0001 |           0.0023 |       27.3386 |      0.0027 |     0.1264 |         -0.0002 |           0.0026 |   1.0000 |
+| cny_rub  |        20 | B-volatility_tail-R0.03 | all_scored |       149 |            0.2013 |                      0.0712 |                 0.0070 |                 0.0002 |                -0.0019 |     0.1024 |         -0.0006 |           0.0071 |       17.1039 |    nan      |     0.1579 |         -0.0009 |           0.0085 |   1.0000 |
+| cny_rub  |        20 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3087 |                      0.0702 |                 0.0065 |                 0.0002 |                -0.0015 |     0.0905 |         -0.0004 |           0.0066 |       16.8157 |    nan      |     0.1404 |         -0.0007 |           0.0079 |   1.0000 |
+| cny_rub  |        20 | B-volatility_tail-R3.0  | all_scored |       149 |            0.2886 |                      0.0408 |                 0.0041 |                 0.0000 |                -0.0009 |     0.0720 |         -0.0001 |           0.0036 |       19.0800 |    nan      |     0.1279 |         -0.0003 |           0.0043 |   1.0000 |
+| gold_rub |         5 | A-EGARCH-L0             | all_scored |       149 |            0.4966 |                      0.0293 |                 0.0012 |                -0.0000 |                 0.0003 |     0.0810 |         -0.0001 |           0.0013 |       51.2317 |      0.0016 |     0.1184 |         -0.0001 |           0.0015 |   1.0000 |
+| gold_rub |         5 | A-EGARCH-L1             | all_scored |       149 |            0.5503 |                      0.0288 |                 0.0012 |                 0.0000 |                 0.0002 |     0.0980 |         -0.0001 |           0.0013 |       57.2104 |    nan      |     0.1324 |         -0.0002 |           0.0015 |   1.0000 |
+| gold_rub |         5 | B-volatility-R0.03      | all_scored |       149 |            0.3356 |                      0.0367 |                 0.0016 |                -0.0000 |                 0.0002 |     0.1064 |         -0.0002 |           0.0017 |       48.8830 |    nan      |     0.1384 |         -0.0002 |           0.0020 |   1.0000 |
+| gold_rub |         5 | B-volatility-R0.3       | all_scored |       149 |            0.4631 |                      0.0357 |                 0.0014 |                -0.0000 |                 0.0003 |     0.1019 |         -0.0002 |           0.0016 |       46.6253 |    nan      |     0.1384 |         -0.0002 |           0.0019 |   1.0000 |
+| gold_rub |         5 | B-volatility-R3.0       | all_scored |       149 |            0.4564 |                      0.0240 |                 0.0009 |                -0.0000 |                 0.0003 |     0.1039 |         -0.0001 |           0.0011 |       41.1974 |    nan      |     0.1469 |         -0.0002 |           0.0013 |   1.0000 |
+| gold_rub |         5 | B-volatility_tail-R0.03 | all_scored |       149 |            0.1879 |                      0.0407 |                 0.0016 |                 0.0001 |                 0.0001 |     0.1074 |         -0.0002 |           0.0020 |       51.3781 |    nan      |     0.1394 |         -0.0002 |           0.0021 |   1.0000 |
+| gold_rub |         5 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3960 |                      0.0412 |                 0.0015 |                 0.0000 |                 0.0002 |     0.1029 |         -0.0002 |           0.0019 |       44.6010 |    nan      |     0.1299 |         -0.0002 |           0.0021 |   1.0000 |
+| gold_rub |         5 | B-volatility_tail-R3.0  | all_scored |       149 |            0.4832 |                      0.0274 |                 0.0009 |                -0.0000 |                 0.0003 |     0.0870 |         -0.0001 |           0.0012 |       38.6736 |    nan      |     0.1389 |         -0.0002 |           0.0014 |   1.0000 |
+| gold_rub |        20 | A-EGARCH-L0             | all_scored |       149 |            0.4966 |                     -0.0087 |                 0.0022 |                -0.0006 |                -0.0011 |     0.6357 |         -0.0022 |           0.0017 |       22.2296 |      0.0038 |     0.6117 |         -0.0024 |           0.0023 |   1.0000 |
+| gold_rub |        20 | A-EGARCH-L1             | all_scored |       149 |            0.5503 |                     -0.0138 |                 0.0021 |                -0.0008 |                -0.0012 |     0.6952 |         -0.0026 |           0.0017 |       22.4996 |      0.0042 |     0.6627 |         -0.0028 |           0.0023 |   1.0000 |
+| gold_rub |        20 | B-volatility-R0.03      | all_scored |       149 |            0.3356 |                      0.0080 |                 0.0046 |                -0.0006 |                -0.0022 |     0.3848 |         -0.0025 |           0.0038 |       20.5988 |    nan      |     0.4153 |         -0.0027 |           0.0048 |   1.0000 |
+| gold_rub |        20 | B-volatility-R0.3       | all_scored |       149 |            0.4631 |                      0.0081 |                 0.0043 |                -0.0006 |                -0.0018 |     0.3768 |         -0.0023 |           0.0035 |       22.0025 |    nan      |     0.4058 |         -0.0024 |           0.0043 |   1.0000 |
+| gold_rub |        20 | B-volatility-R3.0       | all_scored |       149 |            0.4564 |                     -0.0002 |                 0.0026 |                -0.0006 |                -0.0010 |     0.4813 |         -0.0019 |           0.0021 |       21.3692 |    nan      |     0.4833 |         -0.0021 |           0.0028 |   1.0000 |
+| gold_rub |        20 | B-volatility_tail-R0.03 | all_scored |       149 |            0.1879 |                      0.0121 |                 0.0053 |                -0.0005 |                -0.0027 |     0.3613 |         -0.0028 |           0.0046 |       21.5158 |    nan      |     0.3913 |         -0.0030 |           0.0057 |   1.0000 |
+| gold_rub |        20 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3960 |                      0.0127 |                 0.0047 |                -0.0005 |                -0.0021 |     0.3458 |         -0.0023 |           0.0041 |       25.3840 |    nan      |     0.3708 |         -0.0026 |           0.0051 |   1.0000 |
+| gold_rub |        20 | B-volatility_tail-R3.0  | all_scored |       149 |            0.4832 |                      0.0016 |                 0.0028 |                -0.0006 |                -0.0010 |     0.4508 |         -0.0019 |           0.0022 |       23.2400 |    nan      |     0.4598 |         -0.0020 |           0.0029 |   1.0000 |
+| mcftr    |         5 | A-EGARCH-L0             | all_scored |       149 |            0.4295 |                      0.0147 |                 0.0007 |                -0.0004 |                 0.0012 |     0.2569 |         -0.0005 |           0.0013 |      118.0251 |    nan      |     0.2614 |         -0.0005 |           0.0015 |   1.0000 |
+| mcftr    |         5 | A-EGARCH-L1             | all_scored |       149 |            0.4228 |                      0.0273 |                 0.0008 |                -0.0002 |                 0.0011 |     0.1494 |         -0.0003 |           0.0018 |      149.0000 |    nan      |     0.1724 |         -0.0003 |           0.0019 |   1.0000 |
+| mcftr    |         5 | B-volatility-R0.03      | all_scored |       149 |            0.2752 |                      0.0111 |                 0.0006 |                -0.0003 |                 0.0011 |     0.3138 |         -0.0006 |           0.0013 |      149.0000 |    nan      |     0.3003 |         -0.0006 |           0.0014 |   1.0000 |
+| mcftr    |         5 | B-volatility-R0.3       | all_scored |       149 |            0.3960 |                      0.0126 |                 0.0007 |                -0.0004 |                 0.0011 |     0.2754 |         -0.0005 |           0.0012 |      149.0000 |    nan      |     0.2744 |         -0.0005 |           0.0013 |   1.0000 |
+| mcftr    |         5 | B-volatility-R3.0       | all_scored |       149 |            0.3557 |                      0.0055 |                 0.0007 |                -0.0004 |                 0.0006 |     0.3453 |         -0.0004 |           0.0007 |      112.6581 |    nan      |     0.3603 |         -0.0005 |           0.0008 |   1.0000 |
+| mcftr    |         5 | B-volatility_tail-R0.03 | all_scored |       148 |            0.1622 |                      0.0096 |                 0.0008 |                -0.0004 |                 0.0010 |     0.3433 |         -0.0006 |           0.0013 |      136.8211 |    nan      |     0.3243 |         -0.0006 |           0.0014 |   1.0000 |
+| mcftr    |         5 | B-volatility_tail-R0.3  | all_scored |       149 |            0.2148 |                      0.0113 |                 0.0008 |                -0.0003 |                 0.0010 |     0.2894 |         -0.0005 |           0.0011 |      144.8660 |    nan      |     0.2869 |         -0.0005 |           0.0013 |   1.0000 |
+| mcftr    |         5 | B-volatility_tail-R3.0  | all_scored |       149 |            0.2215 |                      0.0040 |                 0.0007 |                -0.0004 |                 0.0006 |     0.3873 |         -0.0004 |           0.0007 |      120.9759 |    nan      |     0.3938 |         -0.0005 |           0.0008 |   1.0000 |
+| mcftr    |        20 | A-EGARCH-L0             | all_scored |       149 |            0.4295 |                     -0.0179 |                 0.0013 |                -0.0018 |                 0.0003 |     0.7311 |         -0.0033 |           0.0017 |       26.6825 |      0.0048 |     0.6857 |         -0.0036 |           0.0022 |   1.0000 |
+| mcftr    |        20 | A-EGARCH-L1             | all_scored |       149 |            0.4228 |                     -0.0122 |                 0.0016 |                -0.0013 |                -0.0002 |     0.6707 |         -0.0028 |           0.0017 |       38.2153 |      0.0044 |     0.6322 |         -0.0032 |           0.0022 |   1.0000 |
+| mcftr    |        20 | B-volatility-R0.03      | all_scored |       149 |            0.2752 |                     -0.0301 |                 0.0023 |                -0.0018 |                -0.0002 |     0.8086 |         -0.0041 |           0.0018 |       31.0164 |      0.0055 |     0.7741 |         -0.0042 |           0.0020 |   1.0000 |
+| mcftr    |        20 | B-volatility-R0.3       | all_scored |       149 |            0.3960 |                     -0.0227 |                 0.0020 |                -0.0018 |                 0.0002 |     0.7606 |         -0.0035 |           0.0018 |       32.7055 |      0.0050 |     0.7226 |         -0.0038 |           0.0021 |   1.0000 |
+| mcftr    |        20 | B-volatility-R3.0       | all_scored |       149 |            0.3557 |                     -0.0173 |                 0.0014 |                -0.0018 |                 0.0008 |     0.7351 |         -0.0031 |           0.0016 |       24.8565 |      0.0046 |     0.6832 |         -0.0035 |           0.0021 |   1.0000 |
+| mcftr    |        20 | B-volatility_tail-R0.03 | all_scored |       148 |            0.1622 |                     -0.0094 |                 0.0037 |                -0.0018 |                -0.0005 |     0.5832 |         -0.0033 |           0.0029 |       29.4491 |    nan      |     0.5667 |         -0.0036 |           0.0033 |   1.0000 |
+| mcftr    |        20 | B-volatility_tail-R0.3  | all_scored |       149 |            0.2148 |                     -0.0109 |                 0.0028 |                -0.0017 |                 0.0001 |     0.6257 |         -0.0032 |           0.0025 |       31.3531 |      0.0056 |     0.5912 |         -0.0035 |           0.0030 |   1.0000 |
+| mcftr    |        20 | B-volatility_tail-R3.0  | all_scored |       149 |            0.2215 |                     -0.0177 |                 0.0015 |                -0.0018 |                 0.0007 |     0.7351 |         -0.0031 |           0.0016 |       26.4896 |      0.0045 |     0.6857 |         -0.0034 |           0.0022 |   1.0000 |
+| rgb_itr  |         5 | A-EGARCH-L0             | all_scored |       149 |            0.4430 |                      0.0403 |                -0.0001 |                 0.0002 |                 0.0004 |     0.0390 |          0.0000 |           0.0006 |      126.8294 |      0.0006 |     0.0450 |         -0.0000 |           0.0006 |   0.7356 |
+| rgb_itr  |         5 | A-EGARCH-L1             | all_scored |       149 |            0.4027 |                      0.0397 |                -0.0001 |                 0.0002 |                 0.0004 |     0.0345 |          0.0000 |           0.0006 |      113.7979 |      0.0006 |     0.0385 |         -0.0000 |           0.0006 |   0.7356 |
+| rgb_itr  |         5 | B-volatility-R0.03      | all_scored |       149 |            0.3423 |                      0.0524 |                 0.0000 |                 0.0001 |                 0.0007 |     0.0345 |          0.0001 |           0.0008 |      149.0000 |      0.0008 |     0.0450 |          0.0000 |           0.0008 |   0.7356 |
+| rgb_itr  |         5 | B-volatility-R0.3       | all_scored |       149 |            0.4362 |                      0.0481 |                 0.0000 |                 0.0001 |                 0.0006 |     0.0195 |          0.0001 |           0.0007 |      142.8716 |      0.0006 |     0.0270 |          0.0001 |           0.0007 |   0.5652 |
+| rgb_itr  |         5 | B-volatility-R3.0       | all_scored |       146 |            0.3767 |                      0.0315 |                -0.0000 |                 0.0001 |                 0.0003 |     0.0120 |          0.0000 |           0.0004 |      123.1265 |      0.0004 |     0.0165 |          0.0000 |           0.0004 |   0.3718 |
+| rgb_itr  |         5 | B-volatility_tail-R0.03 | all_scored |       149 |            0.3758 |                      0.0509 |                -0.0000 |                 0.0001 |                 0.0006 |     0.0385 |          0.0000 |           0.0008 |      149.0000 |      0.0008 |     0.0520 |          0.0000 |           0.0008 |   0.7356 |
+| rgb_itr  |         5 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3960 |                      0.0485 |                -0.0000 |                 0.0001 |                 0.0006 |     0.0320 |          0.0000 |           0.0007 |      143.7811 |      0.0007 |     0.0415 |          0.0000 |           0.0007 |   0.7356 |
+| rgb_itr  |         5 | B-volatility_tail-R3.0  | all_scored |       147 |            0.3401 |                      0.0328 |                 0.0000 |                 0.0001 |                 0.0004 |     0.0100 |          0.0000 |           0.0004 |      129.7767 |      0.0004 |     0.0130 |          0.0000 |           0.0004 |   0.3198 |
+| rgb_itr  |        20 | A-EGARCH-L0             | all_scored |       149 |            0.4430 |                      0.0709 |                -0.0003 |                 0.0006 |                 0.0008 |     0.0700 |         -0.0003 |           0.0027 |       74.3079 |      0.0030 |     0.0870 |         -0.0005 |           0.0027 |   1.0000 |
+| rgb_itr  |        20 | A-EGARCH-L1             | all_scored |       149 |            0.4027 |                      0.0745 |                -0.0002 |                 0.0006 |                 0.0007 |     0.0570 |         -0.0002 |           0.0027 |       78.1656 |      0.0029 |     0.0690 |         -0.0004 |           0.0028 |   1.0000 |
+| rgb_itr  |        20 | B-volatility-R0.03      | all_scored |       149 |            0.3423 |                      0.0694 |                -0.0004 |                 0.0005 |                 0.0013 |     0.0485 |         -0.0001 |           0.0025 |       20.5865 |      0.0026 |     0.0710 |         -0.0003 |           0.0027 |   1.0000 |
+| rgb_itr  |        20 | B-volatility-R0.3       | all_scored |       149 |            0.4362 |                      0.0728 |                -0.0004 |                 0.0005 |                 0.0015 |     0.0225 |          0.0000 |           0.0023 |       19.6549 |      0.0022 |     0.0435 |         -0.0001 |           0.0025 |   0.6747 |
+| rgb_itr  |        20 | B-volatility-R3.0       | all_scored |       146 |            0.3767 |                      0.0594 |                -0.0002 |                 0.0005 |                 0.0005 |     0.0320 |         -0.0001 |           0.0019 |       19.4550 |      0.0020 |     0.0580 |         -0.0003 |           0.0021 |   0.8986 |
+| rgb_itr  |        20 | B-volatility_tail-R0.03 | all_scored |       149 |            0.3758 |                      0.0796 |                -0.0002 |                 0.0005 |                 0.0015 |     0.0310 |          0.0000 |           0.0026 |       20.5565 |      0.0027 |     0.0505 |         -0.0002 |           0.0028 |   0.8986 |
+| rgb_itr  |        20 | B-volatility_tail-R0.3  | all_scored |       149 |            0.3960 |                      0.0844 |                -0.0003 |                 0.0005 |                 0.0019 |     0.0155 |          0.0002 |           0.0026 |       21.7670 |      0.0023 |     0.0250 |          0.0000 |           0.0027 |   0.4958 |
+| rgb_itr  |        20 | B-volatility_tail-R3.0  | all_scored |       147 |            0.3401 |                      0.0643 |                -0.0002 |                 0.0005 |                 0.0008 |     0.0205 |          0.0000 |           0.0020 |       21.0342 |      0.0019 |     0.0375 |         -0.0001 |           0.0022 |   0.6352 |
 
-The runner generates forecasts and score records whenever the optimizer returns finite parameters, even when `fit.success == False`. This is explicit in `test2.py`: the fit is recorded as `OPTIMIZER_WARNING`, then simulation and CRPS/PIT/quantile scoring proceed. Therefore:
-- reported CRPS and calibration summaries include non-converged parameter estimates;
-- fit convergence is not a minor reporting issue; it affects the validity of all model-score interpretation;
-- the official fit gate blocks GO, but does not prevent warning fits from influencing descriptive score summaries.
+### All-scored and converged-only, including quantile losses
 
-The report's `fit_coverage` field is calculated from the share of origins with score records, not the share of converged fits. Convergence is separately reported as `converged_share`. The current label can therefore be misread as successful-fit coverage. Treat it as forecast-record coverage until the output naming is corrected.
+| series   |   horizon | candidate               | subset         |   origins |   converged_share |   relative_crps_improvement |   q05_loss_improvement |   q50_loss_improvement |   q95_loss_improvement |   block4_p |   block4_ci_low |   block4_ci_high |   effective_n |   mde80_abs |   block8_p |   block8_ci_low |   block8_ci_high |
+|:---------|----------:|:------------------------|:---------------|----------:|------------------:|----------------------------:|-----------------------:|-----------------------:|-----------------------:|-----------:|----------------:|-----------------:|--------------:|------------:|-----------:|----------------:|-----------------:|
+| cny_rub  |         5 | A-EGARCH-L0             | all_scored     |       149 |            0.4430 |                      0.0511 |                 0.0018 |                 0.0001 |                 0.0002 |     0.0185 |          0.0002 |           0.0018 |       86.1169 |      0.0020 |     0.0475 |          0.0001 |           0.0021 |
+| cny_rub  |         5 | A-EGARCH-L0             | converged_only |        66 |            1.0000 |                      0.0360 |                 0.0011 |                 0.0000 |                 0.0002 |     0.1019 |         -0.0001 |           0.0015 |       28.9670 |    nan      |     0.1264 |         -0.0001 |           0.0016 |
+| cny_rub  |         5 | A-EGARCH-L1             | all_scored     |       149 |            0.3826 |                      0.0466 |                 0.0016 |                 0.0001 |                 0.0001 |     0.0260 |          0.0002 |           0.0017 |       83.2120 |      0.0018 |     0.0525 |          0.0001 |           0.0019 |
+| cny_rub  |         5 | A-EGARCH-L1             | converged_only |        57 |            1.0000 |                      0.0426 |                 0.0017 |                 0.0000 |                -0.0000 |     0.0915 |         -0.0000 |           0.0018 |       26.5765 |    nan      |     0.1009 |         -0.0000 |           0.0019 |
+| cny_rub  |         5 | B-volatility-R0.03      | all_scored     |       149 |            0.3289 |                      0.0710 |                 0.0026 |                 0.0001 |                 0.0007 |     0.0305 |          0.0002 |           0.0027 |       46.3313 |      0.0029 |     0.0785 |          0.0000 |           0.0033 |
+| cny_rub  |         5 | B-volatility-R0.03      | converged_only |        49 |            1.0000 |                      0.0642 |                 0.0013 |                 0.0001 |                 0.0018 |     0.1094 |         -0.0002 |           0.0030 |       30.9525 |    nan      |     0.1439 |         -0.0003 |           0.0032 |
+| cny_rub  |         5 | B-volatility-R0.3       | all_scored     |       149 |            0.4362 |                      0.0684 |                 0.0025 |                 0.0001 |                 0.0009 |     0.0280 |          0.0002 |           0.0026 |       43.1835 |      0.0028 |     0.0740 |          0.0001 |           0.0031 |
+| cny_rub  |         5 | B-volatility-R0.3       | converged_only |        65 |            1.0000 |                      0.1135 |                 0.0050 |                 0.0001 |                 0.0007 |     0.0390 |          0.0003 |           0.0049 |        8.1401 |      0.0053 |     0.0710 |          0.0002 |           0.0057 |
+| cny_rub  |         5 | B-volatility-R3.0       | all_scored     |       149 |            0.2953 |                      0.0411 |                 0.0015 |                 0.0000 |                 0.0004 |     0.0210 |          0.0002 |           0.0015 |       35.3654 |      0.0015 |     0.0535 |          0.0001 |           0.0018 |
+| cny_rub  |         5 | B-volatility-R3.0       | converged_only |        44 |            1.0000 |                      0.0347 |                 0.0018 |                 0.0000 |                -0.0000 |     0.0660 |          0.0001 |           0.0018 |       19.7574 |      0.0021 |     0.0695 |          0.0001 |           0.0019 |
+| cny_rub  |         5 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.2013 |                      0.0775 |                 0.0030 |                 0.0001 |                 0.0004 |     0.0350 |          0.0002 |           0.0031 |       67.1039 |      0.0032 |     0.0800 |          0.0000 |           0.0037 |
+| cny_rub  |         5 | B-volatility_tail-R0.03 | converged_only |        30 |            1.0000 |                      0.0363 |                 0.0014 |                 0.0001 |                -0.0007 |     0.2294 |         -0.0004 |           0.0017 |       30.0000 |    nan      |   nan      |        nan      |         nan      |
+| cny_rub  |         5 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3087 |                      0.0774 |                 0.0030 |                 0.0001 |                 0.0006 |     0.0330 |          0.0002 |           0.0030 |       57.8740 |      0.0030 |     0.0780 |          0.0000 |           0.0036 |
+| cny_rub  |         5 | B-volatility_tail-R0.3  | converged_only |        46 |            1.0000 |                      0.0664 |                 0.0025 |                 0.0002 |                -0.0002 |     0.0645 |          0.0000 |           0.0029 |       46.0000 |      0.0034 |     0.0995 |         -0.0000 |           0.0030 |
+| cny_rub  |         5 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.2886 |                      0.0533 |                 0.0022 |                 0.0000 |                 0.0004 |     0.0235 |          0.0002 |           0.0020 |       37.8211 |      0.0019 |     0.0625 |          0.0001 |           0.0024 |
+| cny_rub  |         5 | B-volatility_tail-R3.0  | converged_only |        43 |            1.0000 |                      0.0749 |                 0.0038 |                 0.0000 |                -0.0003 |     0.0845 |         -0.0000 |           0.0033 |       12.7357 |      0.0039 |     0.1024 |         -0.0001 |           0.0036 |
+| cny_rub  |        20 | A-EGARCH-L0             | all_scored     |       149 |            0.4430 |                      0.0161 |                 0.0022 |                 0.0000 |                -0.0013 |     0.2114 |         -0.0007 |           0.0023 |       82.7474 |    nan      |     0.2429 |         -0.0007 |           0.0026 |
+| cny_rub  |        20 | A-EGARCH-L0             | converged_only |        66 |            1.0000 |                     -0.0052 |                 0.0013 |                -0.0002 |                -0.0016 |     0.6212 |         -0.0012 |           0.0009 |       54.5161 |      0.0020 |     0.5832 |         -0.0012 |           0.0009 |
+| cny_rub  |        20 | A-EGARCH-L1             | all_scored     |       149 |            0.3826 |                      0.0168 |                 0.0022 |                 0.0000 |                -0.0012 |     0.2304 |         -0.0008 |           0.0026 |       72.0885 |    nan      |     0.2569 |         -0.0009 |           0.0029 |
+| cny_rub  |        20 | A-EGARCH-L1             | converged_only |        57 |            1.0000 |                     -0.0176 |                 0.0008 |                -0.0003 |                -0.0014 |     0.8401 |         -0.0014 |           0.0005 |       36.0438 |      0.0018 |     0.8306 |         -0.0015 |           0.0005 |
+| cny_rub  |        20 | B-volatility-R0.03      | all_scored     |       149 |            0.3289 |                      0.0469 |                 0.0046 |                 0.0001 |                -0.0015 |     0.1054 |         -0.0005 |           0.0047 |       23.6952 |    nan      |     0.1564 |         -0.0007 |           0.0056 |
+| cny_rub  |        20 | B-volatility-R0.03      | converged_only |        49 |            1.0000 |                      0.0315 |                 0.0025 |                 0.0000 |                -0.0008 |     0.1984 |         -0.0010 |           0.0033 |       49.0000 |    nan      |     0.2169 |         -0.0011 |           0.0032 |
+| cny_rub  |        20 | B-volatility-R0.3       | all_scored     |       149 |            0.4362 |                      0.0465 |                 0.0045 |                 0.0001 |                -0.0013 |     0.0930 |         -0.0004 |           0.0045 |       23.1199 |    nan      |     0.1429 |         -0.0006 |           0.0052 |
+| cny_rub  |        20 | B-volatility-R0.3       | converged_only |        65 |            1.0000 |                      0.0388 |                 0.0033 |                 0.0002 |                -0.0018 |     0.1419 |         -0.0006 |           0.0042 |       18.1514 |    nan      |     0.1429 |         -0.0006 |           0.0046 |
+| cny_rub  |        20 | B-volatility-R3.0       | all_scored     |       149 |            0.2953 |                      0.0258 |                 0.0025 |                 0.0000 |                -0.0009 |     0.0700 |         -0.0001 |           0.0023 |       27.3386 |      0.0027 |     0.1264 |         -0.0002 |           0.0026 |
+| cny_rub  |        20 | B-volatility-R3.0       | converged_only |        44 |            1.0000 |                      0.0216 |                 0.0023 |                 0.0001 |                -0.0010 |     0.1644 |         -0.0006 |           0.0025 |       17.5131 |    nan      |     0.1719 |         -0.0006 |           0.0024 |
+| cny_rub  |        20 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.2013 |                      0.0712 |                 0.0070 |                 0.0002 |                -0.0019 |     0.1024 |         -0.0006 |           0.0071 |       17.1039 |    nan      |     0.1579 |         -0.0009 |           0.0085 |
+| cny_rub  |        20 | B-volatility_tail-R0.03 | converged_only |        30 |            1.0000 |                     -0.0682 |                -0.0002 |                -0.0003 |                -0.0017 |     0.9865 |         -0.0032 |          -0.0005 |       18.5015 |      0.0026 |   nan      |        nan      |         nan      |
+| cny_rub  |        20 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3087 |                      0.0702 |                 0.0065 |                 0.0002 |                -0.0015 |     0.0905 |         -0.0004 |           0.0066 |       16.8157 |    nan      |     0.1404 |         -0.0007 |           0.0079 |
+| cny_rub  |        20 | B-volatility_tail-R0.3  | converged_only |        46 |            1.0000 |                      0.0931 |                 0.0086 |                 0.0002 |                -0.0012 |     0.1459 |         -0.0007 |           0.0105 |       10.5972 |    nan      |     0.1839 |         -0.0007 |           0.0101 |
+| cny_rub  |        20 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.2886 |                      0.0408 |                 0.0041 |                 0.0000 |                -0.0009 |     0.0720 |         -0.0001 |           0.0036 |       19.0800 |    nan      |     0.1279 |         -0.0003 |           0.0043 |
+| cny_rub  |        20 | B-volatility_tail-R3.0  | converged_only |        43 |            1.0000 |                      0.0693 |                 0.0098 |                 0.0001 |                -0.0024 |     0.1069 |         -0.0006 |           0.0093 |        5.7613 |    nan      |     0.1429 |         -0.0006 |           0.0098 |
+| gold_rub |         5 | A-EGARCH-L0             | all_scored     |       149 |            0.4966 |                      0.0293 |                 0.0012 |                -0.0000 |                 0.0003 |     0.0810 |         -0.0001 |           0.0013 |       51.2317 |      0.0016 |     0.1184 |         -0.0001 |           0.0015 |
+| gold_rub |         5 | A-EGARCH-L0             | converged_only |        74 |            1.0000 |                      0.0290 |                 0.0009 |                 0.0001 |                 0.0002 |     0.0980 |         -0.0001 |           0.0014 |       43.3577 |      0.0016 |     0.1104 |         -0.0002 |           0.0016 |
+| gold_rub |         5 | A-EGARCH-L1             | all_scored     |       149 |            0.5503 |                      0.0288 |                 0.0012 |                 0.0000 |                 0.0002 |     0.0980 |         -0.0001 |           0.0013 |       57.2104 |    nan      |     0.1324 |         -0.0002 |           0.0015 |
+| gold_rub |         5 | A-EGARCH-L1             | converged_only |        82 |            1.0000 |                      0.0146 |                 0.0002 |                -0.0000 |                 0.0004 |     0.1644 |         -0.0002 |           0.0008 |       73.7851 |    nan      |     0.1804 |         -0.0003 |           0.0009 |
+| gold_rub |         5 | B-volatility-R0.03      | all_scored     |       149 |            0.3356 |                      0.0367 |                 0.0016 |                -0.0000 |                 0.0002 |     0.1064 |         -0.0002 |           0.0017 |       48.8830 |    nan      |     0.1384 |         -0.0002 |           0.0020 |
+| gold_rub |         5 | B-volatility-R0.03      | converged_only |        50 |            1.0000 |                      0.0419 |                 0.0022 |                 0.0000 |                 0.0003 |     0.1799 |         -0.0005 |           0.0030 |       13.6832 |    nan      |     0.1609 |         -0.0005 |           0.0030 |
+| gold_rub |         5 | B-volatility-R0.3       | all_scored     |       149 |            0.4631 |                      0.0357 |                 0.0014 |                -0.0000 |                 0.0003 |     0.1019 |         -0.0002 |           0.0016 |       46.6253 |    nan      |     0.1384 |         -0.0002 |           0.0019 |
+| gold_rub |         5 | B-volatility-R0.3       | converged_only |        69 |            1.0000 |                      0.0236 |                 0.0014 |                -0.0001 |                -0.0004 |     0.2559 |         -0.0006 |           0.0021 |       22.5327 |    nan      |     0.2624 |         -0.0006 |           0.0021 |
+| gold_rub |         5 | B-volatility-R3.0       | all_scored     |       149 |            0.4564 |                      0.0240 |                 0.0009 |                -0.0000 |                 0.0003 |     0.1039 |         -0.0001 |           0.0011 |       41.1974 |    nan      |     0.1469 |         -0.0002 |           0.0013 |
+| gold_rub |         5 | B-volatility-R3.0       | converged_only |        68 |            1.0000 |                      0.0434 |                 0.0019 |                 0.0000 |                 0.0002 |     0.0995 |         -0.0001 |           0.0020 |       13.3519 |    nan      |     0.1374 |         -0.0003 |           0.0023 |
+| gold_rub |         5 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.1879 |                      0.0407 |                 0.0016 |                 0.0001 |                 0.0001 |     0.1074 |         -0.0002 |           0.0020 |       51.3781 |    nan      |     0.1394 |         -0.0002 |           0.0021 |
+| gold_rub |         5 | B-volatility_tail-R0.03 | converged_only |        28 |            1.0000 |                      0.0296 |                -0.0000 |                 0.0002 |                 0.0001 |     0.2839 |         -0.0013 |           0.0033 |       18.2391 |    nan      |   nan      |        nan      |         nan      |
+| gold_rub |         5 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3960 |                      0.0412 |                 0.0015 |                 0.0000 |                 0.0002 |     0.1029 |         -0.0002 |           0.0019 |       44.6010 |    nan      |     0.1299 |         -0.0002 |           0.0021 |
+| gold_rub |         5 | B-volatility_tail-R0.3  | converged_only |        59 |            1.0000 |                      0.0599 |                 0.0011 |                 0.0002 |                 0.0004 |     0.1089 |         -0.0003 |           0.0027 |       21.1478 |      0.0030 |     0.1429 |         -0.0003 |           0.0030 |
+| gold_rub |         5 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.4832 |                      0.0274 |                 0.0009 |                -0.0000 |                 0.0003 |     0.0870 |         -0.0001 |           0.0012 |       38.6736 |    nan      |     0.1389 |         -0.0002 |           0.0014 |
+| gold_rub |         5 | B-volatility_tail-R3.0  | converged_only |        72 |            1.0000 |                      0.0343 |                 0.0009 |                -0.0000 |                 0.0004 |     0.1199 |         -0.0002 |           0.0016 |       29.0231 |    nan      |     0.1604 |         -0.0003 |           0.0019 |
+| gold_rub |        20 | A-EGARCH-L0             | all_scored     |       149 |            0.4966 |                     -0.0087 |                 0.0022 |                -0.0006 |                -0.0011 |     0.6357 |         -0.0022 |           0.0017 |       22.2296 |      0.0038 |     0.6117 |         -0.0024 |           0.0023 |
+| gold_rub |        20 | A-EGARCH-L0             | converged_only |        74 |            1.0000 |                     -0.0113 |                 0.0019 |                -0.0007 |                -0.0012 |     0.6557 |         -0.0027 |           0.0019 |       21.4731 |      0.0047 |     0.6312 |         -0.0026 |           0.0021 |
+| gold_rub |        20 | A-EGARCH-L1             | all_scored     |       149 |            0.5503 |                     -0.0138 |                 0.0021 |                -0.0008 |                -0.0012 |     0.6952 |         -0.0026 |           0.0017 |       22.4996 |      0.0042 |     0.6627 |         -0.0028 |           0.0023 |
+| gold_rub |        20 | A-EGARCH-L1             | converged_only |        82 |            1.0000 |                     -0.0108 |                 0.0021 |                -0.0010 |                -0.0004 |     0.6142 |         -0.0028 |           0.0021 |       20.7803 |      0.0052 |     0.6282 |         -0.0028 |           0.0022 |
+| gold_rub |        20 | B-volatility-R0.03      | all_scored     |       149 |            0.3356 |                      0.0080 |                 0.0046 |                -0.0006 |                -0.0022 |     0.3848 |         -0.0025 |           0.0038 |       20.5988 |    nan      |     0.4153 |         -0.0027 |           0.0048 |
+| gold_rub |        20 | B-volatility-R0.03      | converged_only |        50 |            1.0000 |                      0.0417 |                 0.0084 |                -0.0006 |                -0.0014 |     0.2524 |         -0.0026 |           0.0080 |       11.6629 |    nan      |     0.2464 |         -0.0033 |           0.0082 |
+| gold_rub |        20 | B-volatility-R0.3       | all_scored     |       149 |            0.4631 |                      0.0081 |                 0.0043 |                -0.0006 |                -0.0018 |     0.3768 |         -0.0023 |           0.0035 |       22.0025 |    nan      |     0.4058 |         -0.0024 |           0.0043 |
+| gold_rub |        20 | B-volatility-R0.3       | converged_only |        69 |            1.0000 |                      0.0116 |                 0.0052 |                -0.0006 |                -0.0028 |     0.3773 |         -0.0028 |           0.0048 |       16.8887 |    nan      |     0.3748 |         -0.0031 |           0.0053 |
+| gold_rub |        20 | B-volatility-R3.0       | all_scored     |       149 |            0.4564 |                     -0.0002 |                 0.0026 |                -0.0006 |                -0.0010 |     0.4813 |         -0.0019 |           0.0021 |       21.3692 |    nan      |     0.4833 |         -0.0021 |           0.0028 |
+| gold_rub |        20 | B-volatility-R3.0       | converged_only |        68 |            1.0000 |                      0.0077 |                 0.0028 |                -0.0001 |                -0.0013 |     0.3668 |         -0.0018 |           0.0028 |       24.3921 |    nan      |     0.3868 |         -0.0018 |           0.0029 |
+| gold_rub |        20 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.1879 |                      0.0121 |                 0.0053 |                -0.0005 |                -0.0027 |     0.3613 |         -0.0028 |           0.0046 |       21.5158 |    nan      |     0.3913 |         -0.0030 |           0.0057 |
+| gold_rub |        20 | B-volatility_tail-R0.03 | converged_only |        28 |            1.0000 |                      0.0453 |                 0.0081 |                -0.0006 |                -0.0012 |     0.2489 |         -0.0036 |           0.0090 |       19.8501 |    nan      |   nan      |        nan      |         nan      |
+| gold_rub |        20 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3960 |                      0.0127 |                 0.0047 |                -0.0005 |                -0.0021 |     0.3458 |         -0.0023 |           0.0041 |       25.3840 |    nan      |     0.3708 |         -0.0026 |           0.0051 |
+| gold_rub |        20 | B-volatility_tail-R0.3  | converged_only |        59 |            1.0000 |                      0.0586 |                 0.0060 |                -0.0000 |                -0.0020 |     0.1824 |         -0.0019 |           0.0078 |        8.8922 |    nan      |     0.2144 |         -0.0021 |           0.0087 |
+| gold_rub |        20 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.4832 |                      0.0016 |                 0.0028 |                -0.0006 |                -0.0010 |     0.4508 |         -0.0019 |           0.0022 |       23.2400 |    nan      |     0.4598 |         -0.0020 |           0.0029 |
+| gold_rub |        20 | B-volatility_tail-R3.0  | converged_only |        72 |            1.0000 |                     -0.0079 |                 0.0017 |                -0.0002 |                -0.0016 |     0.5972 |         -0.0023 |           0.0017 |       40.3165 |    nan      |     0.6032 |         -0.0024 |           0.0020 |
+| mcftr    |         5 | A-EGARCH-L0             | all_scored     |       149 |            0.4295 |                      0.0147 |                 0.0007 |                -0.0004 |                 0.0012 |     0.2569 |         -0.0005 |           0.0013 |      118.0251 |    nan      |     0.2614 |         -0.0005 |           0.0015 |
+| mcftr    |         5 | A-EGARCH-L0             | converged_only |        64 |            1.0000 |                      0.0416 |                 0.0009 |                -0.0006 |                 0.0028 |     0.1804 |         -0.0006 |           0.0028 |       64.0000 |    nan      |     0.1764 |         -0.0007 |           0.0027 |
+| mcftr    |         5 | A-EGARCH-L1             | all_scored     |       149 |            0.4228 |                      0.0273 |                 0.0008 |                -0.0002 |                 0.0011 |     0.1494 |         -0.0003 |           0.0018 |      149.0000 |    nan      |     0.1724 |         -0.0003 |           0.0019 |
+| mcftr    |         5 | A-EGARCH-L1             | converged_only |        63 |            1.0000 |                      0.0559 |                -0.0004 |                -0.0002 |                 0.0023 |     0.2209 |         -0.0007 |           0.0036 |       60.7583 |    nan      |     0.2124 |         -0.0009 |           0.0037 |
+| mcftr    |         5 | B-volatility-R0.03      | all_scored     |       149 |            0.2752 |                      0.0111 |                 0.0006 |                -0.0003 |                 0.0011 |     0.3138 |         -0.0006 |           0.0013 |      149.0000 |    nan      |     0.3003 |         -0.0006 |           0.0014 |
+| mcftr    |         5 | B-volatility-R0.03      | converged_only |        41 |            1.0000 |                     -0.0417 |                 0.0003 |                -0.0002 |                 0.0001 |     0.7716 |         -0.0015 |           0.0005 |       27.2393 |      0.0020 |     0.7646 |         -0.0015 |           0.0007 |
+| mcftr    |         5 | B-volatility-R0.3       | all_scored     |       149 |            0.3960 |                      0.0126 |                 0.0007 |                -0.0004 |                 0.0011 |     0.2754 |         -0.0005 |           0.0012 |      149.0000 |    nan      |     0.2744 |         -0.0005 |           0.0013 |
+| mcftr    |         5 | B-volatility-R0.3       | converged_only |        59 |            1.0000 |                      0.0314 |                 0.0001 |                -0.0002 |                 0.0025 |     0.2624 |         -0.0008 |           0.0027 |       59.0000 |    nan      |     0.2449 |         -0.0008 |           0.0023 |
+| mcftr    |         5 | B-volatility-R3.0       | all_scored     |       149 |            0.3557 |                      0.0055 |                 0.0007 |                -0.0004 |                 0.0006 |     0.3453 |         -0.0004 |           0.0007 |      112.6581 |    nan      |     0.3603 |         -0.0005 |           0.0008 |
+| mcftr    |         5 | B-volatility-R3.0       | converged_only |        53 |            1.0000 |                      0.0263 |                 0.0009 |                -0.0003 |                 0.0012 |     0.1794 |         -0.0005 |           0.0018 |       53.0000 |    nan      |     0.2069 |         -0.0006 |           0.0018 |
+| mcftr    |         5 | B-volatility_tail-R0.03 | all_scored     |       148 |            0.1622 |                      0.0096 |                 0.0008 |                -0.0004 |                 0.0010 |     0.3433 |         -0.0006 |           0.0013 |      136.8211 |    nan      |     0.3243 |         -0.0006 |           0.0014 |
+| mcftr    |         5 | B-volatility_tail-R0.03 | converged_only |        24 |            1.0000 |                      0.0634 |                 0.0031 |                 0.0001 |                -0.0009 |     0.1884 |         -0.0011 |           0.0039 |       24.0000 |      0.0052 |   nan      |        nan      |         nan      |
+| mcftr    |         5 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.2148 |                      0.0113 |                 0.0008 |                -0.0003 |                 0.0010 |     0.2894 |         -0.0005 |           0.0011 |      144.8660 |    nan      |     0.2869 |         -0.0005 |           0.0013 |
+| mcftr    |         5 | B-volatility_tail-R0.3  | converged_only |        32 |            1.0000 |                      0.0148 |                 0.0006 |                -0.0002 |                -0.0003 |     0.3588 |         -0.0009 |           0.0013 |       25.3238 |      0.0021 |     0.3138 |         -0.0007 |           0.0014 |
+| mcftr    |         5 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.2215 |                      0.0040 |                 0.0007 |                -0.0004 |                 0.0006 |     0.3873 |         -0.0004 |           0.0007 |      120.9759 |    nan      |     0.3938 |         -0.0005 |           0.0008 |
+| mcftr    |         5 | B-volatility_tail-R3.0  | converged_only |        33 |            1.0000 |                      0.0035 |                 0.0012 |                -0.0007 |                 0.0017 |     0.3928 |         -0.0014 |           0.0021 |       26.9484 |    nan      |     0.4163 |         -0.0013 |           0.0020 |
+| mcftr    |        20 | A-EGARCH-L0             | all_scored     |       149 |            0.4295 |                     -0.0179 |                 0.0013 |                -0.0018 |                 0.0003 |     0.7311 |         -0.0033 |           0.0017 |       26.6825 |      0.0048 |     0.6857 |         -0.0036 |           0.0022 |
+| mcftr    |        20 | A-EGARCH-L0             | converged_only |        64 |            1.0000 |                     -0.0046 |                 0.0015 |                -0.0011 |                 0.0002 |     0.5552 |         -0.0037 |           0.0035 |       17.4775 |      0.0074 |     0.5367 |         -0.0045 |           0.0038 |
+| mcftr    |        20 | A-EGARCH-L1             | all_scored     |       149 |            0.4228 |                     -0.0122 |                 0.0016 |                -0.0013 |                -0.0002 |     0.6707 |         -0.0028 |           0.0017 |       38.2153 |      0.0044 |     0.6322 |         -0.0032 |           0.0022 |
+| mcftr    |        20 | A-EGARCH-L1             | converged_only |        63 |            1.0000 |                      0.0030 |                 0.0018 |                -0.0009 |                -0.0009 |     0.4608 |         -0.0032 |           0.0035 |       14.8937 |      0.0066 |     0.4928 |         -0.0039 |           0.0039 |
+| mcftr    |        20 | B-volatility-R0.03      | all_scored     |       149 |            0.2752 |                     -0.0301 |                 0.0023 |                -0.0018 |                -0.0002 |     0.8086 |         -0.0041 |           0.0018 |       31.0164 |      0.0055 |     0.7741 |         -0.0042 |           0.0020 |
+| mcftr    |        20 | B-volatility-R0.03      | converged_only |        41 |            1.0000 |                      0.0136 |                 0.0049 |                -0.0007 |                -0.0001 |     0.3993 |         -0.0040 |           0.0057 |       12.5407 |      0.0096 |     0.4068 |         -0.0040 |           0.0054 |
+| mcftr    |        20 | B-volatility-R0.3       | all_scored     |       149 |            0.3960 |                     -0.0227 |                 0.0020 |                -0.0018 |                 0.0002 |     0.7606 |         -0.0035 |           0.0018 |       32.7055 |      0.0050 |     0.7226 |         -0.0038 |           0.0021 |
+| mcftr    |        20 | B-volatility-R0.3       | converged_only |        59 |            1.0000 |                      0.0014 |                 0.0024 |                -0.0005 |                -0.0004 |     0.4748 |         -0.0041 |           0.0044 |       14.3094 |    nan      |     0.4683 |         -0.0047 |           0.0048 |
+| mcftr    |        20 | B-volatility-R3.0       | all_scored     |       149 |            0.3557 |                     -0.0173 |                 0.0014 |                -0.0018 |                 0.0008 |     0.7351 |         -0.0031 |           0.0016 |       24.8565 |      0.0046 |     0.6832 |         -0.0035 |           0.0021 |
+| mcftr    |        20 | B-volatility-R3.0       | converged_only |        53 |            1.0000 |                     -0.0665 |                 0.0007 |                -0.0024 |                 0.0009 |     0.9210 |         -0.0052 |           0.0008 |       18.1175 |      0.0058 |     0.8941 |         -0.0057 |           0.0010 |
+| mcftr    |        20 | B-volatility_tail-R0.03 | all_scored     |       148 |            0.1622 |                     -0.0094 |                 0.0037 |                -0.0018 |                -0.0005 |     0.5832 |         -0.0033 |           0.0029 |       29.4491 |    nan      |     0.5667 |         -0.0036 |           0.0033 |
+| mcftr    |        20 | B-volatility_tail-R0.03 | converged_only |        24 |            1.0000 |                     -0.1495 |                 0.0001 |                -0.0030 |                -0.0033 |     0.9930 |         -0.0091 |          -0.0004 |       11.4898 |      0.0087 |   nan      |        nan      |         nan      |
+| mcftr    |        20 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.2148 |                     -0.0109 |                 0.0028 |                -0.0017 |                 0.0001 |     0.6257 |         -0.0032 |           0.0025 |       31.3531 |      0.0056 |     0.5912 |         -0.0035 |           0.0030 |
+| mcftr    |        20 | B-volatility_tail-R0.3  | converged_only |        32 |            1.0000 |                     -0.1065 |                -0.0003 |                -0.0009 |                -0.0013 |     0.9715 |         -0.0070 |           0.0002 |       26.8492 |      0.0071 |     0.9875 |         -0.0064 |           0.0001 |
+| mcftr    |        20 | B-volatility_tail-R3.0  | all_scored     |       149 |            0.2215 |                     -0.0177 |                 0.0015 |                -0.0018 |                 0.0007 |     0.7351 |         -0.0031 |           0.0016 |       26.4896 |      0.0045 |     0.6857 |         -0.0034 |           0.0022 |
+| mcftr    |        20 | B-volatility_tail-R3.0  | converged_only |        33 |            1.0000 |                     -0.0241 |                 0.0011 |                -0.0023 |                 0.0015 |     0.6467 |         -0.0052 |           0.0037 |       13.7662 |    nan      |     0.6702 |         -0.0055 |           0.0034 |
+| rgb_itr  |         5 | A-EGARCH-L0             | all_scored     |       149 |            0.4430 |                      0.0403 |                -0.0001 |                 0.0002 |                 0.0004 |     0.0390 |          0.0000 |           0.0006 |      126.8294 |      0.0006 |     0.0450 |         -0.0000 |           0.0006 |
+| rgb_itr  |         5 | A-EGARCH-L0             | converged_only |        66 |            1.0000 |                      0.0735 |                -0.0002 |                 0.0003 |                 0.0009 |     0.0530 |          0.0000 |           0.0010 |       66.0000 |      0.0011 |     0.0230 |          0.0000 |           0.0009 |
+| rgb_itr  |         5 | A-EGARCH-L1             | all_scored     |       149 |            0.4027 |                      0.0397 |                -0.0001 |                 0.0002 |                 0.0004 |     0.0345 |          0.0000 |           0.0006 |      113.7979 |      0.0006 |     0.0385 |         -0.0000 |           0.0006 |
+| rgb_itr  |         5 | A-EGARCH-L1             | converged_only |        60 |            1.0000 |                      0.0536 |                -0.0002 |                 0.0003 |                 0.0012 |     0.0195 |          0.0001 |           0.0011 |       52.8270 |      0.0012 |     0.0240 |          0.0001 |           0.0011 |
+| rgb_itr  |         5 | B-volatility-R0.03      | all_scored     |       149 |            0.3423 |                      0.0524 |                 0.0000 |                 0.0001 |                 0.0007 |     0.0345 |          0.0001 |           0.0008 |      149.0000 |      0.0008 |     0.0450 |          0.0000 |           0.0008 |
+| rgb_itr  |         5 | B-volatility-R0.03      | converged_only |        51 |            1.0000 |                      0.0132 |                 0.0001 |                 0.0000 |                -0.0001 |     0.4278 |         -0.0004 |           0.0004 |       32.1340 |      0.0007 |     0.3773 |         -0.0003 |           0.0004 |
+| rgb_itr  |         5 | B-volatility-R0.3       | all_scored     |       149 |            0.4362 |                      0.0481 |                 0.0000 |                 0.0001 |                 0.0006 |     0.0195 |          0.0001 |           0.0007 |      142.8716 |      0.0006 |     0.0270 |          0.0001 |           0.0007 |
+| rgb_itr  |         5 | B-volatility-R0.3       | converged_only |        65 |            1.0000 |                      0.0382 |                -0.0002 |                -0.0000 |                 0.0012 |     0.1379 |         -0.0001 |           0.0009 |       65.0000 |    nan      |     0.1359 |         -0.0001 |           0.0009 |
+| rgb_itr  |         5 | B-volatility-R3.0       | all_scored     |       146 |            0.3767 |                      0.0315 |                -0.0000 |                 0.0001 |                 0.0003 |     0.0120 |          0.0000 |           0.0004 |      123.1265 |      0.0004 |     0.0165 |          0.0000 |           0.0004 |
+| rgb_itr  |         5 | B-volatility-R3.0       | converged_only |        55 |            1.0000 |                      0.0346 |                -0.0001 |                 0.0001 |                 0.0007 |     0.0040 |          0.0001 |           0.0007 |       39.3949 |      0.0006 |     0.0055 |          0.0001 |           0.0007 |
+| rgb_itr  |         5 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.3758 |                      0.0509 |                -0.0000 |                 0.0001 |                 0.0006 |     0.0385 |          0.0000 |           0.0008 |      149.0000 |      0.0008 |     0.0520 |          0.0000 |           0.0008 |
+| rgb_itr  |         5 | B-volatility_tail-R0.03 | converged_only |        56 |            1.0000 |                      0.0177 |                 0.0000 |                -0.0000 |                 0.0007 |     0.2739 |         -0.0003 |           0.0006 |       56.0000 |      0.0009 |     0.2579 |         -0.0003 |           0.0006 |
+| rgb_itr  |         5 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3960 |                      0.0485 |                -0.0000 |                 0.0001 |                 0.0006 |     0.0320 |          0.0000 |           0.0007 |      143.7811 |      0.0007 |     0.0415 |          0.0000 |           0.0007 |
+| rgb_itr  |         5 | B-volatility_tail-R0.3  | converged_only |        59 |            1.0000 |                      0.0440 |                -0.0002 |                -0.0001 |                 0.0014 |     0.1779 |         -0.0003 |           0.0012 |       59.0000 |    nan      |     0.1809 |         -0.0004 |           0.0013 |
+| rgb_itr  |         5 | B-volatility_tail-R3.0  | all_scored     |       147 |            0.3401 |                      0.0328 |                 0.0000 |                 0.0001 |                 0.0004 |     0.0100 |          0.0000 |           0.0004 |      129.7767 |      0.0004 |     0.0130 |          0.0000 |           0.0004 |
+| rgb_itr  |         5 | B-volatility_tail-R3.0  | converged_only |        50 |            1.0000 |                      0.0427 |                 0.0001 |                 0.0001 |                 0.0005 |     0.0135 |          0.0001 |           0.0007 |       41.3539 |      0.0007 |     0.0035 |          0.0001 |           0.0007 |
+| rgb_itr  |        20 | A-EGARCH-L0             | all_scored     |       149 |            0.4430 |                      0.0709 |                -0.0003 |                 0.0006 |                 0.0008 |     0.0700 |         -0.0003 |           0.0027 |       74.3079 |      0.0030 |     0.0870 |         -0.0005 |           0.0027 |
+| rgb_itr  |        20 | A-EGARCH-L0             | converged_only |        66 |            1.0000 |                      0.0738 |                -0.0003 |                 0.0006 |                 0.0016 |     0.1444 |         -0.0009 |           0.0039 |       58.8690 |      0.0049 |     0.1004 |         -0.0009 |           0.0034 |
+| rgb_itr  |        20 | A-EGARCH-L1             | all_scored     |       149 |            0.4027 |                      0.0745 |                -0.0002 |                 0.0006 |                 0.0007 |     0.0570 |         -0.0002 |           0.0027 |       78.1656 |      0.0029 |     0.0690 |         -0.0004 |           0.0028 |
+| rgb_itr  |        20 | A-EGARCH-L1             | converged_only |        60 |            1.0000 |                      0.1024 |                -0.0004 |                 0.0009 |                 0.0022 |     0.0580 |         -0.0000 |           0.0047 |       59.2258 |      0.0057 |     0.0505 |          0.0002 |           0.0045 |
+| rgb_itr  |        20 | B-volatility-R0.03      | all_scored     |       149 |            0.3423 |                      0.0694 |                -0.0004 |                 0.0005 |                 0.0013 |     0.0485 |         -0.0001 |           0.0025 |       20.5865 |      0.0026 |     0.0710 |         -0.0003 |           0.0027 |
+| rgb_itr  |        20 | B-volatility-R0.03      | converged_only |        51 |            1.0000 |                      0.0980 |                 0.0000 |                 0.0004 |                 0.0011 |     0.0765 |         -0.0005 |           0.0028 |       30.4328 |      0.0029 |     0.0580 |         -0.0005 |           0.0028 |
+| rgb_itr  |        20 | B-volatility-R0.3       | all_scored     |       149 |            0.4362 |                      0.0728 |                -0.0004 |                 0.0005 |                 0.0015 |     0.0225 |          0.0000 |           0.0023 |       19.6549 |      0.0022 |     0.0435 |         -0.0001 |           0.0025 |
+| rgb_itr  |        20 | B-volatility-R0.3       | converged_only |        65 |            1.0000 |                      0.0732 |                -0.0006 |                -0.0001 |                 0.0032 |     0.0620 |         -0.0002 |           0.0030 |       14.7603 |      0.0033 |     0.0605 |         -0.0003 |           0.0030 |
+| rgb_itr  |        20 | B-volatility-R3.0       | all_scored     |       146 |            0.3767 |                      0.0594 |                -0.0002 |                 0.0005 |                 0.0005 |     0.0320 |         -0.0001 |           0.0019 |       19.4550 |      0.0020 |     0.0580 |         -0.0003 |           0.0021 |
+| rgb_itr  |        20 | B-volatility-R3.0       | converged_only |        55 |            1.0000 |                      0.0927 |                -0.0005 |                 0.0009 |                 0.0014 |     0.0075 |          0.0002 |           0.0032 |       10.7451 |      0.0027 |     0.0240 |         -0.0001 |           0.0035 |
+| rgb_itr  |        20 | B-volatility_tail-R0.03 | all_scored     |       149 |            0.3758 |                      0.0796 |                -0.0002 |                 0.0005 |                 0.0015 |     0.0310 |          0.0000 |           0.0026 |       20.5565 |      0.0027 |     0.0505 |         -0.0002 |           0.0028 |
+| rgb_itr  |        20 | B-volatility_tail-R0.03 | converged_only |        56 |            1.0000 |                      0.0447 |                -0.0001 |                 0.0000 |                 0.0018 |     0.2459 |         -0.0013 |           0.0031 |       13.9361 |      0.0041 |     0.2464 |         -0.0015 |           0.0031 |
+| rgb_itr  |        20 | B-volatility_tail-R0.3  | all_scored     |       149 |            0.3960 |                      0.0844 |                -0.0003 |                 0.0005 |                 0.0019 |     0.0155 |          0.0002 |           0.0026 |       21.7670 |      0.0023 |     0.0250 |          0.0000 |           0.0027 |
+| rgb_itr  |        20 | B-volatility_tail-R0.3  | converged_only |        59 |            1.0000 |                      0.0588 |                -0.0007 |                -0.0002 |                 0.0038 |     0.1119 |         -0.0005 |           0.0031 |       15.5427 |    nan      |     0.1074 |         -0.0006 |           0.0034 |
+| rgb_itr  |        20 | B-volatility_tail-R3.0  | all_scored     |       147 |            0.3401 |                      0.0643 |                -0.0002 |                 0.0005 |                 0.0008 |     0.0205 |          0.0000 |           0.0020 |       21.0342 |      0.0019 |     0.0375 |         -0.0001 |           0.0022 |
+| rgb_itr  |        20 | B-volatility_tail-R3.0  | converged_only |        50 |            1.0000 |                      0.1311 |                -0.0002 |                 0.0013 |                 0.0004 |     0.0005 |          0.0007 |           0.0031 |       23.2520 |      0.0022 |     0.0005 |          0.0007 |           0.0031 |
 
-### 2.2 Comparative CRPS
+Holm correction uses the registered 32 candidate × series slots per horizon. MDE80 is an empirical block-bootstrap approximation at conservative alpha=0.05/32, conditional on observed dependence.
 
-Across the 32 candidate × series × horizon cells at H5:
-- all 32 reported mean relative CRPS effects are positive;
-- the unweighted mean reported improvement is approximately 3.72%;
-- 16 of 32 reported 95% block-bootstrap intervals exclude zero;
-- the smallest raw p-value is approximately 0.0055;
-- the smallest Holm-adjusted p-value is approximately 0.176.
+## 3. Within-family model comparisons
 
-At H20:
-- 21 of 32 mean effects are positive;
-- the unweighted mean reported improvement is approximately 2.47%;
-- only 1 of 32 reported intervals excludes zero;
-- the smallest raw p-value is approximately 0.0085;
-- the smallest Holm-adjusted p-value is approximately 0.272.
+B tail-feature increment is compared with volatility-only at the same ridge penalty. A leverage is compared with no leverage. Both use common origins where both fits converged.
 
-These unweighted cell averages are descriptive summaries, not pooled estimators. The results suggest a possible short-horizon advantage in the current scored sample, but the effect is not established under the registered 32-slot family. H20 evidence is substantially weaker and less consistent. Because non-converged fits are included, these effects must not yet be interpreted as valid model performance.
+| comparison                | series   |   horizon |   ridge |   common_converged_origins |   mean_crps_advantage |   block4_p |   ci_low |   ci_high |
+|:--------------------------|:---------|----------:|--------:|---------------------------:|----------------------:|-----------:|---------:|----------:|
+| B_tail_vs_volatility      | cny_rub  |         5 |  0.0300 |                         12 |                0.0002 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | cny_rub  |         5 |  0.3000 |                         22 |                0.0009 |     0.2084 |  -0.0002 |    0.0031 |
+| B_tail_vs_volatility      | cny_rub  |         5 |  3.0000 |                         16 |                0.0006 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | cny_rub  |         5 |         |                         28 |                0.0001 |     0.2339 |  -0.0001 |    0.0003 |
+| B_tail_vs_volatility      | cny_rub  |        20 |  0.0300 |                         12 |               -0.0005 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | cny_rub  |        20 |  0.3000 |                         22 |                0.0012 |     0.2809 |  -0.0007 |    0.0045 |
+| B_tail_vs_volatility      | cny_rub  |        20 |  3.0000 |                         16 |                0.0019 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | cny_rub  |        20 |         |                         28 |               -0.0003 |     0.9975 |  -0.0005 |   -0.0001 |
+| B_tail_vs_volatility      | gold_rub |         5 |  0.0300 |                          8 |               -0.0004 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | gold_rub |         5 |  0.3000 |                         29 |                0.0001 |     0.2979 |  -0.0002 |    0.0005 |
+| B_tail_vs_volatility      | gold_rub |         5 |  3.0000 |                         34 |                0.0001 |     0.0285 |   0.0000 |    0.0003 |
+| A_leverage_vs_no_leverage | gold_rub |         5 |         |                         43 |                0.0000 |     0.3993 |  -0.0002 |    0.0002 |
+| B_tail_vs_volatility      | gold_rub |        20 |  0.0300 |                          8 |                0.0023 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | gold_rub |        20 |  0.3000 |                         29 |                0.0008 |     0.0960 |  -0.0000 |    0.0022 |
+| B_tail_vs_volatility      | gold_rub |        20 |  3.0000 |                         34 |                0.0001 |     0.1004 |  -0.0000 |    0.0003 |
+| A_leverage_vs_no_leverage | gold_rub |        20 |         |                         43 |               -0.0003 |     0.9350 |  -0.0006 |    0.0000 |
+| B_tail_vs_volatility      | mcftr    |         5 |  0.0300 |                          7 |                0.0000 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | mcftr    |         5 |  0.3000 |                         14 |                0.0001 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | mcftr    |         5 |  3.0000 |                          8 |               -0.0003 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | mcftr    |         5 |         |                         31 |                0.0006 |     0.2124 |  -0.0002 |    0.0019 |
+| B_tail_vs_volatility      | mcftr    |        20 |  0.0300 |                          7 |               -0.0001 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | mcftr    |        20 |  0.3000 |                         14 |                0.0002 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | mcftr    |        20 |  3.0000 |                          8 |               -0.0004 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | mcftr    |        20 |         |                         31 |               -0.0003 |     0.8281 |  -0.0012 |    0.0004 |
+| B_tail_vs_volatility      | rgb_itr  |         5 |  0.0300 |                         19 |                0.0000 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | rgb_itr  |         5 |  0.3000 |                         31 |                0.0000 |     0.4493 |  -0.0002 |    0.0003 |
+| B_tail_vs_volatility      | rgb_itr  |         5 |  3.0000 |                         16 |                0.0001 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | rgb_itr  |         5 |         |                         24 |               -0.0001 |     0.8246 |  -0.0002 |    0.0000 |
+| B_tail_vs_volatility      | rgb_itr  |        20 |  0.0300 |                         19 |                0.0004 |   nan      | nan      |  nan      |
+| B_tail_vs_volatility      | rgb_itr  |        20 |  0.3000 |                         31 |                0.0003 |     0.1544 |  -0.0002 |    0.0008 |
+| B_tail_vs_volatility      | rgb_itr  |        20 |  3.0000 |                         16 |                0.0002 |   nan      | nan      |  nan      |
+| A_leverage_vs_no_leverage | rgb_itr  |        20 |         |                         24 |                0.0001 |     0.0065 |   0.0000 |    0.0002 |
 
-Best reported cells illustrate the distinction:
-- CNY/RUB H5: B-volatility-tail-R0.03, +7.75%, raw p≈0.033, Holm p≈0.759, convergence≈20.1%.
-- RGBITR H5: B-volatility-R0.03, +5.24%, raw p≈0.039, Holm p≈0.760, convergence≈34.2%.
-- RGBITR H20: B-volatility-tail-R0.3, +8.44%, raw p≈0.0085, Holm p≈0.272, convergence≈39.6%; absolute calibration is rejected.
-- MCFTR H20: the best reported candidate effect is negative (−0.94% for B-volatility-tail-R0.03).
+## 4. Parameter stability
 
-The fact that all H5 mean effects are positive is worth investigating. It is not proof of a real effect: candidates share the same origins, the fits are often non-converged, the candidate set is multiplicity-controlled, and the per-origin paired score distribution is unavailable here.
+Parameter summaries across origins are diagnostic only. Dispersion or boundary concentration is not proof of non-identification. Original ledger lacks gradient, Hessian, objective-profile and covariance telemetry.
 
-### 2.3 Volatility-only versus volatility-plus-tail features
+| candidate               | series   | parameter       |   n |   median |    mean |    std |   minimum |   maximum |
+|:------------------------|:---------|:----------------|----:|---------:|--------:|-------:|----------:|----------:|
+| A-EGARCH-L0             | cny_rub  | alpha           | 199 |   0.4001 |  0.4078 | 0.0513 |    0.3213 |    0.5055 |
+| A-EGARCH-L0             | cny_rub  | beta            | 199 |   0.8740 |  0.8829 | 0.0277 |    0.8459 |    0.9557 |
+| A-EGARCH-L0             | cny_rub  | eta             | 199 |   0.0914 |  0.0873 | 0.0214 |    0.0226 |    0.1462 |
+| A-EGARCH-L0             | cny_rub  | gamma           | 199 |   0.0000 |  0.0000 | 0.0000 |    0.0000 |    0.0000 |
+| A-EGARCH-L0             | cny_rub  | kappa           | 199 |   4.9915 |  4.9559 | 0.2775 |    2.0276 |    4.9953 |
+| A-EGARCH-L0             | cny_rub  | omega           | 199 |  -1.2462 | -1.1486 | 0.2765 |   -1.5236 |   -0.4326 |
+| A-EGARCH-L0             | gold_rub | alpha           | 199 |   0.2720 |  0.2704 | 0.0408 |    0.2046 |    0.3670 |
+| A-EGARCH-L0             | gold_rub | beta            | 199 |   0.9051 |  0.9108 | 0.0232 |    0.8755 |    0.9738 |
+| A-EGARCH-L0             | gold_rub | eta             | 199 |   0.0409 |  0.0524 | 0.0271 |    0.0176 |    0.1235 |
+| A-EGARCH-L0             | gold_rub | gamma           | 199 |   0.0000 |  0.0000 | 0.0000 |    0.0000 |    0.0000 |
+| A-EGARCH-L0             | gold_rub | kappa           | 199 |   4.9952 |  4.9704 | 0.2050 |    2.8460 |    4.9977 |
+| A-EGARCH-L0             | gold_rub | omega           | 199 |  -0.8751 | -0.8175 | 0.2149 |   -1.1336 |   -0.2366 |
+| A-EGARCH-L0             | mcftr    | alpha           | 199 |   0.1696 |  0.1805 | 0.0353 |    0.1187 |    0.2952 |
+| A-EGARCH-L0             | mcftr    | beta            | 199 |   0.9338 |  0.9413 | 0.0160 |    0.9152 |    0.9769 |
+| A-EGARCH-L0             | mcftr    | eta             | 199 |  -0.1133 | -0.1161 | 0.0449 |   -0.2007 |   -0.0541 |
+| A-EGARCH-L0             | mcftr    | gamma           | 199 |   0.0000 |  0.0000 | 0.0000 |    0.0000 |    0.0000 |
+| A-EGARCH-L0             | mcftr    | kappa           | 199 |   4.9968 |  4.9959 | 0.0019 |    4.9853 |    4.9983 |
+| A-EGARCH-L0             | mcftr    | omega           | 199 |  -0.6017 | -0.5356 | 0.1501 |   -0.7817 |   -0.2073 |
+| A-EGARCH-L0             | rgb_itr  | alpha           | 199 |   0.6210 |  0.6186 | 0.0444 |    0.5160 |    0.7187 |
+| A-EGARCH-L0             | rgb_itr  | beta            | 199 |   0.8215 |  0.8211 | 0.0158 |    0.7863 |    0.8585 |
+| A-EGARCH-L0             | rgb_itr  | eta             | 199 |  -0.1270 | -0.1265 | 0.0178 |   -0.2089 |   -0.0829 |
+| A-EGARCH-L0             | rgb_itr  | gamma           | 199 |   0.0000 |  0.0000 | 0.0000 |    0.0000 |    0.0000 |
+| A-EGARCH-L0             | rgb_itr  | kappa           | 199 |   4.9891 |  4.9890 | 0.0012 |    4.9798 |    4.9922 |
+| A-EGARCH-L0             | rgb_itr  | omega           | 199 |  -2.1709 | -2.1825 | 0.1961 |   -2.6068 |   -1.7382 |
+| A-EGARCH-L1             | cny_rub  | alpha           | 199 |   0.3361 |  0.3274 | 0.0679 |    0.2186 |    0.4676 |
+| A-EGARCH-L1             | cny_rub  | beta            | 199 |   0.9197 |  0.9147 | 0.0264 |    0.8503 |    0.9740 |
+| A-EGARCH-L1             | cny_rub  | eta             | 199 |   0.1042 |  0.1021 | 0.0278 |    0.0278 |    0.1646 |
+| A-EGARCH-L1             | cny_rub  | gamma           | 199 |   0.0726 |  0.0772 | 0.0411 |    0.0122 |    0.1476 |
+| A-EGARCH-L1             | cny_rub  | kappa           | 199 |   4.9889 |  4.9146 | 0.4156 |    2.2061 |    4.9956 |
+| A-EGARCH-L1             | cny_rub  | omega           | 199 |  -0.7914 | -0.8405 | 0.2648 |   -1.4528 |   -0.2553 |
+| A-EGARCH-L1             | gold_rub | alpha           | 199 |   0.2156 |  0.2371 | 0.0582 |    0.1201 |    0.3876 |
+| A-EGARCH-L1             | gold_rub | beta            | 199 |   0.9346 |  0.9326 | 0.0380 |    0.8616 |    0.9823 |
+| A-EGARCH-L1             | gold_rub | eta             | 199 |   0.0739 |  0.0683 | 0.0260 |    0.0168 |    0.1293 |
+| A-EGARCH-L1             | gold_rub | gamma           | 199 |   0.0516 |  0.0592 | 0.0194 |    0.0070 |    0.1088 |
+| A-EGARCH-L1             | gold_rub | kappa           | 199 |   4.9925 |  4.9801 | 0.1170 |    3.3630 |    4.9973 |
+| A-EGARCH-L1             | gold_rub | omega           | 199 |  -0.5962 | -0.6219 | 0.3512 |   -1.2601 |   -0.1624 |
+| A-EGARCH-L1             | mcftr    | alpha           | 199 |   0.1359 |  0.1389 | 0.0264 |    0.0776 |    0.2325 |
+| A-EGARCH-L1             | mcftr    | beta            | 199 |   0.9623 |  0.9599 | 0.0096 |    0.9029 |    0.9752 |
+| A-EGARCH-L1             | mcftr    | eta             | 199 |  -0.0846 | -0.0921 | 0.0303 |   -0.1668 |   -0.0240 |
+| A-EGARCH-L1             | mcftr    | gamma           | 199 |  -0.1051 | -0.1060 | 0.0142 |   -0.1438 |   -0.0672 |
+| A-EGARCH-L1             | mcftr    | kappa           | 199 |   4.9982 |  4.9979 | 0.0009 |    4.9954 |    4.9996 |
+| A-EGARCH-L1             | mcftr    | omega           | 199 |  -0.3331 | -0.3582 | 0.0888 |   -0.8768 |   -0.2151 |
+| A-EGARCH-L1             | rgb_itr  | alpha           | 199 |   0.6067 |  0.6029 | 0.0398 |    0.4791 |    0.7126 |
+| A-EGARCH-L1             | rgb_itr  | beta            | 199 |   0.8218 |  0.8239 | 0.0162 |    0.7873 |    0.9068 |
+| A-EGARCH-L1             | rgb_itr  | eta             | 199 |  -0.1150 | -0.1139 | 0.0149 |   -0.1576 |   -0.0788 |
+| A-EGARCH-L1             | rgb_itr  | gamma           | 199 |  -0.1094 | -0.1100 | 0.0107 |   -0.1482 |   -0.0877 |
+| A-EGARCH-L1             | rgb_itr  | kappa           | 199 |   4.9895 |  4.9875 | 0.0188 |    4.7268 |    4.9919 |
+| A-EGARCH-L1             | rgb_itr  | omega           | 199 |  -2.1670 | -2.1323 | 0.2015 |   -2.5750 |   -1.0963 |
+| B-volatility-R0.03      | cny_rub  | scale_intercept | 199 |  -4.8033 | -4.8567 | 0.0899 |   -5.0302 |   -4.7751 |
+| B-volatility-R0.03      | cny_rub  | scale_x1        | 199 |   0.1623 |  0.1595 | 0.0218 |    0.1217 |    0.2086 |
+| B-volatility-R0.03      | cny_rub  | scale_x2        | 199 |   0.0432 |  0.0456 | 0.0151 |    0.0060 |    0.0855 |
+| B-volatility-R0.03      | cny_rub  | scale_x3        | 199 |   0.2102 |  0.2001 | 0.0366 |    0.1264 |    0.2600 |
+| B-volatility-R0.03      | cny_rub  | scale_x4        | 199 |   0.0855 |  0.0869 | 0.0240 |    0.0248 |    0.1319 |
+| B-volatility-R0.03      | cny_rub  | scale_x5        | 199 |  -0.0812 | -0.0934 | 0.0341 |   -0.1641 |   -0.0213 |
+| B-volatility-R0.03      | cny_rub  | skew_intercept  | 199 |   0.0771 |  0.0745 | 0.0247 |    0.0342 |    0.1322 |
+| B-volatility-R0.03      | cny_rub  | skew_x1         | 199 |   0.0492 |  0.0490 | 0.0050 |    0.0346 |    0.0597 |
+| B-volatility-R0.03      | cny_rub  | skew_x2         | 199 |  -0.0123 | -0.0010 | 0.0226 |   -0.0379 |    0.0431 |
+| B-volatility-R0.03      | cny_rub  | skew_x3         | 199 |   0.0420 |  0.0347 | 0.0276 |   -0.0316 |    0.0815 |
+| B-volatility-R0.03      | cny_rub  | skew_x4         | 199 |   0.0531 |  0.0556 | 0.0129 |    0.0391 |    0.1017 |
+| B-volatility-R0.03      | cny_rub  | skew_x5         | 199 |  -0.0517 | -0.0469 | 0.0300 |   -0.1223 |    0.0066 |
+| B-volatility-R0.03      | cny_rub  | tail_intercept  | 199 |   5.9806 |  5.9822 | 0.0049 |    5.9707 |    5.9910 |
+| B-volatility-R0.03      | cny_rub  | tail_x1         | 199 |  -0.0075 | -0.0070 | 0.0032 |   -0.0206 |   -0.0019 |
+| B-volatility-R0.03      | cny_rub  | tail_x2         | 199 |  -0.0046 | -0.0041 | 0.0029 |   -0.0164 |    0.0004 |
+| B-volatility-R0.03      | cny_rub  | tail_x3         | 199 |  -0.0081 | -0.0077 | 0.0031 |   -0.0210 |   -0.0030 |
+| B-volatility-R0.03      | cny_rub  | tail_x4         | 199 |  -0.0060 | -0.0055 | 0.0029 |   -0.0173 |   -0.0007 |
+| B-volatility-R0.03      | cny_rub  | tail_x5         | 199 |  -0.0018 | -0.0017 | 0.0024 |   -0.0104 |    0.0022 |
+| B-volatility-R0.03      | gold_rub | scale_intercept | 199 |  -4.5193 | -4.5470 | 0.0468 |   -4.6394 |   -4.4988 |
+| B-volatility-R0.03      | gold_rub | scale_x1        | 199 |   0.1175 |  0.1188 | 0.0288 |    0.0822 |    0.2378 |
+| B-volatility-R0.03      | gold_rub | scale_x2        | 199 |   0.0343 |  0.0394 | 0.0165 |    0.0241 |    0.1395 |
+| B-volatility-R0.03      | gold_rub | scale_x3        | 199 |   0.1532 |  0.1528 | 0.0165 |    0.1177 |    0.2121 |
+| B-volatility-R0.03      | gold_rub | scale_x4        | 199 |   0.0308 |  0.0215 | 0.0389 |   -0.0744 |    0.0784 |
+| B-volatility-R0.03      | gold_rub | scale_x5        | 199 |  -0.0436 | -0.0432 | 0.0217 |   -0.1376 |    0.0099 |
+| B-volatility-R0.03      | gold_rub | skew_intercept  | 199 |   0.0457 |  0.0437 | 0.0238 |   -0.0044 |    0.0901 |
+| B-volatility-R0.03      | gold_rub | skew_x1         | 199 |   0.0332 |  0.0387 | 0.0166 |    0.0148 |    0.1010 |
+| B-volatility-R0.03      | gold_rub | skew_x2         | 199 |  -0.0081 | -0.0152 | 0.0186 |   -0.0551 |    0.0414 |
+| B-volatility-R0.03      | gold_rub | skew_x3         | 199 |   0.0045 |  0.0038 | 0.0160 |   -0.0664 |    0.0351 |
+| B-volatility-R0.03      | gold_rub | skew_x4         | 199 |   0.0283 |  0.0302 | 0.0176 |   -0.0104 |    0.1411 |
+| B-volatility-R0.03      | gold_rub | skew_x5         | 199 |  -0.0517 | -0.0707 | 0.0392 |   -0.2137 |   -0.0227 |
+| B-volatility-R0.03      | gold_rub | tail_intercept  | 199 |   5.9892 |  5.9855 | 0.0097 |    5.9434 |    5.9925 |
+| B-volatility-R0.03      | gold_rub | tail_x1         | 199 |  -0.0018 | -0.0025 | 0.0023 |   -0.0120 |   -0.0001 |
+| B-volatility-R0.03      | gold_rub | tail_x2         | 199 |  -0.0005 | -0.0004 | 0.0012 |   -0.0045 |    0.0027 |
+| B-volatility-R0.03      | gold_rub | tail_x3         | 199 |  -0.0021 | -0.0033 | 0.0029 |   -0.0151 |   -0.0007 |
+| B-volatility-R0.03      | gold_rub | tail_x4         | 199 |  -0.0010 | -0.0008 | 0.0014 |   -0.0059 |    0.0046 |
+| B-volatility-R0.03      | gold_rub | tail_x5         | 199 |   0.0005 |  0.0006 | 0.0009 |   -0.0014 |    0.0058 |
+| B-volatility-R0.03      | mcftr    | scale_intercept | 199 |  -4.4514 | -4.4813 | 0.0614 |   -4.6051 |   -4.4070 |
+| B-volatility-R0.03      | mcftr    | scale_x1        | 199 |   0.1143 |  0.1075 | 0.0143 |    0.0797 |    0.1248 |
+| B-volatility-R0.03      | mcftr    | scale_x2        | 199 |   0.0042 |  0.0041 | 0.0085 |   -0.0107 |    0.0301 |
+| B-volatility-R0.03      | mcftr    | scale_x3        | 199 |   0.2062 |  0.1972 | 0.0236 |    0.1449 |    0.2377 |
+| B-volatility-R0.03      | mcftr    | scale_x4        | 199 |   0.0664 |  0.0607 | 0.0150 |   -0.0061 |    0.0900 |
+| B-volatility-R0.03      | mcftr    | scale_x5        | 199 |  -0.0567 | -0.0502 | 0.0166 |   -0.0784 |    0.0052 |
+| B-volatility-R0.03      | mcftr    | skew_intercept  | 199 |  -0.1618 | -0.1595 | 0.0176 |   -0.1973 |   -0.1184 |
+| B-volatility-R0.03      | mcftr    | skew_x1         | 199 |   0.0045 |  0.0036 | 0.0133 |   -0.0304 |    0.0250 |
+| B-volatility-R0.03      | mcftr    | skew_x2         | 199 |   0.0101 |  0.0039 | 0.0130 |   -0.0362 |    0.0242 |
+| B-volatility-R0.03      | mcftr    | skew_x3         | 199 |  -0.0133 | -0.0099 | 0.0129 |   -0.0363 |    0.0147 |
+| B-volatility-R0.03      | mcftr    | skew_x4         | 199 |   0.0269 |  0.0233 | 0.0132 |   -0.0103 |    0.0455 |
+| B-volatility-R0.03      | mcftr    | skew_x5         | 199 |   0.0164 |  0.0143 | 0.0100 |   -0.0165 |    0.0445 |
+| B-volatility-R0.03      | mcftr    | tail_intercept  | 199 |   5.9853 |  5.9865 | 0.0032 |    5.9820 |    5.9926 |
+| B-volatility-R0.03      | mcftr    | tail_x1         | 199 |  -0.0054 | -0.0048 | 0.0016 |   -0.0097 |   -0.0020 |
+| B-volatility-R0.03      | mcftr    | tail_x2         | 199 |  -0.0037 | -0.0030 | 0.0019 |   -0.0078 |    0.0021 |
+| B-volatility-R0.03      | mcftr    | tail_x3         | 199 |  -0.0050 | -0.0049 | 0.0016 |   -0.0088 |   -0.0017 |
+| B-volatility-R0.03      | mcftr    | tail_x4         | 199 |  -0.0048 | -0.0043 | 0.0014 |   -0.0091 |   -0.0020 |
+| B-volatility-R0.03      | mcftr    | tail_x5         | 199 |  -0.0018 | -0.0008 | 0.0022 |   -0.0040 |    0.0085 |
+| B-volatility-R0.03      | rgb_itr  | scale_intercept | 199 |  -5.9366 | -5.9510 | 0.0618 |   -6.0630 |   -5.8480 |
+| B-volatility-R0.03      | rgb_itr  | scale_x1        | 199 |   0.1663 |  0.1904 | 0.0648 |    0.1185 |    0.3801 |
+| B-volatility-R0.03      | rgb_itr  | scale_x2        | 199 |  -0.0369 | -0.0459 | 0.0329 |   -0.1641 |    0.0039 |
+| B-volatility-R0.03      | rgb_itr  | scale_x3        | 199 |   0.3202 |  0.3089 | 0.0789 |    0.1681 |    0.4259 |
+| B-volatility-R0.03      | rgb_itr  | scale_x4        | 199 |   0.0098 | -0.0058 | 0.0822 |   -0.1497 |    0.1103 |
+| B-volatility-R0.03      | rgb_itr  | scale_x5        | 199 |  -0.0823 | -0.0824 | 0.0204 |   -0.1309 |   -0.0384 |
+| B-volatility-R0.03      | rgb_itr  | skew_intercept  | 199 |  -0.1725 | -0.1712 | 0.0252 |   -0.2224 |   -0.1241 |
+| B-volatility-R0.03      | rgb_itr  | skew_x1         | 199 |   0.0205 |  0.0225 | 0.0185 |   -0.0057 |    0.0866 |
+| B-volatility-R0.03      | rgb_itr  | skew_x2         | 199 |   0.0084 |  0.0177 | 0.0247 |   -0.0413 |    0.0757 |
+| B-volatility-R0.03      | rgb_itr  | skew_x3         | 199 |  -0.0268 | -0.0239 | 0.0294 |   -0.0979 |    0.0223 |
+| B-volatility-R0.03      | rgb_itr  | skew_x4         | 199 |   0.0292 |  0.0343 | 0.0312 |   -0.0216 |    0.1103 |
+| B-volatility-R0.03      | rgb_itr  | skew_x5         | 199 |  -0.0130 |  0.0014 | 0.0389 |   -0.0704 |    0.0802 |
+| B-volatility-R0.03      | rgb_itr  | tail_intercept  | 199 |   5.9686 |  5.9352 | 0.0561 |    5.7112 |    5.9823 |
+| B-volatility-R0.03      | rgb_itr  | tail_x1         | 199 |  -0.0092 | -0.0191 | 0.0155 |   -0.0622 |   -0.0045 |
+| B-volatility-R0.03      | rgb_itr  | tail_x2         | 199 |  -0.0070 | -0.0125 | 0.0109 |   -0.0455 |   -0.0010 |
+| B-volatility-R0.03      | rgb_itr  | tail_x3         | 199 |  -0.0089 | -0.0187 | 0.0149 |   -0.0596 |   -0.0040 |
+| B-volatility-R0.03      | rgb_itr  | tail_x4         | 199 |  -0.0076 | -0.0158 | 0.0130 |   -0.0531 |   -0.0035 |
+| B-volatility-R0.03      | rgb_itr  | tail_x5         | 199 |  -0.0042 | -0.0059 | 0.0075 |   -0.0261 |    0.0052 |
+| B-volatility-R0.3       | cny_rub  | scale_intercept | 199 |  -4.8045 | -4.8561 | 0.0855 |   -5.0168 |   -4.7765 |
+| B-volatility-R0.3       | cny_rub  | scale_x1        | 199 |   0.1211 |  0.1219 | 0.0175 |    0.0841 |    0.1518 |
+| B-volatility-R0.3       | cny_rub  | scale_x2        | 199 |   0.0509 |  0.0515 | 0.0144 |    0.0102 |    0.0870 |
+| B-volatility-R0.3       | cny_rub  | scale_x3        | 199 |   0.1498 |  0.1451 | 0.0262 |    0.0916 |    0.1837 |
+| B-volatility-R0.3       | cny_rub  | scale_x4        | 199 |   0.0825 |  0.0799 | 0.0206 |    0.0434 |    0.1106 |
+| B-volatility-R0.3       | cny_rub  | scale_x5        | 199 |  -0.0213 | -0.0366 | 0.0278 |   -0.1114 |   -0.0060 |
+| B-volatility-R0.3       | cny_rub  | skew_intercept  | 199 |   0.0734 |  0.0717 | 0.0324 |    0.0218 |    0.1463 |
+| B-volatility-R0.3       | cny_rub  | skew_x1         | 199 |   0.0261 |  0.0277 | 0.0059 |    0.0166 |    0.0426 |
+| B-volatility-R0.3       | cny_rub  | skew_x2         | 199 |  -0.0050 |  0.0022 | 0.0133 |   -0.0142 |    0.0313 |
+| B-volatility-R0.3       | cny_rub  | skew_x3         | 199 |   0.0205 |  0.0202 | 0.0120 |   -0.0102 |    0.0415 |
+| B-volatility-R0.3       | cny_rub  | skew_x4         | 199 |   0.0277 |  0.0316 | 0.0107 |    0.0183 |    0.0540 |
+| B-volatility-R0.3       | cny_rub  | skew_x5         | 199 |  -0.0245 | -0.0212 | 0.0142 |   -0.0489 |    0.0114 |
+| B-volatility-R0.3       | cny_rub  | tail_intercept  | 199 |   5.9826 |  5.9832 | 0.0042 |    5.9752 |    5.9939 |
+| B-volatility-R0.3       | cny_rub  | tail_x1         | 199 |  -0.0034 | -0.0036 | 0.0014 |   -0.0085 |   -0.0007 |
+| B-volatility-R0.3       | cny_rub  | tail_x2         | 199 |  -0.0017 | -0.0019 | 0.0014 |   -0.0070 |    0.0004 |
+| B-volatility-R0.3       | cny_rub  | tail_x3         | 199 |  -0.0039 | -0.0040 | 0.0013 |   -0.0087 |   -0.0010 |
+| B-volatility-R0.3       | cny_rub  | tail_x4         | 199 |  -0.0026 | -0.0027 | 0.0013 |   -0.0068 |   -0.0003 |
+| B-volatility-R0.3       | cny_rub  | tail_x5         | 199 |  -0.0005 | -0.0006 | 0.0012 |   -0.0042 |    0.0015 |
+| B-volatility-R0.3       | gold_rub | scale_intercept | 199 |  -4.5162 | -4.5452 | 0.0483 |   -4.6361 |   -4.5010 |
+| B-volatility-R0.3       | gold_rub | scale_x1        | 199 |   0.0888 |  0.0870 | 0.0133 |    0.0643 |    0.1058 |
+| B-volatility-R0.3       | gold_rub | scale_x2        | 199 |   0.0354 |  0.0368 | 0.0073 |    0.0270 |    0.0609 |
+| B-volatility-R0.3       | gold_rub | scale_x3        | 199 |   0.1130 |  0.1125 | 0.0134 |    0.0847 |    0.1370 |
+| B-volatility-R0.3       | gold_rub | scale_x4        | 199 |   0.0497 |  0.0428 | 0.0193 |    0.0021 |    0.0687 |
+| B-volatility-R0.3       | gold_rub | scale_x5        | 199 |  -0.0153 | -0.0122 | 0.0086 |   -0.0310 |    0.0114 |
+| B-volatility-R0.3       | gold_rub | skew_intercept  | 199 |   0.0388 |  0.0353 | 0.0251 |   -0.0120 |    0.0752 |
+| B-volatility-R0.3       | gold_rub | skew_x1         | 199 |   0.0182 |  0.0164 | 0.0041 |    0.0057 |    0.0231 |
+| B-volatility-R0.3       | gold_rub | skew_x2         | 199 |  -0.0058 | -0.0115 | 0.0122 |   -0.0337 |    0.0031 |
+| B-volatility-R0.3       | gold_rub | skew_x3         | 199 |   0.0068 |  0.0069 | 0.0049 |   -0.0015 |    0.0257 |
+| B-volatility-R0.3       | gold_rub | skew_x4         | 199 |   0.0143 |  0.0132 | 0.0048 |    0.0022 |    0.0197 |
+| B-volatility-R0.3       | gold_rub | skew_x5         | 199 |  -0.0293 | -0.0375 | 0.0192 |   -0.0769 |   -0.0128 |
+| B-volatility-R0.3       | gold_rub | tail_intercept  | 199 |   5.9906 |  5.9904 | 0.0024 |    5.9787 |    5.9939 |
+| B-volatility-R0.3       | gold_rub | tail_x1         | 199 |  -0.0009 | -0.0008 | 0.0005 |   -0.0033 |    0.0000 |
+| B-volatility-R0.3       | gold_rub | tail_x2         | 199 |  -0.0001 | -0.0000 | 0.0004 |   -0.0019 |    0.0009 |
+| B-volatility-R0.3       | gold_rub | tail_x3         | 199 |  -0.0011 | -0.0011 | 0.0005 |   -0.0034 |   -0.0003 |
+| B-volatility-R0.3       | gold_rub | tail_x4         | 199 |  -0.0004 | -0.0002 | 0.0005 |   -0.0021 |    0.0009 |
+| B-volatility-R0.3       | gold_rub | tail_x5         | 199 |   0.0004 |  0.0003 | 0.0003 |   -0.0005 |    0.0008 |
+| B-volatility-R0.3       | mcftr    | scale_intercept | 199 |  -4.4465 | -4.4784 | 0.0653 |   -4.6235 |   -4.3906 |
+| B-volatility-R0.3       | mcftr    | scale_x1        | 199 |   0.0946 |  0.0895 | 0.0112 |    0.0672 |    0.1024 |
+| B-volatility-R0.3       | mcftr    | scale_x2        | 199 |   0.0156 |  0.0179 | 0.0064 |    0.0024 |    0.0328 |
+| B-volatility-R0.3       | mcftr    | scale_x3        | 199 |   0.1563 |  0.1494 | 0.0167 |    0.1094 |    0.1741 |
+| B-volatility-R0.3       | mcftr    | scale_x4        | 199 |   0.0623 |  0.0580 | 0.0111 |    0.0359 |    0.0764 |
+| B-volatility-R0.3       | mcftr    | scale_x5        | 199 |  -0.0233 | -0.0219 | 0.0084 |   -0.0361 |   -0.0023 |
+| B-volatility-R0.3       | mcftr    | skew_intercept  | 199 |  -0.1696 | -0.1627 | 0.0202 |   -0.1936 |   -0.1088 |
+| B-volatility-R0.3       | mcftr    | skew_x1         | 199 |   0.0066 |  0.0056 | 0.0112 |   -0.0188 |    0.0240 |
+| B-volatility-R0.3       | mcftr    | skew_x2         | 199 |   0.0072 |  0.0043 | 0.0107 |   -0.0277 |    0.0219 |
+| B-volatility-R0.3       | mcftr    | skew_x3         | 199 |  -0.0046 | -0.0008 | 0.0112 |   -0.0161 |    0.0209 |
+| B-volatility-R0.3       | mcftr    | skew_x4         | 199 |   0.0194 |  0.0179 | 0.0112 |   -0.0040 |    0.0358 |
+| B-volatility-R0.3       | mcftr    | skew_x5         | 199 |   0.0098 |  0.0090 | 0.0089 |   -0.0140 |    0.0323 |
+| B-volatility-R0.3       | mcftr    | tail_intercept  | 199 |   5.9861 |  5.9868 | 0.0033 |    5.9824 |    5.9936 |
+| B-volatility-R0.3       | mcftr    | tail_x1         | 199 |  -0.0031 | -0.0030 | 0.0011 |   -0.0059 |   -0.0010 |
+| B-volatility-R0.3       | mcftr    | tail_x2         | 199 |  -0.0022 | -0.0017 | 0.0012 |   -0.0047 |    0.0004 |
+| B-volatility-R0.3       | mcftr    | tail_x3         | 199 |  -0.0029 | -0.0031 | 0.0011 |   -0.0053 |   -0.0008 |
+| B-volatility-R0.3       | mcftr    | tail_x4         | 199 |  -0.0028 | -0.0026 | 0.0009 |   -0.0054 |   -0.0010 |
+| B-volatility-R0.3       | mcftr    | tail_x5         | 199 |  -0.0009 | -0.0003 | 0.0013 |   -0.0022 |    0.0024 |
+| B-volatility-R0.3       | rgb_itr  | scale_intercept | 199 |  -5.9313 | -5.9414 | 0.0716 |   -6.0646 |   -5.6206 |
+| B-volatility-R0.3       | rgb_itr  | scale_x1        | 199 |   0.1238 |  0.1185 | 0.0148 |    0.0938 |    0.1456 |
+| B-volatility-R0.3       | rgb_itr  | scale_x2        | 199 |  -0.0069 | -0.0049 | 0.0109 |   -0.0310 |    0.0221 |
+| B-volatility-R0.3       | rgb_itr  | scale_x3        | 199 |   0.2193 |  0.2030 | 0.0391 |    0.1298 |    0.2486 |
+| B-volatility-R0.3       | rgb_itr  | scale_x4        | 199 |   0.0695 |  0.0685 | 0.0253 |    0.0235 |    0.1041 |
+| B-volatility-R0.3       | rgb_itr  | scale_x5        | 199 |  -0.0549 | -0.0552 | 0.0109 |   -0.0722 |   -0.0165 |
+| B-volatility-R0.3       | rgb_itr  | skew_intercept  | 199 |  -0.1663 | -0.1669 | 0.0326 |   -0.2330 |   -0.1170 |
+| B-volatility-R0.3       | rgb_itr  | skew_x1         | 199 |   0.0157 |  0.0147 | 0.0055 |    0.0008 |    0.0279 |
+| B-volatility-R0.3       | rgb_itr  | skew_x2         | 199 |   0.0115 |  0.0152 | 0.0111 |   -0.0023 |    0.0431 |
+| B-volatility-R0.3       | rgb_itr  | skew_x3         | 199 |   0.0121 |  0.0069 | 0.0128 |   -0.0282 |    0.0286 |
+| B-volatility-R0.3       | rgb_itr  | skew_x4         | 199 |   0.0214 |  0.0171 | 0.0083 |   -0.0011 |    0.0296 |
+| B-volatility-R0.3       | rgb_itr  | skew_x5         | 199 |   0.0022 |  0.0081 | 0.0214 |   -0.0197 |    0.0630 |
+| B-volatility-R0.3       | rgb_itr  | tail_intercept  | 199 |   5.9758 |  5.9058 | 0.5491 |   -0.1248 |    5.9860 |
+| B-volatility-R0.3       | rgb_itr  | tail_x1         | 199 |  -0.0046 | -0.0049 | 0.0020 |   -0.0131 |    0.0118 |
+| B-volatility-R0.3       | rgb_itr  | tail_x2         | 199 |  -0.0033 | -0.0031 | 0.0014 |   -0.0071 |   -0.0003 |
+| B-volatility-R0.3       | rgb_itr  | tail_x3         | 199 |  -0.0049 | -0.0051 | 0.0030 |   -0.0113 |    0.0285 |
+| B-volatility-R0.3       | rgb_itr  | tail_x4         | 199 |  -0.0039 | -0.0041 | 0.0014 |   -0.0104 |   -0.0022 |
+| B-volatility-R0.3       | rgb_itr  | tail_x5         | 199 |  -0.0018 | -0.0011 | 0.0019 |   -0.0076 |    0.0046 |
+| B-volatility-R3.0       | cny_rub  | scale_intercept | 198 |  -4.7926 | -4.7193 | 0.4748 |   -5.0219 |   -2.3963 |
+| B-volatility-R3.0       | cny_rub  | scale_x1        | 198 |   0.0517 |  0.0468 | 0.0147 |    0.0123 |    0.0642 |
+| B-volatility-R3.0       | cny_rub  | scale_x2        | 198 |   0.0391 |  0.0345 | 0.0133 |    0.0102 |    0.0555 |
+| B-volatility-R3.0       | cny_rub  | scale_x3        | 198 |   0.0540 |  0.0490 | 0.0153 |    0.0117 |    0.0665 |
+| B-volatility-R3.0       | cny_rub  | scale_x4        | 198 |   0.0456 |  0.0401 | 0.0147 |    0.0108 |    0.0567 |
+| B-volatility-R3.0       | cny_rub  | scale_x5        | 198 |   0.0241 |  0.0156 | 0.0158 |   -0.0122 |    0.0395 |
+| B-volatility-R3.0       | cny_rub  | skew_intercept  | 198 |   0.0641 |  0.0559 | 0.0316 |   -0.0832 |    0.1153 |
+| B-volatility-R3.0       | cny_rub  | skew_x1         | 198 |   0.0010 |  0.0020 | 0.0023 |   -0.0023 |    0.0120 |
+| B-volatility-R3.0       | cny_rub  | skew_x2         | 198 |  -0.0020 | -0.0012 | 0.0024 |   -0.0073 |    0.0045 |
+| B-volatility-R3.0       | cny_rub  | skew_x3         | 198 |   0.0008 |  0.0011 | 0.0020 |   -0.0024 |    0.0139 |
+| B-volatility-R3.0       | cny_rub  | skew_x4         | 198 |   0.0007 |  0.0021 | 0.0029 |   -0.0023 |    0.0082 |
+| B-volatility-R3.0       | cny_rub  | skew_x5         | 198 |  -0.0038 | -0.0038 | 0.0025 |   -0.0164 |    0.0043 |
+| B-volatility-R3.0       | cny_rub  | tail_intercept  | 198 |   5.9812 |  5.3462 | 1.8786 |   -0.5482 |    5.9907 |
+| B-volatility-R3.0       | cny_rub  | tail_x1         | 198 |  -0.0009 |  0.0001 | 0.0033 |   -0.0020 |    0.0196 |
+| B-volatility-R3.0       | cny_rub  | tail_x2         | 198 |  -0.0005 | -0.0000 | 0.0015 |   -0.0017 |    0.0082 |
+| B-volatility-R3.0       | cny_rub  | tail_x3         | 198 |  -0.0010 |  0.0002 | 0.0043 |   -0.0021 |    0.0271 |
+| B-volatility-R3.0       | cny_rub  | tail_x4         | 198 |  -0.0008 | -0.0003 | 0.0019 |   -0.0020 |    0.0149 |
+| B-volatility-R3.0       | cny_rub  | tail_x5         | 198 |  -0.0002 | -0.0006 | 0.0018 |   -0.0109 |    0.0015 |
+| B-volatility-R3.0       | gold_rub | scale_intercept | 199 |  -4.5052 | -4.5131 | 0.0779 |   -4.6321 |   -4.3696 |
+| B-volatility-R3.0       | gold_rub | scale_x1        | 199 |   0.0363 |  0.0369 | 0.0076 |    0.0252 |    0.0481 |
+| B-volatility-R3.0       | gold_rub | scale_x2        | 199 |   0.0256 |  0.0267 | 0.0059 |    0.0180 |    0.0399 |
+| B-volatility-R3.0       | gold_rub | scale_x3        | 199 |   0.0393 |  0.0391 | 0.0075 |    0.0271 |    0.0508 |
+| B-volatility-R3.0       | gold_rub | scale_x4        | 199 |   0.0289 |  0.0299 | 0.0081 |    0.0179 |    0.0404 |
+| B-volatility-R3.0       | gold_rub | scale_x5        | 199 |   0.0135 |  0.0141 | 0.0041 |    0.0070 |    0.0268 |
+| B-volatility-R3.0       | gold_rub | skew_intercept  | 199 |   0.0389 |  0.0245 | 0.0257 |   -0.0568 |    0.0562 |
+| B-volatility-R3.0       | gold_rub | skew_x1         | 199 |   0.0004 |  0.0007 | 0.0023 |   -0.0042 |    0.0057 |
+| B-volatility-R3.0       | gold_rub | skew_x2         | 199 |  -0.0021 | -0.0032 | 0.0035 |   -0.0104 |    0.0013 |
+| B-volatility-R3.0       | gold_rub | skew_x3         | 199 |  -0.0003 |  0.0002 | 0.0019 |   -0.0031 |    0.0128 |
+| B-volatility-R3.0       | gold_rub | skew_x4         | 199 |   0.0002 |  0.0004 | 0.0023 |   -0.0054 |    0.0049 |
+| B-volatility-R3.0       | gold_rub | skew_x5         | 199 |  -0.0051 | -0.0064 | 0.0047 |   -0.0162 |    0.0002 |
+| B-volatility-R3.0       | gold_rub | tail_intercept  | 199 |   5.9897 |  4.9913 | 1.8693 |    1.1228 |    5.9939 |
+| B-volatility-R3.0       | gold_rub | tail_x1         | 199 |  -0.0003 |  0.0002 | 0.0008 |   -0.0020 |    0.0027 |
+| B-volatility-R3.0       | gold_rub | tail_x2         | 199 |  -0.0000 |  0.0003 | 0.0006 |   -0.0004 |    0.0021 |
+| B-volatility-R3.0       | gold_rub | tail_x3         | 199 |  -0.0003 |  0.0001 | 0.0009 |   -0.0011 |    0.0028 |
+| B-volatility-R3.0       | gold_rub | tail_x4         | 199 |  -0.0001 |  0.0003 | 0.0007 |   -0.0015 |    0.0026 |
+| B-volatility-R3.0       | gold_rub | tail_x5         | 199 |   0.0001 |  0.0003 | 0.0004 |   -0.0014 |    0.0013 |
+| B-volatility-R3.0       | mcftr    | scale_intercept | 199 |  -4.4448 | -4.4763 | 0.0646 |   -4.6056 |   -4.4041 |
+| B-volatility-R3.0       | mcftr    | scale_x1        | 199 |   0.0440 |  0.0416 | 0.0047 |    0.0320 |    0.0472 |
+| B-volatility-R3.0       | mcftr    | scale_x2        | 199 |   0.0243 |  0.0256 | 0.0045 |    0.0180 |    0.0347 |
+| B-volatility-R3.0       | mcftr    | scale_x3        | 199 |   0.0518 |  0.0510 | 0.0060 |    0.0399 |    0.0595 |
+| B-volatility-R3.0       | mcftr    | scale_x4        | 199 |   0.0378 |  0.0358 | 0.0052 |    0.0250 |    0.0420 |
+| B-volatility-R3.0       | mcftr    | scale_x5        | 199 |   0.0103 |  0.0127 | 0.0051 |    0.0053 |    0.0243 |
+| B-volatility-R3.0       | mcftr    | skew_intercept  | 199 |  -0.1472 | -0.1439 | 0.0146 |   -0.1931 |   -0.1048 |
+| B-volatility-R3.0       | mcftr    | skew_x1         | 199 |   0.0051 |  0.0052 | 0.0029 |   -0.0019 |    0.0096 |
+| B-volatility-R3.0       | mcftr    | skew_x2         | 199 |   0.0046 |  0.0035 | 0.0030 |   -0.0032 |    0.0073 |
+| B-volatility-R3.0       | mcftr    | skew_x3         | 199 |   0.0037 |  0.0054 | 0.0033 |   -0.0008 |    0.0123 |
+| B-volatility-R3.0       | mcftr    | skew_x4         | 199 |   0.0066 |  0.0063 | 0.0026 |   -0.0001 |    0.0103 |
+| B-volatility-R3.0       | mcftr    | skew_x5         | 199 |   0.0036 |  0.0024 | 0.0028 |   -0.0045 |    0.0082 |
+| B-volatility-R3.0       | mcftr    | tail_intercept  | 199 |   5.9874 |  5.9876 | 0.0028 |    5.9821 |    5.9925 |
+| B-volatility-R3.0       | mcftr    | tail_x1         | 199 |  -0.0005 | -0.0006 | 0.0002 |   -0.0013 |   -0.0003 |
+| B-volatility-R3.0       | mcftr    | tail_x2         | 199 |  -0.0003 | -0.0003 | 0.0002 |   -0.0010 |    0.0001 |
+| B-volatility-R3.0       | mcftr    | tail_x3         | 199 |  -0.0006 | -0.0007 | 0.0002 |   -0.0013 |   -0.0004 |
+| B-volatility-R3.0       | mcftr    | tail_x4         | 199 |  -0.0004 | -0.0005 | 0.0002 |   -0.0012 |   -0.0002 |
+| B-volatility-R3.0       | mcftr    | tail_x5         | 199 |  -0.0001 |  0.0000 | 0.0002 |   -0.0004 |    0.0005 |
+| B-volatility-R3.0       | rgb_itr  | scale_intercept | 189 |  -5.9120 | -5.9026 | 0.1561 |   -6.0592 |   -4.7508 |
+| B-volatility-R3.0       | rgb_itr  | scale_x1        | 189 |   0.0498 |  0.0468 | 0.0079 |    0.0200 |    0.0571 |
+| B-volatility-R3.0       | rgb_itr  | scale_x2        | 189 |   0.0190 |  0.0205 | 0.0057 |    0.0063 |    0.0351 |
+| B-volatility-R3.0       | rgb_itr  | scale_x3        | 189 |   0.0663 |  0.0607 | 0.0128 |    0.0293 |    0.0781 |
+| B-volatility-R3.0       | rgb_itr  | scale_x4        | 189 |   0.0434 |  0.0403 | 0.0082 |    0.0163 |    0.0514 |
+| B-volatility-R3.0       | rgb_itr  | scale_x5        | 189 |   0.0020 |  0.0038 | 0.0068 |   -0.0095 |    0.0236 |
+| B-volatility-R3.0       | rgb_itr  | skew_intercept  | 189 |  -0.1425 | -0.1471 | 0.0388 |   -0.2481 |   -0.0640 |
+| B-volatility-R3.0       | rgb_itr  | skew_x1         | 189 |   0.0113 |  0.0122 | 0.0033 |    0.0034 |    0.0182 |
+| B-volatility-R3.0       | rgb_itr  | skew_x2         | 189 |   0.0093 |  0.0099 | 0.0029 |   -0.0004 |    0.0215 |
+| B-volatility-R3.0       | rgb_itr  | skew_x3         | 189 |   0.0114 |  0.0122 | 0.0042 |    0.0033 |    0.0207 |
+| B-volatility-R3.0       | rgb_itr  | skew_x4         | 189 |   0.0115 |  0.0125 | 0.0037 |   -0.0011 |    0.0193 |
+| B-volatility-R3.0       | rgb_itr  | skew_x5         | 189 |   0.0051 |  0.0055 | 0.0042 |   -0.0060 |    0.0192 |
+| B-volatility-R3.0       | rgb_itr  | tail_intercept  | 189 |   5.9777 |  5.0499 | 1.8514 |   -0.5056 |    5.9875 |
+| B-volatility-R3.0       | rgb_itr  | tail_x1         | 189 |  -0.0012 | -0.0005 | 0.0037 |   -0.0024 |    0.0229 |
+| B-volatility-R3.0       | rgb_itr  | tail_x2         | 189 |  -0.0009 | -0.0008 | 0.0014 |   -0.0129 |    0.0082 |
+| B-volatility-R3.0       | rgb_itr  | tail_x3         | 189 |  -0.0014 | -0.0002 | 0.0057 |   -0.0026 |    0.0432 |
+| B-volatility-R3.0       | rgb_itr  | tail_x4         | 189 |  -0.0009 | -0.0004 | 0.0030 |   -0.0020 |    0.0214 |
+| B-volatility-R3.0       | rgb_itr  | tail_x5         | 189 |  -0.0006 | -0.0008 | 0.0021 |   -0.0180 |    0.0019 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_intercept | 199 |  -4.8122 | -4.8630 | 0.0934 |   -5.0442 |   -4.7633 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x1        | 199 |   0.1261 |  0.1212 | 0.0205 |    0.0805 |    0.1995 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x2        | 199 |   0.0281 |  0.0208 | 0.0187 |   -0.0159 |    0.0475 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x3        | 199 |   0.1709 |  0.1624 | 0.0345 |    0.0929 |    0.2319 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x4        | 199 |   0.0578 |  0.0473 | 0.0247 |   -0.0184 |    0.0852 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x5        | 199 |  -0.0734 | -0.0852 | 0.0380 |   -0.1612 |   -0.0201 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x6        | 199 |   0.0426 |  0.0395 | 0.0274 |   -0.0487 |    0.0754 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x7        | 199 |   0.0735 |  0.0795 | 0.0291 |    0.0251 |    0.1694 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x8        | 199 |  -0.0874 | -0.0824 | 0.0169 |   -0.1244 |   -0.0492 |
+| B-volatility_tail-R0.03 | cny_rub  | scale_x9        | 199 |   0.0228 |  0.0177 | 0.0218 |   -0.0409 |    0.0655 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_intercept  | 199 |   0.0797 |  0.0743 | 0.0298 |    0.0125 |    0.1293 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x1         | 199 |   0.0562 |  0.0571 | 0.0071 |    0.0355 |    0.0755 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x2         | 199 |   0.0150 |  0.0122 | 0.0171 |   -0.0205 |    0.0413 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x3         | 199 |   0.0441 |  0.0378 | 0.0263 |   -0.0459 |    0.0752 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x4         | 199 |   0.0685 |  0.0685 | 0.0178 |    0.0323 |    0.1651 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x5         | 199 |  -0.0332 | -0.0257 | 0.0267 |   -0.0897 |    0.0428 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x6         | 199 |  -0.0300 | -0.0324 | 0.0145 |   -0.0886 |   -0.0083 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x7         | 199 |  -0.0316 | -0.0337 | 0.0196 |   -0.0883 |   -0.0005 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x8         | 199 |  -0.0239 | -0.0237 | 0.0098 |   -0.0503 |    0.0079 |
+| B-volatility_tail-R0.03 | cny_rub  | skew_x9         | 199 |   0.0475 |  0.0342 | 0.0457 |   -0.0707 |    0.1163 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_intercept  | 199 |   5.9835 |  5.9833 | 0.0063 |    5.9288 |    5.9916 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x1         | 199 |  -0.0050 | -0.0055 | 0.0026 |   -0.0204 |   -0.0020 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x2         | 199 |  -0.0028 | -0.0029 | 0.0020 |   -0.0100 |    0.0001 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x3         | 199 |  -0.0053 | -0.0061 | 0.0029 |   -0.0244 |   -0.0025 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x4         | 199 |  -0.0042 | -0.0043 | 0.0022 |   -0.0154 |   -0.0010 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x5         | 199 |  -0.0008 | -0.0007 | 0.0017 |   -0.0060 |    0.0028 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x6         | 199 |  -0.0032 | -0.0030 | 0.0016 |   -0.0089 |   -0.0005 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x7         | 199 |  -0.0018 | -0.0021 | 0.0015 |   -0.0093 |    0.0004 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x8         | 199 |   0.0035 |  0.0034 | 0.0021 |    0.0003 |    0.0099 |
+| B-volatility_tail-R0.03 | cny_rub  | tail_x9         | 199 |   0.0020 |  0.0018 | 0.0015 |   -0.0008 |    0.0073 |
+| B-volatility_tail-R0.03 | gold_rub | scale_intercept | 199 |  -4.5166 | -4.5437 | 0.0495 |   -4.6588 |   -4.4911 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x1        | 199 |   0.1190 |  0.1079 | 0.0332 |    0.0410 |    0.1781 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x2        | 199 |   0.0367 |  0.0389 | 0.0127 |    0.0091 |    0.0879 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x3        | 199 |   0.1574 |  0.1542 | 0.0199 |    0.1019 |    0.2089 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x4        | 199 |   0.0211 |  0.0009 | 0.0676 |   -0.1436 |    0.0781 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x5        | 199 |  -0.0360 | -0.0207 | 0.0336 |   -0.0991 |    0.0861 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x6        | 199 |   0.0062 |  0.0076 | 0.0163 |   -0.0274 |    0.0317 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x7        | 199 |  -0.0475 | -0.0670 | 0.0474 |   -0.2078 |   -0.0003 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x8        | 199 |  -0.0670 | -0.0770 | 0.0303 |   -0.2027 |   -0.0379 |
+| B-volatility_tail-R0.03 | gold_rub | scale_x9        | 199 |  -0.0033 | -0.0408 | 0.0709 |   -0.2121 |    0.0183 |
+| B-volatility_tail-R0.03 | gold_rub | skew_intercept  | 199 |   0.0599 |  0.0580 | 0.0282 |   -0.0001 |    0.1153 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x1         | 199 |   0.0333 |  0.0400 | 0.0196 |    0.0112 |    0.0927 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x2         | 199 |  -0.0172 | -0.0155 | 0.0075 |   -0.0330 |    0.0119 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x3         | 199 |  -0.0051 | -0.0078 | 0.0126 |   -0.0546 |    0.0194 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x4         | 199 |   0.0328 |  0.0475 | 0.0311 |    0.0103 |    0.1349 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x5         | 199 |  -0.0547 | -0.0640 | 0.0255 |   -0.1328 |   -0.0110 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x6         | 199 |   0.0508 |  0.0496 | 0.0074 |    0.0165 |    0.0816 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x7         | 199 |   0.0778 |  0.0821 | 0.0261 |    0.0399 |    0.1550 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x8         | 199 |  -0.0044 |  0.0005 | 0.0212 |   -0.0365 |    0.0617 |
+| B-volatility_tail-R0.03 | gold_rub | skew_x9         | 199 |   0.0647 |  0.0800 | 0.0429 |    0.0282 |    0.2105 |
+| B-volatility_tail-R0.03 | gold_rub | tail_intercept  | 199 |   5.9860 |  5.9859 | 0.0042 |    5.9688 |    5.9924 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x1         | 199 |  -0.0021 | -0.0027 | 0.0018 |   -0.0088 |    0.0004 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x2         | 199 |  -0.0007 | -0.0003 | 0.0016 |   -0.0040 |    0.0045 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x3         | 199 |  -0.0026 | -0.0033 | 0.0018 |   -0.0102 |   -0.0010 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x4         | 199 |  -0.0013 | -0.0012 | 0.0017 |   -0.0070 |    0.0036 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x5         | 199 |   0.0005 |  0.0009 | 0.0011 |   -0.0006 |    0.0051 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x6         | 199 |  -0.0029 | -0.0031 | 0.0013 |   -0.0089 |   -0.0012 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x7         | 199 |  -0.0030 | -0.0031 | 0.0017 |   -0.0096 |   -0.0010 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x8         | 199 |   0.0022 |  0.0024 | 0.0013 |   -0.0040 |    0.0083 |
+| B-volatility_tail-R0.03 | gold_rub | tail_x9         | 199 |  -0.0004 | -0.0000 | 0.0011 |   -0.0042 |    0.0032 |
+| B-volatility_tail-R0.03 | mcftr    | scale_intercept | 198 |  -4.4594 | -4.4881 | 0.0611 |   -4.6142 |   -4.4208 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x1        | 198 |   0.1062 |  0.1010 | 0.0147 |    0.0725 |    0.1186 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x2        | 198 |   0.0028 |  0.0002 | 0.0091 |   -0.0306 |    0.0210 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x3        | 198 |   0.1904 |  0.1871 | 0.0213 |    0.1460 |    0.2261 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x4        | 198 |   0.0573 |  0.0518 | 0.0172 |    0.0033 |    0.0826 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x5        | 198 |  -0.0441 | -0.0456 | 0.0173 |   -0.0859 |   -0.0164 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x6        | 198 |   0.0569 |  0.0566 | 0.0103 |    0.0337 |    0.0843 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x7        | 198 |   0.0449 |  0.0491 | 0.0127 |    0.0254 |    0.0887 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x8        | 198 |   0.0505 |  0.0520 | 0.0170 |    0.0189 |    0.0987 |
+| B-volatility_tail-R0.03 | mcftr    | scale_x9        | 198 |   0.0859 |  0.0881 | 0.0172 |    0.0495 |    0.1345 |
+| B-volatility_tail-R0.03 | mcftr    | skew_intercept  | 198 |  -0.1741 | -0.1763 | 0.0140 |   -0.2168 |   -0.1505 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x1         | 198 |  -0.0023 | -0.0022 | 0.0157 |   -0.0431 |    0.0251 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x2         | 198 |   0.0070 |  0.0013 | 0.0147 |   -0.0348 |    0.0204 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x3         | 198 |  -0.0134 | -0.0145 | 0.0132 |   -0.0438 |    0.0108 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x4         | 198 |   0.0223 |  0.0172 | 0.0166 |   -0.0228 |    0.0468 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x5         | 198 |   0.0134 |  0.0143 | 0.0101 |   -0.0100 |    0.0338 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x6         | 198 |  -0.0357 | -0.0392 | 0.0195 |   -0.0676 |   -0.0012 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x7         | 198 |  -0.0170 | -0.0205 | 0.0147 |   -0.0697 |    0.0016 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x8         | 198 |   0.0462 |  0.0373 | 0.0261 |   -0.0097 |    0.0984 |
+| B-volatility_tail-R0.03 | mcftr    | skew_x9         | 198 |  -0.0381 | -0.0397 | 0.0187 |   -0.0903 |   -0.0112 |
+| B-volatility_tail-R0.03 | mcftr    | tail_intercept  | 198 |   5.9858 |  5.9867 | 0.0029 |    5.9811 |    5.9924 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x1         | 198 |  -0.0049 | -0.0046 | 0.0013 |   -0.0084 |   -0.0018 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x2         | 198 |  -0.0035 | -0.0028 | 0.0018 |   -0.0069 |    0.0008 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x3         | 198 |  -0.0047 | -0.0046 | 0.0013 |   -0.0075 |   -0.0016 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x4         | 198 |  -0.0044 | -0.0042 | 0.0011 |   -0.0079 |   -0.0019 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x5         | 198 |  -0.0016 | -0.0006 | 0.0022 |   -0.0034 |    0.0051 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x6         | 198 |  -0.0003 | -0.0008 | 0.0015 |   -0.0053 |    0.0009 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x7         | 198 |   0.0003 | -0.0008 | 0.0026 |   -0.0082 |    0.0017 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x8         | 198 |  -0.0017 | -0.0010 | 0.0015 |   -0.0029 |    0.0026 |
+| B-volatility_tail-R0.03 | mcftr    | tail_x9         | 198 |  -0.0026 | -0.0020 | 0.0019 |   -0.0049 |    0.0018 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_intercept | 199 |  -5.9658 | -5.9726 | 0.0606 |   -6.0847 |   -5.8628 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x1        | 199 |   0.2416 |  0.2180 | 0.0960 |    0.0716 |    0.4126 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x2        | 199 |  -0.0510 | -0.0706 | 0.0561 |   -0.1931 |    0.0265 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x3        | 199 |   0.2929 |  0.2603 | 0.0701 |    0.1283 |    0.3530 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x4        | 199 |  -0.0719 | -0.0798 | 0.0680 |   -0.2511 |    0.0992 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x5        | 199 |  -0.0496 | -0.0313 | 0.0437 |   -0.0890 |    0.0698 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x6        | 199 |  -0.0418 | -0.0354 | 0.0461 |   -0.0950 |    0.0608 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x7        | 199 |   0.0352 |  0.0541 | 0.0538 |   -0.0252 |    0.1643 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x8        | 199 |   0.1459 |  0.1458 | 0.0218 |    0.0930 |    0.2161 |
+| B-volatility_tail-R0.03 | rgb_itr  | scale_x9        | 199 |   0.0134 |  0.0052 | 0.0290 |   -0.0686 |    0.0606 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_intercept  | 199 |  -0.1382 | -0.1347 | 0.0189 |   -0.1794 |   -0.1030 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x1         | 199 |   0.0610 |  0.0528 | 0.0250 |   -0.0038 |    0.1098 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x2         | 199 |   0.0070 |  0.0083 | 0.0162 |   -0.0565 |    0.0432 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x3         | 199 |  -0.0396 | -0.0365 | 0.0178 |   -0.0806 |    0.0169 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x4         | 199 |   0.0792 |  0.0682 | 0.0350 |   -0.0096 |    0.1353 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x5         | 199 |  -0.0271 | -0.0329 | 0.0349 |   -0.1219 |    0.0285 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x6         | 199 |   0.0414 |  0.0429 | 0.0131 |    0.0056 |    0.0699 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x7         | 199 |   0.0068 | -0.0013 | 0.0303 |   -0.0811 |    0.0452 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x8         | 199 |  -0.0120 | -0.0187 | 0.0268 |   -0.0678 |    0.0160 |
+| B-volatility_tail-R0.03 | rgb_itr  | skew_x9         | 199 |   0.0327 |  0.0301 | 0.0277 |   -0.0247 |    0.1078 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_intercept  | 199 |   5.9147 |  5.9249 | 0.0396 |    5.8084 |    5.9857 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x1         | 199 |  -0.0237 | -0.0201 | 0.0106 |   -0.0423 |   -0.0035 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x2         | 199 |  -0.0159 | -0.0129 | 0.0077 |   -0.0268 |    0.0013 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x3         | 199 |  -0.0194 | -0.0186 | 0.0100 |   -0.0409 |   -0.0033 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x4         | 199 |  -0.0191 | -0.0166 | 0.0088 |   -0.0360 |   -0.0030 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x5         | 199 |  -0.0078 | -0.0059 | 0.0060 |   -0.0179 |    0.0111 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x6         | 199 |   0.0160 |  0.0149 | 0.0069 |    0.0034 |    0.0315 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x7         | 199 |   0.0057 |  0.0057 | 0.0048 |   -0.0028 |    0.0216 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x8         | 199 |  -0.0131 | -0.0121 | 0.0071 |   -0.0310 |    0.0004 |
+| B-volatility_tail-R0.03 | rgb_itr  | tail_x9         | 199 |  -0.0065 | -0.0037 | 0.0080 |   -0.0173 |    0.0283 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_intercept | 199 |  -4.8110 | -4.8628 | 0.0895 |   -5.0348 |   -4.7703 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x1        | 199 |   0.1014 |  0.0944 | 0.0146 |    0.0658 |    0.1126 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x2        | 199 |   0.0385 |  0.0297 | 0.0153 |   -0.0003 |    0.0504 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x3        | 199 |   0.1339 |  0.1218 | 0.0225 |    0.0738 |    0.1493 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x4        | 199 |   0.0595 |  0.0504 | 0.0180 |    0.0143 |    0.0743 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x5        | 199 |  -0.0259 | -0.0422 | 0.0279 |   -0.0969 |   -0.0084 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x6        | 199 |   0.0363 |  0.0433 | 0.0169 |    0.0191 |    0.0755 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x7        | 199 |   0.0548 |  0.0605 | 0.0197 |    0.0248 |    0.1111 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x8        | 199 |  -0.0747 | -0.0698 | 0.0140 |   -0.0948 |   -0.0463 |
+| B-volatility_tail-R0.3  | cny_rub  | scale_x9        | 199 |   0.0103 |  0.0101 | 0.0115 |   -0.0208 |    0.0378 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_intercept  | 199 |   0.0735 |  0.0710 | 0.0250 |    0.0138 |    0.1340 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x1         | 199 |   0.0379 |  0.0364 | 0.0057 |    0.0262 |    0.0510 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x2         | 199 |   0.0099 |  0.0107 | 0.0115 |   -0.0037 |    0.0339 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x3         | 199 |   0.0252 |  0.0261 | 0.0136 |   -0.0061 |    0.0503 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x4         | 199 |   0.0451 |  0.0433 | 0.0103 |    0.0257 |    0.0620 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x5         | 199 |  -0.0215 | -0.0132 | 0.0144 |   -0.0283 |    0.0168 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x6         | 199 |  -0.0197 | -0.0190 | 0.0063 |   -0.0363 |   -0.0072 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x7         | 199 |  -0.0157 | -0.0169 | 0.0141 |   -0.0628 |    0.0043 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x8         | 199 |  -0.0157 | -0.0160 | 0.0049 |   -0.0308 |   -0.0007 |
+| B-volatility_tail-R0.3  | cny_rub  | skew_x9         | 199 |   0.0314 |  0.0229 | 0.0282 |   -0.0291 |    0.0622 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_intercept  | 199 |   5.9833 |  5.9837 | 0.0049 |    5.9738 |    5.9919 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x1         | 199 |  -0.0028 | -0.0028 | 0.0009 |   -0.0070 |   -0.0012 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x2         | 199 |  -0.0010 | -0.0013 | 0.0010 |   -0.0059 |    0.0001 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x3         | 199 |  -0.0033 | -0.0032 | 0.0009 |   -0.0070 |   -0.0017 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x4         | 199 |  -0.0020 | -0.0021 | 0.0009 |   -0.0057 |   -0.0007 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x5         | 199 |   0.0001 | -0.0000 | 0.0009 |   -0.0032 |    0.0016 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x6         | 199 |  -0.0010 | -0.0014 | 0.0009 |   -0.0052 |   -0.0003 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x7         | 199 |  -0.0009 | -0.0009 | 0.0007 |   -0.0054 |    0.0002 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x8         | 199 |   0.0012 |  0.0017 | 0.0013 |    0.0002 |    0.0055 |
+| B-volatility_tail-R0.3  | cny_rub  | tail_x9         | 199 |   0.0007 |  0.0009 | 0.0009 |   -0.0004 |    0.0037 |
+| B-volatility_tail-R0.3  | gold_rub | scale_intercept | 199 |  -4.5184 | -4.5463 | 0.0501 |   -4.6434 |   -4.4930 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x1        | 199 |   0.0882 |  0.0822 | 0.0196 |    0.0441 |    0.1060 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x2        | 199 |   0.0349 |  0.0371 | 0.0092 |    0.0202 |    0.0651 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x3        | 199 |   0.1133 |  0.1094 | 0.0165 |    0.0799 |    0.1363 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x4        | 199 |   0.0462 |  0.0360 | 0.0280 |   -0.0216 |    0.0691 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x5        | 199 |  -0.0126 | -0.0033 | 0.0139 |   -0.0249 |    0.0269 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x6        | 199 |   0.0151 |  0.0127 | 0.0103 |   -0.0092 |    0.0299 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x7        | 199 |  -0.0223 | -0.0245 | 0.0141 |   -0.0674 |    0.0056 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x8        | 199 |  -0.0395 | -0.0399 | 0.0048 |   -0.0541 |   -0.0284 |
+| B-volatility_tail-R0.3  | gold_rub | scale_x9        | 199 |   0.0000 | -0.0196 | 0.0360 |   -0.1022 |    0.0122 |
+| B-volatility_tail-R0.3  | gold_rub | skew_intercept  | 199 |   0.0493 |  0.0437 | 0.0248 |   -0.0134 |    0.0865 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x1         | 199 |   0.0155 |  0.0145 | 0.0036 |    0.0055 |    0.0216 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x2         | 199 |  -0.0099 | -0.0112 | 0.0050 |   -0.0210 |   -0.0006 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x3         | 199 |   0.0016 |  0.0025 | 0.0047 |   -0.0120 |    0.0132 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x4         | 199 |   0.0136 |  0.0143 | 0.0046 |    0.0048 |    0.0279 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x5         | 199 |  -0.0328 | -0.0339 | 0.0097 |   -0.0519 |   -0.0140 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x6         | 199 |   0.0310 |  0.0299 | 0.0049 |    0.0196 |    0.0381 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x7         | 199 |   0.0402 |  0.0408 | 0.0072 |    0.0260 |    0.0570 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x8         | 199 |  -0.0116 | -0.0116 | 0.0065 |   -0.0308 |   -0.0002 |
+| B-volatility_tail-R0.3  | gold_rub | skew_x9         | 199 |   0.0326 |  0.0321 | 0.0110 |    0.0120 |    0.0685 |
+| B-volatility_tail-R0.3  | gold_rub | tail_intercept  | 199 |   5.9901 |  5.9900 | 0.0014 |    5.9856 |    5.9936 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x1         | 199 |  -0.0010 | -0.0009 | 0.0005 |   -0.0028 |    0.0001 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x2         | 199 |  -0.0001 | -0.0000 | 0.0005 |   -0.0015 |    0.0009 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x3         | 199 |  -0.0012 | -0.0011 | 0.0004 |   -0.0029 |   -0.0003 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x4         | 199 |  -0.0005 | -0.0003 | 0.0005 |   -0.0019 |    0.0007 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x5         | 199 |   0.0005 |  0.0004 | 0.0003 |   -0.0002 |    0.0010 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x6         | 199 |  -0.0011 | -0.0011 | 0.0002 |   -0.0017 |   -0.0006 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x7         | 199 |  -0.0010 | -0.0010 | 0.0003 |   -0.0020 |   -0.0005 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x8         | 199 |   0.0009 |  0.0009 | 0.0003 |    0.0004 |    0.0016 |
+| B-volatility_tail-R0.3  | gold_rub | tail_x9         | 199 |  -0.0002 | -0.0001 | 0.0004 |   -0.0007 |    0.0008 |
+| B-volatility_tail-R0.3  | mcftr    | scale_intercept | 199 |  -4.4506 | -4.4836 | 0.0657 |   -4.6134 |   -4.3905 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x1        | 199 |   0.0876 |  0.0829 | 0.0094 |    0.0600 |    0.0938 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x2        | 199 |   0.0143 |  0.0135 | 0.0045 |   -0.0023 |    0.0243 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x3        | 199 |   0.1457 |  0.1403 | 0.0139 |    0.1117 |    0.1619 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x4        | 199 |   0.0534 |  0.0508 | 0.0096 |    0.0220 |    0.0718 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x5        | 199 |  -0.0215 | -0.0222 | 0.0095 |   -0.0452 |   -0.0044 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x6        | 199 |   0.0301 |  0.0303 | 0.0046 |    0.0186 |    0.0422 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x7        | 199 |   0.0330 |  0.0329 | 0.0054 |    0.0191 |    0.0518 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x8        | 199 |   0.0426 |  0.0407 | 0.0093 |    0.0212 |    0.0604 |
+| B-volatility_tail-R0.3  | mcftr    | scale_x9        | 199 |   0.0642 |  0.0643 | 0.0156 |    0.0292 |    0.1019 |
+| B-volatility_tail-R0.3  | mcftr    | skew_intercept  | 199 |  -0.1789 | -0.1719 | 0.0240 |   -0.2355 |   -0.1184 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x1         | 199 |   0.0038 |  0.0034 | 0.0111 |   -0.0221 |    0.0224 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x2         | 199 |   0.0077 |  0.0039 | 0.0097 |   -0.0329 |    0.0152 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x3         | 199 |  -0.0061 | -0.0037 | 0.0096 |   -0.0206 |    0.0173 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x4         | 199 |   0.0202 |  0.0154 | 0.0128 |   -0.0122 |    0.0344 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x5         | 199 |   0.0096 |  0.0088 | 0.0062 |   -0.0148 |    0.0209 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x6         | 199 |  -0.0200 | -0.0272 | 0.0163 |   -0.0515 |   -0.0019 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x7         | 199 |  -0.0069 | -0.0114 | 0.0122 |   -0.0473 |    0.0046 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x8         | 199 |   0.0300 |  0.0263 | 0.0144 |   -0.0024 |    0.0508 |
+| B-volatility_tail-R0.3  | mcftr    | skew_x9         | 199 |  -0.0222 | -0.0248 | 0.0133 |   -0.0622 |   -0.0067 |
+| B-volatility_tail-R0.3  | mcftr    | tail_intercept  | 199 |   5.9862 |  5.9873 | 0.0032 |    5.9828 |    5.9932 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x1         | 199 |  -0.0031 | -0.0028 | 0.0009 |   -0.0051 |   -0.0010 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x2         | 199 |  -0.0020 | -0.0016 | 0.0010 |   -0.0041 |    0.0005 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x3         | 199 |  -0.0028 | -0.0028 | 0.0009 |   -0.0046 |   -0.0008 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x4         | 199 |  -0.0027 | -0.0025 | 0.0008 |   -0.0048 |   -0.0010 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x5         | 199 |  -0.0008 | -0.0002 | 0.0012 |   -0.0021 |    0.0026 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x6         | 199 |  -0.0005 | -0.0006 | 0.0007 |   -0.0025 |    0.0004 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x7         | 199 |   0.0000 | -0.0006 | 0.0013 |   -0.0039 |    0.0008 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x8         | 199 |  -0.0009 | -0.0006 | 0.0008 |   -0.0019 |    0.0012 |
+| B-volatility_tail-R0.3  | mcftr    | tail_x9         | 199 |  -0.0012 | -0.0013 | 0.0012 |   -0.0031 |    0.0009 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_intercept | 199 |  -5.9435 | -5.9429 | 0.1034 |   -6.0820 |   -5.4815 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x1        | 199 |   0.1035 |  0.1049 | 0.0290 |    0.0456 |    0.1614 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x2        | 199 |  -0.0072 | -0.0076 | 0.0135 |   -0.0403 |    0.0226 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x3        | 199 |   0.1786 |  0.1665 | 0.0374 |    0.1039 |    0.2099 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x4        | 199 |   0.0374 |  0.0447 | 0.0289 |    0.0036 |    0.1016 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x5        | 199 |  -0.0417 | -0.0371 | 0.0149 |   -0.0627 |    0.0301 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x6        | 199 |  -0.0648 | -0.0566 | 0.0229 |   -0.0893 |    0.0017 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x7        | 199 |   0.0409 |  0.0449 | 0.0315 |    0.0014 |    0.1116 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x8        | 199 |   0.0962 |  0.0947 | 0.0141 |    0.0519 |    0.1250 |
+| B-volatility_tail-R0.3  | rgb_itr  | scale_x9        | 199 |   0.0086 |  0.0027 | 0.0186 |   -0.0437 |    0.0352 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_intercept  | 199 |  -0.1531 | -0.1522 | 0.0284 |   -0.2702 |   -0.0879 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x1         | 199 |   0.0202 |  0.0193 | 0.0072 |   -0.0076 |    0.0356 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x2         | 199 |   0.0091 |  0.0100 | 0.0069 |   -0.0042 |    0.0397 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x3         | 199 |   0.0122 |  0.0078 | 0.0125 |   -0.0174 |    0.0460 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x4         | 199 |   0.0247 |  0.0225 | 0.0096 |   -0.0107 |    0.0405 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x5         | 199 |  -0.0028 | -0.0023 | 0.0132 |   -0.0266 |    0.0326 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x6         | 199 |   0.0139 |  0.0145 | 0.0075 |   -0.0188 |    0.0337 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x7         | 199 |   0.0051 |  0.0014 | 0.0201 |   -0.0459 |    0.0393 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x8         | 199 |  -0.0025 | -0.0028 | 0.0116 |   -0.0278 |    0.0418 |
+| B-volatility_tail-R0.3  | rgb_itr  | skew_x9         | 199 |   0.0163 |  0.0166 | 0.0174 |   -0.0324 |    0.0570 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_intercept  | 199 |   5.9613 |  5.3461 | 1.6293 |   -0.2550 |    5.9865 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x1         | 199 |  -0.0047 | -0.0035 | 0.0056 |   -0.0114 |    0.0502 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x2         | 199 |  -0.0036 | -0.0039 | 0.0054 |   -0.0479 |   -0.0006 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x3         | 199 |  -0.0042 | -0.0022 | 0.0112 |   -0.0130 |    0.0867 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x4         | 199 |  -0.0042 | -0.0039 | 0.0029 |   -0.0205 |    0.0104 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x5         | 199 |  -0.0017 | -0.0016 | 0.0034 |   -0.0378 |    0.0032 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x6         | 199 |   0.0039 |  0.0049 | 0.0045 |   -0.0028 |    0.0375 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x7         | 199 |   0.0012 |  0.0028 | 0.0065 |   -0.0006 |    0.0491 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x8         | 199 |  -0.0029 | -0.0028 | 0.0036 |   -0.0194 |    0.0260 |
+| B-volatility_tail-R0.3  | rgb_itr  | tail_x9         | 199 |  -0.0016 | -0.0003 | 0.0027 |   -0.0093 |    0.0050 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_intercept | 199 |  -4.8015 | -4.8562 | 0.0932 |   -5.0237 |   -4.7668 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x1        | 199 |   0.0459 |  0.0416 | 0.0088 |    0.0256 |    0.0502 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x2        | 199 |   0.0327 |  0.0287 | 0.0089 |    0.0128 |    0.0412 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x3        | 199 |   0.0498 |  0.0451 | 0.0094 |    0.0272 |    0.0555 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x4        | 199 |   0.0394 |  0.0343 | 0.0098 |    0.0165 |    0.0441 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x5        | 199 |   0.0176 |  0.0108 | 0.0125 |   -0.0148 |    0.0267 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x6        | 199 |   0.0270 |  0.0296 | 0.0077 |    0.0174 |    0.0400 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x7        | 199 |   0.0283 |  0.0297 | 0.0064 |    0.0221 |    0.0483 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x8        | 199 |  -0.0316 | -0.0348 | 0.0072 |   -0.0451 |   -0.0252 |
+| B-volatility_tail-R3.0  | cny_rub  | scale_x9        | 199 |  -0.0037 | -0.0058 | 0.0055 |   -0.0152 |    0.0032 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_intercept  | 199 |   0.0689 |  0.0589 | 0.0311 |    0.0077 |    0.1105 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x1         | 199 |   0.0038 |  0.0039 | 0.0011 |    0.0009 |    0.0090 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x2         | 199 |  -0.0000 |  0.0006 | 0.0018 |   -0.0030 |    0.0044 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x3         | 199 |   0.0036 |  0.0029 | 0.0020 |   -0.0021 |    0.0055 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x4         | 199 |   0.0032 |  0.0042 | 0.0020 |    0.0013 |    0.0104 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x5         | 199 |  -0.0031 | -0.0025 | 0.0020 |   -0.0066 |    0.0018 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x6         | 199 |  -0.0031 | -0.0045 | 0.0024 |   -0.0105 |   -0.0012 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x7         | 199 |  -0.0015 | -0.0018 | 0.0021 |   -0.0077 |    0.0008 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x8         | 199 |  -0.0011 | -0.0001 | 0.0028 |   -0.0066 |    0.0061 |
+| B-volatility_tail-R3.0  | cny_rub  | skew_x9         | 199 |   0.0056 |  0.0047 | 0.0052 |   -0.0041 |    0.0117 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_intercept  | 199 |   5.9842 |  5.9847 | 0.0033 |    5.9779 |    5.9910 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x1         | 199 |  -0.0006 | -0.0006 | 0.0002 |   -0.0013 |   -0.0002 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x2         | 199 |  -0.0003 | -0.0003 | 0.0002 |   -0.0010 |    0.0001 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x3         | 199 |  -0.0007 | -0.0007 | 0.0002 |   -0.0014 |   -0.0003 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x4         | 199 |  -0.0004 | -0.0004 | 0.0002 |   -0.0010 |   -0.0001 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x5         | 199 |  -0.0000 | -0.0000 | 0.0002 |   -0.0005 |    0.0004 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x6         | 199 |  -0.0003 | -0.0004 | 0.0002 |   -0.0010 |    0.0000 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x7         | 199 |  -0.0002 | -0.0002 | 0.0002 |   -0.0010 |    0.0001 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x8         | 199 |   0.0003 |  0.0004 | 0.0002 |    0.0001 |    0.0011 |
+| B-volatility_tail-R3.0  | cny_rub  | tail_x9         | 199 |   0.0002 |  0.0001 | 0.0002 |   -0.0001 |    0.0005 |
+| B-volatility_tail-R3.0  | gold_rub | scale_intercept | 199 |  -4.5088 | -4.5330 | 0.0599 |   -4.6332 |   -4.3810 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x1        | 199 |   0.0383 |  0.0371 | 0.0076 |    0.0248 |    0.0465 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x2        | 199 |   0.0260 |  0.0267 | 0.0060 |    0.0178 |    0.0397 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x3        | 199 |   0.0414 |  0.0398 | 0.0072 |    0.0274 |    0.0494 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x4        | 199 |   0.0318 |  0.0297 | 0.0085 |    0.0151 |    0.0401 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x5        | 199 |   0.0129 |  0.0143 | 0.0044 |    0.0077 |    0.0282 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x6        | 199 |   0.0092 |  0.0070 | 0.0061 |   -0.0053 |    0.0133 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x7        | 199 |   0.0024 |  0.0012 | 0.0047 |   -0.0134 |    0.0095 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x8        | 199 |  -0.0123 | -0.0117 | 0.0038 |   -0.0173 |   -0.0041 |
+| B-volatility_tail-R3.0  | gold_rub | scale_x9        | 199 |  -0.0014 | -0.0075 | 0.0107 |   -0.0342 |    0.0003 |
+| B-volatility_tail-R3.0  | gold_rub | skew_intercept  | 199 |   0.0363 |  0.0278 | 0.0214 |   -0.0368 |    0.0556 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x1         | 199 |   0.0003 |  0.0006 | 0.0021 |   -0.0052 |    0.0063 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x2         | 199 |  -0.0023 | -0.0034 | 0.0032 |   -0.0109 |    0.0017 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x3         | 199 |  -0.0000 |  0.0003 | 0.0014 |   -0.0032 |    0.0032 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x4         | 199 |   0.0004 |  0.0003 | 0.0020 |   -0.0056 |    0.0045 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x5         | 199 |  -0.0054 | -0.0065 | 0.0041 |   -0.0150 |   -0.0004 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x6         | 199 |   0.0055 |  0.0055 | 0.0012 |    0.0029 |    0.0078 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x7         | 199 |   0.0061 |  0.0066 | 0.0018 |    0.0005 |    0.0136 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x8         | 199 |  -0.0027 | -0.0034 | 0.0019 |   -0.0075 |    0.0014 |
+| B-volatility_tail-R3.0  | gold_rub | skew_x9         | 199 |   0.0043 |  0.0042 | 0.0020 |   -0.0003 |    0.0109 |
+| B-volatility_tail-R3.0  | gold_rub | tail_intercept  | 199 |   5.9899 |  5.7233 | 1.0306 |    1.3645 |    5.9936 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x1         | 199 |  -0.0003 | -0.0001 | 0.0004 |   -0.0006 |    0.0020 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x2         | 199 |  -0.0001 |  0.0000 | 0.0003 |   -0.0003 |    0.0016 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x3         | 199 |  -0.0003 | -0.0002 | 0.0004 |   -0.0007 |    0.0020 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x4         | 199 |  -0.0001 |  0.0000 | 0.0004 |   -0.0004 |    0.0018 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x5         | 199 |   0.0001 |  0.0001 | 0.0002 |   -0.0000 |    0.0011 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x6         | 199 |  -0.0002 | -0.0002 | 0.0001 |   -0.0003 |    0.0001 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x7         | 199 |  -0.0001 | -0.0001 | 0.0000 |   -0.0003 |   -0.0001 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x8         | 199 |   0.0002 |  0.0001 | 0.0001 |   -0.0005 |    0.0003 |
+| B-volatility_tail-R3.0  | gold_rub | tail_x9         | 199 |  -0.0001 | -0.0001 | 0.0001 |   -0.0003 |    0.0001 |
+| B-volatility_tail-R3.0  | mcftr    | scale_intercept | 199 |  -4.4566 | -4.4854 | 0.0643 |   -4.6120 |   -4.4086 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x1        | 199 |   0.0389 |  0.0376 | 0.0033 |    0.0299 |    0.0425 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x2        | 199 |   0.0214 |  0.0217 | 0.0029 |    0.0149 |    0.0272 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x3        | 199 |   0.0484 |  0.0473 | 0.0039 |    0.0385 |    0.0534 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x4        | 199 |   0.0328 |  0.0318 | 0.0040 |    0.0231 |    0.0373 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x5        | 199 |   0.0087 |  0.0095 | 0.0033 |    0.0003 |    0.0170 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x6        | 199 |  -0.0067 | -0.0058 | 0.0037 |   -0.0126 |    0.0011 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x7        | 199 |  -0.0001 | -0.0004 | 0.0042 |   -0.0126 |    0.0060 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x8        | 199 |   0.0195 |  0.0204 | 0.0039 |    0.0146 |    0.0261 |
+| B-volatility_tail-R3.0  | mcftr    | scale_x9        | 199 |   0.0246 |  0.0236 | 0.0063 |    0.0104 |    0.0340 |
+| B-volatility_tail-R3.0  | mcftr    | skew_intercept  | 199 |  -0.1427 | -0.1407 | 0.0144 |   -0.2022 |   -0.1113 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x1         | 199 |   0.0060 |  0.0052 | 0.0033 |   -0.0015 |    0.0098 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x2         | 199 |   0.0047 |  0.0035 | 0.0032 |   -0.0030 |    0.0071 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x3         | 199 |   0.0055 |  0.0054 | 0.0033 |   -0.0006 |    0.0109 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x4         | 199 |   0.0067 |  0.0060 | 0.0028 |   -0.0000 |    0.0098 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x5         | 199 |   0.0034 |  0.0023 | 0.0027 |   -0.0045 |    0.0076 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x6         | 199 |  -0.0052 | -0.0056 | 0.0025 |   -0.0152 |   -0.0019 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x7         | 199 |  -0.0016 | -0.0014 | 0.0027 |   -0.0124 |    0.0033 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x8         | 199 |   0.0071 |  0.0068 | 0.0020 |    0.0031 |    0.0126 |
+| B-volatility_tail-R3.0  | mcftr    | skew_x9         | 199 |  -0.0008 | -0.0015 | 0.0031 |   -0.0106 |    0.0034 |
+| B-volatility_tail-R3.0  | mcftr    | tail_intercept  | 199 |   5.9885 |  5.9883 | 0.0027 |    5.9833 |    5.9930 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x1         | 199 |  -0.0005 | -0.0006 | 0.0002 |   -0.0015 |   -0.0002 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x2         | 199 |  -0.0003 | -0.0003 | 0.0002 |   -0.0010 |    0.0000 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x3         | 199 |  -0.0005 | -0.0007 | 0.0002 |   -0.0017 |   -0.0002 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x4         | 199 |  -0.0004 | -0.0004 | 0.0002 |   -0.0012 |   -0.0001 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x5         | 199 |  -0.0001 |  0.0000 | 0.0002 |   -0.0005 |    0.0004 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x6         | 199 |   0.0000 | -0.0000 | 0.0001 |   -0.0003 |    0.0003 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x7         | 199 |   0.0000 | -0.0001 | 0.0002 |   -0.0004 |    0.0003 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x8         | 199 |  -0.0003 | -0.0002 | 0.0001 |   -0.0008 |    0.0001 |
+| B-volatility_tail-R3.0  | mcftr    | tail_x9         | 199 |  -0.0002 | -0.0003 | 0.0002 |   -0.0010 |    0.0002 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_intercept | 197 |  -5.9406 | -5.9225 | 0.1325 |   -6.0677 |   -4.9354 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x1        | 197 |   0.0427 |  0.0424 | 0.0089 |    0.0118 |    0.0545 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x2        | 197 |   0.0146 |  0.0155 | 0.0050 |    0.0051 |    0.0272 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x3        | 197 |   0.0604 |  0.0567 | 0.0123 |    0.0140 |    0.0702 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x4        | 197 |   0.0349 |  0.0351 | 0.0102 |    0.0057 |    0.0496 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x5        | 197 |  -0.0007 | -0.0001 | 0.0064 |   -0.0126 |    0.0116 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x6        | 197 |  -0.0337 | -0.0315 | 0.0090 |   -0.0440 |   -0.0022 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x7        | 197 |   0.0022 |  0.0026 | 0.0101 |   -0.0141 |    0.0217 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x8        | 197 |   0.0384 |  0.0380 | 0.0080 |    0.0052 |    0.0496 |
+| B-volatility_tail-R3.0  | rgb_itr  | scale_x9        | 197 |   0.0037 |  0.0016 | 0.0077 |   -0.0157 |    0.0153 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_intercept  | 197 |  -0.1299 | -0.1311 | 0.0327 |   -0.2286 |   -0.0703 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x1         | 197 |   0.0103 |  0.0100 | 0.0023 |    0.0022 |    0.0158 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x2         | 197 |   0.0085 |  0.0086 | 0.0019 |    0.0008 |    0.0159 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x3         | 197 |   0.0105 |  0.0098 | 0.0036 |    0.0018 |    0.0187 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x4         | 197 |   0.0105 |  0.0100 | 0.0024 |    0.0027 |    0.0153 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x5         | 197 |   0.0051 |  0.0052 | 0.0035 |   -0.0030 |    0.0159 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x6         | 197 |  -0.0014 | -0.0027 | 0.0036 |   -0.0168 |    0.0041 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x7         | 197 |  -0.0034 | -0.0032 | 0.0053 |   -0.0188 |    0.0058 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x8         | 197 |   0.0042 |  0.0046 | 0.0022 |   -0.0033 |    0.0130 |
+| B-volatility_tail-R3.0  | rgb_itr  | skew_x9         | 197 |   0.0041 |  0.0045 | 0.0028 |   -0.0020 |    0.0105 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_intercept  | 197 |   5.9746 |  5.2936 | 1.5934 |   -0.4638 |    5.9881 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x1         | 197 |  -0.0010 | -0.0006 | 0.0030 |   -0.0021 |    0.0266 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x2         | 197 |  -0.0008 | -0.0008 | 0.0009 |   -0.0079 |    0.0050 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x3         | 197 |  -0.0011 | -0.0006 | 0.0035 |   -0.0022 |    0.0249 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x4         | 197 |  -0.0008 | -0.0006 | 0.0019 |   -0.0020 |    0.0148 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x5         | 197 |  -0.0005 | -0.0005 | 0.0010 |   -0.0106 |    0.0026 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x6         | 197 |   0.0010 |  0.0007 | 0.0018 |   -0.0150 |    0.0020 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x7         | 197 |   0.0004 |  0.0005 | 0.0009 |   -0.0026 |    0.0088 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x8         | 197 |  -0.0007 | -0.0003 | 0.0031 |   -0.0018 |    0.0231 |
+| B-volatility_tail-R3.0  | rgb_itr  | tail_x9         | 197 |  -0.0003 | -0.0000 | 0.0008 |   -0.0039 |    0.0052 |
 
-Across the 12 B-volatility candidate cells at H5, the unweighted mean relative CRPS improvement is approximately 3.65%; across the 12 B-volatility-tail cells it is approximately 3.96%. Both families have positive means in all 12 cells, and 6/12 intervals exclude zero in each family.
+## 5. Conceptual diagnosis and evidence limits
 
-At H20, the corresponding means are approximately 2.22% and 3.32%; 8/12 volatility-only and 9/12 volatility-tail cells have positive means, but no volatility-only interval and only one volatility-tail interval excludes zero.
+- A varies conditional scale but holds standardized skewness and tail thickness constant within each fitted origin. The model cannot express time-varying standardized shape. Current persisted scores cannot establish whether this restriction caused the forecast failure because realized outcomes and forecast quantile values were not stored.
+- B tail-feature ablation tests the incremental value of the tail/asymmetry feature group over volatility-only on common converged origins. Coefficient stability is summarized, but this is not feature-level attribution.
+- Individual feature predictive information is not identified: the run did not persist per-origin feature matrices or a feature-to-future-target diagnostic panel. Do not infer it from fitted coefficients alone.
+- q05/q50/q95 pinball losses, PIT and tail hits support aggregate marginal diagnostics. Missing realized outcomes and predicted quantile values prevent direct location/scale/shape error decomposition.
+- Horizon-aggregated scores cannot isolate daily recursive-state transition errors or simulated-path residual dependence.
 
-The volatility-tail family has lower average convergence: approximately 29.8% versus 37.5% for volatility-only. The apparent H20 CRPS difference is therefore not sufficient evidence that the extra tail features add predictive value. A fair comparison requires common-origin, converged-fit diagnostics and the per-origin paired loss differences.
+## 6. Significance and effective support
 
-### 2.4 Absolute calibration and baseline context
+Paired moving-block inference reports temporal dependence, approximate effective sample size, uncertainty and detectable-effect scale. Statistical significance, practical improvement, absolute calibration and convergence remain separate gates. H5/H20 are not independent replications.
 
-The absolute-calibration table contains:
-- A/B: 64 candidate × series × horizon cells, 0 absolutely passing, 21 rejected and 43 unresolved;
-- MBB: 8 cells, 4 absolutely passing and 4 unresolved.
+## 7. Data boundary and next step
 
-Thus no A/B candidate has demonstrated acceptable absolute marginal calibration. This is separate from relative CRPS: a candidate can score better than MBB on average while still having an invalid predictive distribution.
+- Inputs: candidate_ledger.csv, origin_scores.csv and run_manifest.json from the exact first-WF run. No raw market data is loaded.
+- The script writes only this Markdown report. Machine-readable input files remain local and are not committed.
+- Missing feature/forecast telemetry is recorded as a limitation, not replaced with proxies. Any added instrumentation for a future run requires separate approval.
+- No data, candidate, threshold, model or methodology changes are made by this audit.
 
-MBB is not universally calibrated either, but it passes in half of the reported cells. It is not defensible to dismiss A/B failure as merely a weak baseline.
+## 8. Fine-tuning readiness
 
-### 2.5 PBO
-
-All eight series × horizon PBO cells report zero valid splits and zero eligible candidates. The runner filters PBO candidates using the 95% convergence requirement. With the observed convergence rates, PBO is unavailable by design. This is **INSUFFICIENT_SUPPORT**, not evidence that PBO is high or low.
-
-## 3. Preliminary conceptual diagnosis
-
-These are evidence-ranked hypotheses, not final root-cause findings.
-
-### 3.1 A: conditional scale with static standardized shape
-
-A-EGARCH changes conditional variance through an EGARCH recursion, while skewness and tail thickness of standardized innovations are fitted as constant parameters for the entire expanding history.
-
-This is a structural restriction. The EDA establishes heavy tails and series-specific asymmetry, while the regimes/tails synthesis reports that near-term tail frequencies rise materially with volatility state. Those descriptive findings do not by themselves prove that standardized innovation shape changes predictably after conditioning on scale. However, A cannot represent such shape changes if they exist.
-
-The Stage 3A prequential scale-versus-shape comparison is relevant but heterogeneous:
-- conditional shape did not improve CRPS for CNY/RUB (mean improvement negative);
-- Gold, IMOEX and MCFTR effects were positive but uncertainty intervals crossed zero;
-- RGBI and RGBITR showed positive CRPS differences with intervals above zero across the reported block-length sensitivities.
-
-This is not a universal conditional-shape signal. It is concentrated in the bond-index series in that experiment. Test 2 includes RGBITR but not RGBI; its positive RGBITR relative CRPS effects do not survive Test 2's 32-comparison Holm family and its absolute calibration gate rejects the H20 candidate cell. Stage 3A and Test 2 use different conditional-shape constructions, so they are related evidence, not direct replications.
-
-### 3.2 B: linear distributional mapping and weak identification
-
-B linearly maps standardized historical features to conditional scale, skewness and tail thickness. It has 5 volatility features or 9 volatility-plus-tail features, with separate coefficient blocks for all three distribution parameters.
-
-This design can fail for at least three conceptually distinct reasons:
-1. the features contain little stable incremental information about the next return distribution;
-2. the relationship exists but is nonlinear, interaction-dependent or unstable across eras;
-3. the parameters are weakly identified and compensate for one another, especially skewness and tail thickness.
-
-The current aggregate report cannot distinguish these. The lower convergence of the volatility-tail family is a warning about the extra shape parameterization/features, but is not proof of collinearity or non-identifiability. Candidate parameter trajectories, optimizer messages, likelihood profiles and common-origin score comparisons are needed.
-
-### 3.3 Conditional path dynamics versus MBB
-
-Both A and B simulate daily innovations from fitted marginal distributions and update their own model states. The MBB baseline resamples historical blocks and therefore retains empirical within-block path structure. The EDA finds stronger persistence in absolute returns than signed returns, so a conditional scale model has a plausible target; nevertheless, a model that correctly estimates marginal scale/shape may still lose if its recursive path dynamics or residual dependence are misspecified.
-
-The current report does not include residual serial-dependence diagnostics for standardized innovations, forecast-state transition errors or path-level comparisons. This remains an open explanation, not a confirmed cause.
-
-## 4. Why significance is absent: what can and cannot be said now
-
-The report demonstrates that raw evidence is not enough:
-- H5 has some nominally positive effects, but the best raw p-value is still far above the first-step Holm threshold of 0.05/32 ≈ 0.00156.
-- H20 has only one interval excluding zero, and its smallest raw p-value is also far above 0.00156.
-- Calibration gates fail or remain unresolved independently of comparative CRPS.
-
-The current evidence therefore supports a **multiplicity-limited result**, but it does not yet establish that multiplicity is the only reason. The paired loss-difference distributions, temporal clustering, effective support and bootstrap power curve are unavailable without `origin_scores.csv`. No valid minimum detectable effect or power estimate is reported at this stage.
-
-## 5. Confirmed reporting / evidence limitations
-
-1. The report's top-level status still says “implementation run required” even though it contains the completed run's numerical results. The report generator in `test2.py` hardcodes that stale status string. This is a confirmed report-provenance defect; no source correction is made as part of this evidence review.
-2. `fit_coverage` is actually score-record coverage. `converged_share` is the actual convergence metric. The distinction must be preserved in interpretation.
-3. Forecast records store CRPS, randomized PIT, q05/q50/q95 pinball losses and tail-hit flags, but do not store the realized return or predicted q05/q50/q95 values. This limits direct decomposition of forecast location/scale/shape errors and state-conditioned analysis from the committed score output alone.
-4. The ledger records optimizer success and message, but not iterations, function/gradient evaluations, final objective, gradient norm or bound diagnostics. Exact optimizer root causes cannot be reconstructed from the compact report.
-
-## 6. Required local artifacts to continue
-
-Please provide these three files from the exact output directory matching the run signature above:
-- `candidate_ledger.csv`;
-- `origin_scores.csv`;
-- `run_manifest.json`.
-
-These are sufficient for the next analysis pass:
-- candidate/series/origin convergence and warning-message census;
-- parameter distribution, boundary and failure clustering;
-- warning-fit versus converged-fit score sensitivity;
-- per-origin paired CRPS and quantile-loss dependence diagnostics;
-- block-length sensitivity and empirical power / detectable-effect analysis;
-- PIT and tail-hit temporal clustering.
-
-The origin checkpoint JSON files are not needed initially if the two CSV files are complete. Do not provide raw market data. Do not commit these local runtime files to Git.
-
-After reviewing these files, any remaining missing telemetry or forecast-state diagnostics will be specified narrowly. Instrumentation or source changes require a separate explicit approval and must preserve the frozen objective, starts, optimizer, bounds, tolerances, seeds, candidate registry and acceptance gates.
-
-## 7. Current audit status
-
-| Workstream | Status | Reason |
-|---|---|---|
-| Aggregate evidence and run-level fit census | PARTIAL | Report contains totals and cell summaries |
-| Exact optimizer failure causes | UNRESOLVED | Candidate ledger and optimizer telemetry missing |
-| Score contamination sensitivity | UNRESOLVED | Per-origin score/fit join missing |
-| Conceptual A/B restrictions | PARTIAL | Source and EDA support hypotheses, not root-cause attribution |
-| Feature incremental information | UNRESOLVED | Requires origin-level features / score analysis |
-| Forecast error decomposition | PARTIAL | Quantile losses, PIT and hit rates exist; predicted quantiles/realizations are not persisted |
-| Statistical significance and power | PARTIAL | Aggregate p-values and intervals available; per-origin dependence and power analysis missing |
-| Fine-tuning proposal | NOT READY | Must follow evidence-level diagnosis |
-
-**No fine-tuning is authorized by this partial report.** The next step is to complete the artifact-level audit, then propose one bounded fine-tuning cycle with explicit evidence and acceptance criteria.
+Fine-tuning proposals must map to findings above, state expected forecast impact and reference tests, and remain within one bounded cycle before the planned second WF.
+Roadmap: first WF → comprehensive audit → one bounded fine-tuning cycle → second WF → GO / DEAD / UNRESOLVED.
