@@ -64,13 +64,13 @@ class TestFullTest2Audit(unittest.TestCase):
             relative = "src/generative_agent/research/test2.py"
             source = root/relative
             source.parent.mkdir(parents=True)
-            source.write_text("historical source\\n", encoding="utf-8")
+            source.write_text("historical source\n", encoding="utf-8")
             subprocess.run(["git", "add", relative], cwd=root, check=True)
             subprocess.run(["git", "commit", "-m", "historical source"],
                            cwd=root, check=True, capture_output=True)
             # Simulate the original manifest hashing a Windows CRLF worktree.
-            expected = hashlib.sha256(b"historical source\\r\\n").hexdigest()
-            source.write_text("current corrected source\\n", encoding="utf-8")
+            expected = hashlib.sha256(b"historical source\r\n").hexdigest()
+            source.write_text("current corrected source\n", encoding="utf-8")
             recorded = {str(source): expected}
             signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
             result = _verify_manifest_hashes(root, {"input_hashes": recorded, "signature": signature})
@@ -93,12 +93,12 @@ class TestFullTest2Audit(unittest.TestCase):
             relative = "data/immutable.csv"
             target = root/relative
             target.parent.mkdir(parents=True)
-            target.write_text("historical data\\n", encoding="utf-8")
+            target.write_text("historical data\n", encoding="utf-8")
             subprocess.run(["git", "add", relative], cwd=root, check=True)
             subprocess.run(["git", "commit", "-m", "historical data"],
                            cwd=root, check=True, capture_output=True)
             expected = hashlib.sha256(target.read_bytes()).hexdigest()
-            target.write_text("modified data\\n", encoding="utf-8")
+            target.write_text("modified data\n", encoding="utf-8")
             recorded = {str(target): expected}
             signature = hashlib.sha256(json.dumps(recorded, sort_keys=True).encode()).hexdigest()
             with self.assertRaisesRegex(ValueError, "Frozen provenance mismatch"):
