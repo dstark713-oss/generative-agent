@@ -95,7 +95,7 @@ def block_inference(values: np.ndarray, origins: np.ndarray | None = None,
     return result
 
 
-def _md(frame: pd.DataFrame, max_rows: int = 1000) -> str:
+def _md(frame: pd.DataFrame, max_rows: int = 2000) -> str:
     return frame.head(max_rows).to_markdown(index=False, floatfmt=".5g") if frame is not None and not frame.empty else "No supported rows."
 
 
