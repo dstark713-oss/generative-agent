@@ -7,6 +7,7 @@ import pandas as pd
 
 KEYS = ["origin", "series", "candidate"]
 N_FAMILY = 32
+EXPECTED_RUN_SIGNATURE = "f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289"
 
 def require_columns(frame, required, label):
     missing = sorted(set(required) - set(frame.columns))
@@ -149,6 +150,8 @@ def build_report(run_dir: Path, output: Path, reps=2000):
         "q05_loss","q50_loss","q95_loss","pit","q05_hit","q95_hit"},"origin_scores")
     if ledger.duplicated(KEYS).any(): raise ValueError("Duplicate origin × series × candidate fit rows")
     if not manifest.get("signature"): raise ValueError("Missing run signature in manifest")
+    if manifest["signature"] != EXPECTED_RUN_SIGNATURE:
+        raise ValueError("Run signature does not match the frozen first Test 2A WF; refusing to audit a different run")
     total=len(ledger); conv=int(ledger.converged.fillna(False).astype(bool).sum())
     statuses=ledger.status.value_counts(dropna=False)
     messages=ledger.loc[~ledger.converged.fillna(False).astype(bool),"message"].fillna("<missing>").astype(str).value_counts().head(15)
