@@ -8,6 +8,7 @@ import pandas as pd
 
 from scripts.research.run_test2_audit import (
     block_inference, build_report, holm_adjust, _implementation_checks,
+    _bootstrap_block_means, _sample_blocks,
 )
 
 
@@ -20,6 +21,18 @@ class TestFullTest2Audit(unittest.TestCase):
         self.assertAlmostEqual(adjusted[3], 0.09)
         # Missing registered tests count as p=1 in the family size.
         self.assertAlmostEqual(holm_adjust([0.01, 0.02], family_size=4)[0], 0.04)
+
+
+    def test_vectorized_block_bootstrap_preserves_scalar_rng_sequence(self):
+        x = np.array([0.2, np.nan, -0.1, 0.4, 0.7, 0.3, np.nan, -0.2, 0.1])
+        scalar_rng = np.random.default_rng(20261231)
+        expected = np.asarray([
+            np.nanmean(_sample_blocks(x, 4, scalar_rng)) for _ in range(250)
+        ])
+        vector_rng = np.random.default_rng(20261231)
+        actual = _bootstrap_block_means(x, 4, 250, vector_rng)
+        self.assertTrue(np.array_equal(expected, actual))
+        self.assertEqual(scalar_rng.bit_generator.state, vector_rng.bit_generator.state)
 
     def test_calendar_bootstrap_preserves_gaps_and_is_deterministic(self):
         values = np.linspace(0.1, 1.0, 80) + np.sin(np.arange(80))*0.1
