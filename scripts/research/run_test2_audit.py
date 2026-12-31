@@ -460,6 +460,14 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
             p = design.shape[1]
             ridge = float(params.get("ridge", 0.0))
             objective = lambda theta: float(regression_nll(design, target, theta, ridge, p))
+            eta_n = np.clip(design @ x[2*p:3*p], -8.0, 8.0)
+            nu_bug = 2.1 + eta_n + np.log1p(np.exp(-np.abs(eta_n)))
+            nu_correct = 2.1 + np.logaddexp(0.0, eta_n)
+            nu_diagnostics = {"nu_bug_min": float(np.min(nu_bug)),
+                "nu_bug_median": float(np.median(nu_bug)), "nu_bug_max": float(np.max(nu_bug)),
+                "nu_bug_below_2_share": float(np.mean(nu_bug <= 2.0)),
+                "nu_bug_nonpositive_share": float(np.mean(nu_bug <= 0.0)),
+                "nu_correct_min": float(np.min(nu_correct))}
             bounds = None
         try:
             f0 = float(objective(x))
@@ -493,7 +501,8 @@ def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
                 "projected_gradient_norm": float(np.linalg.norm(projected)),
                 "active_bounds": active, "hessian_sample": is_sample,
                 "hessian_min_eigenvalue": eig_min, "hessian_max_eigenvalue": eig_max,
-                "hessian_abs_condition": hess_cond, "negative_curvature_directions": negative})
+                "hessian_abs_condition": hess_cond, "negative_curvature_directions": negative,
+                **(nu_diagnostics if not candidate.startswith("A-") else {})})
         except Exception as exc:
             rows.append({"origin": int(r.origin), "series": r.series, "candidate": candidate,
                 "converged": bool(r.converged), "objective_at_saved_parameters": None,
@@ -523,11 +532,16 @@ def _implementation_checks(root: Path) -> pd.DataFrame:
         ("regression_parameters", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
         ("regression_step", "nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en)))"),
     ]
-    return pd.DataFrame([{
-        "component": name, "check": "softplus parameterization",
-        "status": "CONFIRMED DEFECT" if pattern in source else "pattern not present",
-        "evidence": pattern if pattern in source else "manual source review required"
-    } for name, pattern in patterns])
+    rows = []
+    for name, pattern in patterns:
+        start = source.find("def "+name+"(")
+        end = source.find("\ndef ", start+5) if start >= 0 else -1
+        body = source[start:end if end >= 0 else len(source)] if start >= 0 else ""
+        present = pattern in body
+        rows.append({"component": name, "check": "softplus parameterization",
+                     "status": "CONFIRMED DEFECT" if present else "pattern not present",
+                     "evidence": pattern if present else "manual source review required"})
+    return pd.DataFrame(rows)
 
 
 def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, Any]:
