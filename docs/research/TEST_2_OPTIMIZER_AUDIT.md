@@ -296,11 +296,17 @@ The ledger and manifest are sufficient to begin the fit census, but not necessar
 
 ## 10. Reproducible machine-artifact audit runner
 
-Do not inspect or paste large CSV/JSON contents into the research discussion. Use the committed runner to process the exact local run directory and write one human-readable report under docs:
+Do not inspect or paste large CSV/JSON contents into the research discussion. The runner defaults to the exact first-WF artifact directory derived from the frozen run signature:
+
+`data/processed/test2/f8449739b4a1cf71/`
+
+Run it from the repository root; no path argument or manual directory search is needed:
 
 ```powershell
-python scripts/research/run_test2_audit.py --run-dir data/processed/test2/<run-signature-prefix>
+python scripts/research/run_test2_audit.py
 ```
+
+Use `--run-dir` only when intentionally auditing a different, explicitly approved run directory.
 
 Required inputs are only:
 - `candidate_ledger.csv`;
