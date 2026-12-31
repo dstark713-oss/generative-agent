@@ -32,6 +32,7 @@ class TestFullTest2Audit(unittest.TestCase):
         self.assertEqual(a["calendar_n"], 100)
         self.assertEqual(a["missing_n"], 20)
         self.assertIsNotNone(a["effective_n"])
+        self.assertIsNotNone(a["mde80_abs"])
         self.assertEqual(set(a["power"]), {"0.01", "0.02", "0.03", "0.05"})
 
     def test_implementation_check_detects_incorrect_softplus_in_all_three_kernels(self):
