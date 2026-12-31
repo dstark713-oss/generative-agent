@@ -66,5 +66,31 @@ class TestTest2Audit(unittest.TestCase):
             self.assertIn("Individual feature predictive information is unresolved", report)
 
 
+    def test_gap_preserving_bootstrap_keeps_full_calendar(self):
+        values = np.asarray([0.1, 0.2, 0.3, 0.4])
+        origins = np.asarray([0, 1, 8, 9])
+        result = block_inference(values, 4, reps=100, origins=origins,
+                                 calendar_origins=np.arange(10))
+        self.assertEqual(result["calendar_n"], 10)
+        self.assertEqual(result["missing_n"], 6)
+        self.assertEqual(result["n"], 4)
+
+    def test_parameter_summary_excludes_sealed_and_stratifies_convergence(self):
+        from scripts.research.run_test2_audit import parameter_summary
+        ledger = pd.DataFrame([
+            {"split": "development", "candidate": "A-EGARCH-L0", "series": "mcftr",
+             "converged": True, "parameters": json.dumps({"theta": [1, 2, 3, 4, 5, 6]})},
+            {"split": "sealed", "candidate": "A-EGARCH-L0", "series": "mcftr",
+             "converged": True, "parameters": json.dumps({"theta": [100, 200, 300, 400, 500, 600]})},
+            {"split": "development", "candidate": "A-EGARCH-L0", "series": "mcftr",
+             "converged": False, "parameters": json.dumps({"theta": [10, 20, 30, 40, 50, 60]})},
+        ])
+        result = parameter_summary(ledger)
+        omega = result[result.parameter.eq("omega")]
+        self.assertEqual(int(omega.n.sum()), 2)
+        self.assertEqual(set(omega.converged), {True, False})
+        self.assertLess(float(omega.maximum.max()), 100)
+
+
 if __name__ == "__main__":
     unittest.main()
