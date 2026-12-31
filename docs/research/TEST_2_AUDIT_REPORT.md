@@ -8,10 +8,10 @@ All tuning-facing diagnostics are development-only. Purged and sealed records ar
 
 - Frozen run input hashes verified: 15.
 - MBB cached baseline reconciliation exact: True; rows: 1192; missing rows: 0.
-| component             | check                     | status           | evidence                                          |
-|:----------------------|:--------------------------|:-----------------|:--------------------------------------------------|
-| regression_nll        | softplus parameterization | CONFIRMED DEFECT | nu = 2.1 + (en + math.log1p(math.exp(-abs(en))))  |
-| regression_parameters | softplus parameterization | CONFIRMED DEFECT | nu[i] = 2.1 + en + math.log1p(math.exp(-abs(en))) |
+| component             | check                                 | status   | evidence                                                                    |
+|:----------------------|:--------------------------------------|:---------|:----------------------------------------------------------------------------|
+| regression_nll        | production/legacy softplus separation | PASS     | stable production transform; v2 expression retained only behind legacy flag |
+| regression_parameters | production/legacy softplus separation | PASS     | stable production transform; v2 expression retained only behind legacy flag |
 The registered softplus is max(eta, 0) + log1p(exp(-abs(eta))). A different expression for negative eta is not softplus and can violate the intended nu > 2.1 parameterization.
 
 ## 2. Fit reliability and score contamination
@@ -1630,7 +1630,7 @@ Development-only parameter summaries are stratified by convergence. Finite-diffe
 | A-EGARCH-L0             | rgb_itr  | True        |  66 |            -4.6864 |                11.498  |             14.966  |                     11.498  |                  66 |                  1 |                28.903      |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
 | A-EGARCH-L1             | cny_rub  | False       |  92 |            -3.4461 |                11.082  |             16.635  |                     11.082  |                   0 |                  1 |                 3.4605e+07 |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
 | A-EGARCH-L1             | cny_rub  | True        |  57 |            -3.4551 |                12.371  |             17.305  |                     12.371  |                   0 |                  1 |                31.74       |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
-| A-EGARCH-L1             | gold_rub | False       |  67 |            -3.1414 |                 8.8318 |             12.69   |                      8.8318 |                   0 |                  1 |                 3.6642e+07 |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
+| A-EGARCH-L1             | gold_rub | False       |  67 |            -3.1414 |                 8.8318 |             12.69   |                      8.8318 |                   0 |                  1 |                 3.6641e+07 |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
 | A-EGARCH-L1             | gold_rub | True        |  82 |            -3.1381 |                10.377  |             13.124  |                     10.377  |                   0 |                  1 |                32.253      |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
 | A-EGARCH-L1             | mcftr    | False       |  86 |            -3.1321 |                 9.2228 |             14.031  |                      9.2228 |                   0 |                  1 |                61.62       |                            1 |       nan      |          nan      |                      nan |                             nan |         nan      |
 | A-EGARCH-L1             | mcftr    | True        |  63 |            -3.1243 |                 9.2378 |             14.477  |                      9.2378 |                   0 |                  1 |                70.527      |                            0 |       nan      |          nan      |                      nan |                             nan |         nan      |
@@ -1688,8 +1688,8 @@ Development-only parameter summaries are stratified by convergence. Finite-diffe
 ## 7. Deterministic reconstruction of forecast distributions
 
 - Reconstructed cumulative distributions: 9,524.
-- Reproduction checks: 9,524; maximum absolute CRPS difference: 9.996344030316351e-17; maximum PIT difference: 4.99975001250208e-05.
-- Exact score reproduction: False. If false, all downstream decomposition is unresolved.
+- Reproduction checks: 9,524; maximum absolute CRPS difference: 9.996344030316351e-17; maximum PIT difference: 1.1102230246251565e-16.
+- Exact score reproduction: True. If false, all downstream decomposition is unresolved.
 - Reconstruction failures/non-finite ensembles: 0.
 ### Location / scale / asymmetry
 
@@ -4570,7 +4570,7 @@ Volatility labels use expanding thresholds based only on earlier development-ori
 | Failure | Evidence | Alternative explanation | Classification |
 |---|---|---|---|
 | Fit reliability below 95% gate | 36.3% convergence | Conservative stopping does not remove the registered fit-gate failure | ESTIMATION / IDENTIFICATION LIMITATION |
-| B degrees-of-freedom transform | Numba likelihood and parameter-generation kernels use eta + log1p(exp(-abs(eta))) rather than stable softplus | Python reference uses logaddexp; nu can fall below the intended lower bound | CONFIRMED IMPLEMENTATION DEFECT |
+| B degrees-of-freedom transform | First-WF v2 used the incorrect expression; production kernels now use stable softplus, with the exact v2 transform isolated behind the audit-only legacy flag | Historical first-WF scores describe defective v2, not corrected v3 | CONFIRMED HISTORICAL DEFECT; CORRECTED IN v3 |
 | Non-converged fits were scored | 63.6% of model score rows | Converged-only results remain sensitivity, not primary evidence | CONFIRMED EVIDENCE-INTEGRITY DEFECT |
 | Feature predictive information | Forward-target table and expanding OOS MSE gain above | Overlapping targets and low effective n can mask small effects | WEAK / UNSTABLE or UNRESOLVED by feature |
 | A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |
@@ -4580,16 +4580,16 @@ Volatility labels use expanding thresholds based only on earlier development-ori
 
 ## 11. Bounded fine-tuning proposal
 
-1. Replace the incorrect degrees-of-freedom expression in regression_nll and regression_parameters with stable softplus max(eta, 0) + log1p(exp(-abs(eta))); regression_step must consume the corrected nu unchanged. Add negative/zero/positive eta tests, assert nu > 2.1, and restore NLL and pathwise equivalence. This is an implementation correction, not a model redesign.
+1. The v3 production kernels now use stable softplus; the original v2 expression remains only behind an explicit legacy flag for historical reconstruction. The Python recursive reference and float32 PIT comparison are also corrected. This is an implementation correction, not a model redesign.
 2. Use reconstructed forecast diagnostics to decide whether A's static standardized shape or B's linear parameter mapping has a demonstrated material failure. Do not infer this from coefficient magnitudes.
 3. Do not add nonlinear models, new predictors, regime models or integration C from this audit. Require stable incremental information in the registered feature set first.
 4. Optimizer changes are not automatic: the original L-BFGS iteration/evaluation trace was not saved. Any estimator change must be one justified correction, not a broad search.
-5. Increment model version and run signature after the kernel correction; invalidate old checkpoints. Re-run the first WF on the same frozen data/design to measure the repaired implementation. Treat that as corrected development evidence, not an independent second WF. Preserve the 95% fit gate, 2% practical threshold, Holm families, calibration gates, frozen dataset and MBB baseline.
+5. Model version is now 3; v2 checkpoints cannot be reused. A corrected v3 first-WF run on the same frozen data/design is corrected development evidence, not an independent second WF. Preserve all original gates, the frozen dataset and MBB baseline.
 
 ## 12. Audit boundary and roadmap
 
 - The runner reconstructs ensembles from saved parameters and the frozen local panel. It does not refit, refresh data or change the experiment.
-- If CRPS/PIT reconstruction does not reproduce the first-WF scores within tolerance, forecast decomposition is UNRESOLVED.
+- Historical reconstruction uses the isolated v2 transform and preserves float32 dtype through PIT ranking. If CRPS/PIT still fails tolerance, forecast decomposition remains UNRESOLVED.
 - This is the final audit layer. No further result archaeology is required; unavailable optimizer geometry remains explicitly unresolved.
 - The audit does not establish model suitability. Roadmap remains one bounded fine-tuning cycle, then the planned second WF.
 - Only this Markdown report is written. Raw data, ledgers, checkpoints, path arrays and intermediate tables remain local.
