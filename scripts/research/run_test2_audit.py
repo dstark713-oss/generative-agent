@@ -687,8 +687,16 @@ def _historical_git_hash_matches(root: Path, relative: str, expected: str) -> bo
             ["git", "show", f"{commit}:{relative}"],
             cwd=root, capture_output=True, check=False,
         )
-        if blob.returncode == 0 and hashlib.sha256(blob.stdout).hexdigest() == expected:
-            return True
+        if blob.returncode == 0:
+            # Git stores normalized LF; Windows worktrees may have CRLF bytes,
+            # which is what the original manifest hashed on the owner's machine.
+            git_bytes = blob.stdout
+            candidates = (
+                git_bytes,
+                git_bytes.replace(b"\\r\\n", b"\\n").replace(b"\\n", b"\\r\\n"),
+            )
+            if any(hashlib.sha256(candidate).hexdigest() == expected for candidate in candidates):
+                return True
     return False
 
 
