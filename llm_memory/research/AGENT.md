@@ -72,3 +72,8 @@ It also rebuilds the registered causal features from the frozen local panel, mea
 All tuning-facing summaries exclude purged and sealed origins. The script writes only docs/research/TEST_2_AUDIT_REPORT.md; raw data, ledgers, checkpoints and reconstructed paths remain local. Fine-tuning remains blocked until the full local report is regenerated, reviewed and implementation defects are addressed under the approved scope.
 
 The CLI now has a six-stage overall progress bar and nested workload bars. Exact-workload optimizations vectorize block-bootstrap resampling, index reconstruction inputs once, vectorize daily marginal quantiles, cache B training matrices across Ridge penalties and reuse regression state templates across candidates. No samples, paths, bootstrap repetitions, or gates are reduced. Runtime speedup remains unbenchmarked until owner-side execution.
+
+
+### Final audit implementation correction — 2026-12-31
+
+The v2 B softplus defect is corrected in production model version 3. The v2 transform is isolated behind an explicit legacy flag for historical reconstruction only. The recursive Python reference handles scalar warm-window comparisons, and PIT rank reconstruction preserves the original float32 ensemble dtype. The existing empirical report remains historical v2 evidence; no additional audit layer is planned.
