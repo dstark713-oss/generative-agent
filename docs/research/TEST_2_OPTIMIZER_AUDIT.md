@@ -294,7 +294,7 @@ The ledger and manifest are sufficient to begin the fit census, but not necessar
 - Current status: `llm_memory/system/STATE.md`.
 
 
-## 10. Reproducible machine-artifact audit runner
+## 10. Historical partial audit runner (superseded by 10.2)
 
 Do not inspect or paste large CSV/JSON contents into the research discussion. The runner defaults to the exact first-WF artifact directory derived from the frozen run signature:
 
@@ -321,7 +321,7 @@ Important evidence boundary: the original run did not persist per-origin feature
 
 
 
-## 8.1 Audit runner implementation corrections
+## 8.1 Historical implementation corrections (superseded by 10.2)
 
 The implementation must enforce the evidence boundary, not merely describe it:
 - All parameter and model diagnostics used to inform fine-tuning must be restricted to development origins. Sealed and purged rows may appear only in separately labelled integrity counts, never in tuning-facing summaries.
@@ -331,3 +331,31 @@ The implementation must enforce the evidence boundary, not merely describe it:
 - Parameter summaries must be stratified by convergence and map B coefficients to the exact registered feature order: intercept; log EWMA HL20, log EWMA HL60, log RV20, log RV60, log RV240; then, for the tail set, skew60, skew240, log downside/upside semivariance ratio, left/right exceedance contrast.
 
 The existing first-WF artifacts do not contain all evidence required for the conceptual audit. Feature-to-future-target attribution, realized outcome / forecast-quantile decomposition, daily path-state error diagnostics, causal regime labels and optimizer gradient/Hessian/profile telemetry remain UNRESOLVED. Do not infer them from aggregate CRPS or parameter medians. Any extra telemetry requires a separately approved diagnostic run and must not be silently added to fine-tuning.
+
+
+## 10.2 Canonical full audit runner — supersedes sections 8.1 and 10
+
+The canonical audit is one executable, scripts/research/run_test2_audit.py. The earlier implementation that only summarized the ledger and score CSVs is superseded and must not be used to close this audit.
+
+Run from the repository root:
+
+    python scripts/research/run_test2_audit.py
+
+The default run directory is data/processed/test2/f8449739b4a1cf71/. The script requires the first-WF candidate ledger, origin scores and run manifest, plus the frozen local Test 2 panel inputs and Test 1 cached MBB baseline/origin manifest. It verifies the reconstructed origin/split map before performing diagnostics. It does not refresh, repair or rewrite the dataset, and does not refit the candidate models.
+
+The single run performs:
+
+1. Fit census once per origin × series × candidate, optimizer status/message census, scored-nonconverged contamination and development-only parameter stability.
+2. All-scored and converged-only paired CRPS/quantile-loss comparisons, gap-preserving moving-block inference at blocks 4 and 8, fixed 32-slot Holm families, effective support and power at 1/2/3/5% relative effects.
+3. Reproduction of deterministic A/B path ensembles from saved fit parameters, the frozen panel, original path count and original seed derivation. Reconstructed CRPS and randomized PIT must reproduce the persisted first-WF scores within numerical tolerance before forecast decomposition is interpreted.
+4. Lead-wise daily marginal diagnostics and H5/H20 cumulative forecast location, scale, asymmetry and tail summaries.
+5. Causal feature-to-forward-target diagnostics for the already registered feature set, including expanding-window single-feature prediction comparisons against an expanding-mean baseline. These are diagnostics, not a feature-selection procedure.
+6. Causal volatility-state and chronological stability slices, with all thresholds computed from earlier development-origin features only.
+7. Finite-difference gradients at every saved development fit and deterministic Hessian-curvature samples by candidate × series × convergence status. This evaluates the saved objective locally without re-optimizing. The original L-BFGS iteration/evaluation trace was not persisted and remains unavailable.
+8. An evidence-ranked root-cause matrix and one bounded fine-tuning proposal, without changing the model registry, dataset, gates, MBB baseline or method.
+
+All tuning-facing analysis excludes purged and sealed origins. The script reconstructs all scored fits, including finite non-converged fits, so the contamination effect can be measured. A converged-only subset is sensitivity analysis only and cannot bypass the 95% fit gate.
+
+The script writes only docs/research/TEST_2_AUDIT_REPORT.md. It keeps raw data, ledgers, checkpoints, reconstructed path arrays and intermediate tables local. The --skip-reconstruction option is permitted only for synthetic unit tests and is not a valid empirical audit.
+
+If deterministic score reproduction fails, the forecast decomposition is marked unresolved and must not be used for fine-tuning. Local finite-difference gradients and sampled Hessian curvature are diagnostics, not a substitute for the missing optimizer iteration history or a formal covariance estimate. No new diagnostic run, model refit, dataset change or extra audit phase is implied by this script.
