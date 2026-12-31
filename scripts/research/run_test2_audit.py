@@ -244,7 +244,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                     template = test2._feature_state_init(hist[:, j], 1, max_h)
                     paths = test2.simulate_regression(model, hist[:, j], n_paths, max_h, seed, state_template=template)
                 # Preserve the original float32 cumulative summation used by the WF runner.
-                cum = np.cumsum(paths, axis=1)
+                cum = None
                 for lead in range(max_h):
                     v = paths[:, lead].astype(float)
                     q = np.quantile(v, [.05, .50, .95])
@@ -253,7 +253,7 @@ def _reconstruct(root: Path, ledger: pd.DataFrame, scores: pd.DataFrame, config_
                         "q05": float(q[0]), "q50": float(q[1]), "q95": float(q[2]),
                         "q05_hit": int(y[lead] <= q[0]), "q95_hit": int(y[lead] >= q[2])})
                 for h in HORIZONS:
-                    ens = cum[:, h-1].astype(float)
+                    ens = np.sum(paths[:, :h], axis=1).astype(float)
                     actual = float(np.sum(y[:h]))
                     q05, q50, q95 = np.quantile(ens, [.05, .50, .95])
                     crps = test2.crps_ensemble(ens, actual)
@@ -386,6 +386,135 @@ def _slice_diagnostics(forecasts: pd.DataFrame, feature_panel: pd.DataFrame,
     return pd.DataFrame(rows), daily_summary
 
 
+
+def _finite_difference_gradient(fun, x):
+    x = np.asarray(x, dtype=float)
+    grad = np.empty_like(x)
+    steps = 1e-5*(1.0+np.abs(x))
+    for i, step in enumerate(steps):
+        xp, xm = x.copy(), x.copy()
+        xp[i] += step
+        xm[i] -= step
+        grad[i] = (fun(xp)-fun(xm))/(2.0*step)
+    return grad
+
+
+def _finite_difference_hessian(fun, x):
+    x = np.asarray(x, dtype=float)
+    p = len(x)
+    steps = 2e-4*(1.0+np.abs(x))
+    hess = np.empty((p, p), dtype=float)
+    f0 = fun(x)
+    for i in range(p):
+        xp, xm = x.copy(), x.copy()
+        xp[i] += steps[i]
+        xm[i] -= steps[i]
+        hess[i, i] = (fun(xp)-2.0*f0+fun(xm))/(steps[i]**2)
+        for j in range(i):
+            xpp, xpm, xmp, xmm = (x.copy() for _ in range(4))
+            xpp[i] += steps[i]; xpp[j] += steps[j]
+            xpm[i] += steps[i]; xpm[j] -= steps[j]
+            xmp[i] -= steps[i]; xmp[j] += steps[j]
+            xmm[i] -= steps[i]; xmm[j] -= steps[j]
+            value = (fun(xpp)-fun(xpm)-fun(xmp)+fun(xmm))/(4.0*steps[i]*steps[j])
+            hess[i, j] = hess[j, i] = value
+    return hess
+
+
+def _optimizer_geometry(root: Path, ledger: pd.DataFrame, config_path: Path):
+    import yaml
+    from generative_agent.research import test2
+    from generative_agent.research.test2_kernels import egarch_nll, regression_nll
+
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    panel, _ = test2._load_panel(root, root/cfg["data_config"])
+    dev = ledger[ledger.split.eq("development")].copy().sort_values(["candidate", "series", "origin"])
+    samples = {}
+    for (cand, sid, conv), group in dev.groupby(["candidate", "series", "converged"]):
+        samples[(cand, sid, bool(conv))] = int(group.iloc[len(group)//2].origin)
+    rows = []
+    for r in dev.itertuples():
+        params = _json_obj(r.parameters)
+        if not params:
+            continue
+        j = SERIES.index(r.series)
+        history = panel[:int(r.origin)+1, j]
+        candidate = str(r.candidate)
+        if candidate.startswith("A-EGARCH-"):
+            x = np.asarray(params["theta"], dtype=float)
+            leverage = candidate.endswith("L1")
+            def objective(theta):
+                lam = .95*math.tanh(float(theta[4]))
+                nu = 2.1+test2._softplus(float(theta[5]))
+                return float(egarch_nll(history, theta, leverage, test2.fs_abs_mean(lam, nu)))
+            bounds = [(-12, 2), (0, 1.5), (0, .999),
+                      (-1.5, 1.5) if leverage else (0, 0), (-2, 2), (-2, 5)]
+        else:
+            x = np.asarray(params["coef"], dtype=float)
+            include_tail = bool(params["include_tail"])
+            features, target = test2.training_matrix(history, include_tail)
+            mean = np.asarray(params["x_mean"], dtype=float)
+            scale = np.asarray(params["x_scale"], dtype=float)
+            scale = np.where(scale < 1e-8, 1.0, scale)
+            design = np.column_stack([np.ones(len(features)), (features-mean)/scale])
+            p = design.shape[1]
+            ridge = float(params.get("ridge", 0.0))
+            objective = lambda theta: float(regression_nll(design, target, theta, ridge, p))
+            bounds = None
+        try:
+            f0 = float(objective(x))
+            grad = _finite_difference_gradient(objective, x)
+            projected = grad.copy()
+            active = 0
+            if bounds is not None:
+                for k, (lo, hi) in enumerate(bounds):
+                    tol = 1e-5*(1+abs(x[k]))
+                    if abs(x[k]-lo) <= tol:
+                        active += 1
+                        if projected[k] > 0: projected[k] = 0.0
+                    elif abs(x[k]-hi) <= tol:
+                        active += 1
+                        if projected[k] < 0: projected[k] = 0.0
+            key = (candidate, str(r.series), bool(r.converged))
+            is_sample = samples.get(key) == int(r.origin)
+            eig_min = eig_max = hess_cond = negative = None
+            if is_sample:
+                hess = _finite_difference_hessian(objective, x)
+                eig = np.linalg.eigvalsh((hess+hess.T)/2.0)
+                abs_eig = np.abs(eig)
+                positive = abs_eig[abs_eig > 1e-10]
+                eig_min = float(eig.min())
+                eig_max = float(eig.max())
+                hess_cond = float(positive.max()/positive.min()) if len(positive) else None
+                negative = int(np.sum(eig < -1e-8))
+            rows.append({"origin": int(r.origin), "series": r.series, "candidate": candidate,
+                "converged": bool(r.converged), "objective_at_saved_parameters": f0,
+                "gradient_norm": float(np.linalg.norm(grad)),
+                "projected_gradient_norm": float(np.linalg.norm(projected)),
+                "active_bounds": active, "hessian_sample": is_sample,
+                "hessian_min_eigenvalue": eig_min, "hessian_max_eigenvalue": eig_max,
+                "hessian_abs_condition": hess_cond, "negative_curvature_directions": negative})
+        except Exception as exc:
+            rows.append({"origin": int(r.origin), "series": r.series, "candidate": candidate,
+                "converged": bool(r.converged), "objective_at_saved_parameters": None,
+                "gradient_norm": None, "projected_gradient_norm": None, "active_bounds": None,
+                "hessian_sample": False, "diagnostic_error": f"{type(exc).__name__}: {exc}"})
+    detail = pd.DataFrame(rows)
+    if detail.empty:
+        return detail, pd.DataFrame()
+    summary = detail.groupby(["candidate", "series", "converged"]).agg(
+        n=("origin", "size"), median_objective=("objective_at_saved_parameters", "median"),
+        median_gradient_norm=("gradient_norm", "median"),
+        p90_gradient_norm=("gradient_norm", lambda x: float(x.quantile(.90))),
+        median_projected_gradient=("projected_gradient_norm", "median"),
+        active_bound_fits=("active_bounds", lambda x: int((x.fillna(0)>0).sum())),
+        hessian_sample_n=("hessian_sample", "sum"),
+        median_hessian_condition=("hessian_abs_condition", "median"),
+        negative_curvature_samples=("negative_curvature_directions", lambda x: int((x.fillna(0)>0).sum()))
+    ).reset_index()
+    return detail, summary
+
+
 def build_report(run_dir: Path, output: Path, reps: int = 2000,
                  root: Path | None = None, config_path: Path | None = None,
                  reconstruct: bool = True) -> Path:
@@ -406,12 +535,14 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
     score_detail = _score_diagnostics(scores, ledger, reps)
     params = _parameters(ledger)
     forecast = daily = feature_diag = feature_panel = pd.DataFrame()
+    optimizer_detail = optimizer_summary = pd.DataFrame()
     reconstruction = {}
     slices = daily_diag = pd.DataFrame()
     if reconstruct:
         if root is None or config_path is None:
             raise ValueError("Full empirical audit requires repository root and Test 2 config.")
         forecast, daily, reconstruction = _reconstruct(root, ledger, scores, config_path)
+        optimizer_detail, optimizer_summary = _optimizer_geometry(root, ledger, config_path)
         feature_diag, feature_panel = _feature_diagnostics(root, config_path, reps)
         slices, daily_diag = _slice_diagnostics(forecast, feature_panel, daily)
     calibration_path, pbo_path = run_dir/"absolute_calibration.csv", run_dir/"pbo.csv"
@@ -438,9 +569,10 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "Original first-WF calibration and PBO outputs, not recomputed from a reduced subset.", "",
         "### Calibration", "", _md(calibration), "",
         "### PBO", "", _md(pbo), "",
-        "## 4. Parameter stability", "",
-        "Development-only summaries stratified by convergence. Coefficient magnitudes are not feature attribution.",
+        "## 4. Parameter stability and optimizer geometry", "",
+        "Development-only parameter summaries are stratified by convergence. Finite-difference gradients are evaluated at every saved parameter vector without refitting. Hessian eigen/conditioning diagnostics are evaluated on a deterministic median-origin sample per candidate × series × convergence status. These are local numerical diagnostics, not optimizer success certificates or covariance estimates.",
         _md(params), "",
+        "### Saved-parameter objective / gradient / Hessian diagnostics", "", _md(optimizer_summary), "",
         "## 5. Deterministic reconstruction of forecast distributions", "",
     ]
     if reconstruct:
@@ -476,7 +608,7 @@ def build_report(run_dir: Path, output: Path, reps: int = 2000,
         "| A conditional shape restriction | A changes conditional scale; standardized skew/tail shape is static within each fit | Static shape could still be adequate if future shape is stable | MODEL SPECIFICATION LIMITATION; empirical cost assessed by reconstruction |",
         "| B linear feature mapping | Feature-level predictive diagnostics and lead-wise recursion | Linear failure alone does not establish a need for nonlinear models | UNRESOLVED unless stable residual pattern appears |",
         "| Significance and multiplicity | Paired block inference, Holm, power and effective n | True effects may be smaller than detectable effects | MULTIPLICITY-LIMITED / LOW POWER where supported |",
-        "| Optimizer gradient/Hessian geometry | Not persisted in original ledger/checkpoints | Re-optimizing is not read-only reconstruction | UNRESOLVED |",
+        "| Optimizer gradient/Hessian geometry | Finite-difference gradient at all saved fits; sampled Hessian curvature above | L-BFGS termination metadata (nit/nfev/status) was not persisted; local geometry is not the full optimization trace | PARTIALLY DIAGNOSED; termination history UNRESOLVED |",
         "",
         "## 9. Bounded fine-tuning proposal", "",
         "1. Restore numerical/reference equivalence before any empirical retest. This is an implementation correction, not a model redesign.",
