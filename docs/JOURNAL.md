@@ -815,7 +815,7 @@ Implementation commits: `cc5d86a`, `d45f755`, `10bf6e2`. Synthetic tests were ex
 
 - All-scored CRPS: H5 improvements are positive in 32/32 candidate × series cells, mean +3.72%; H20 positive in 21/32, mean +2.47%. No all-scored candidate survives the registered Holm correction (smallest adjusted p approximately 0.272).
 - Converged-only sensitivity has one Holm-significant cell: RGBITR H20, B volatility + tail, Ridge 3.0, +13.108% CRPS improvement, Holm p=0.031984. It has only 50/149 converged origins (33.6% coverage), while the all-scored comparison is not significant. This is selection-sensitive sensitivity evidence, not a pass.
-- A/B absolute calibration: 21 REJECTED, 47 UNRESOLVED, zero ABSOLUTELY_PASSING cells. Plain MBB: 4 ABSOLUTELY_PASSING, 4 UNRESOLVED. MBB remains the fixed comparator, not a certified standalone risk model.
+- A/B absolute calibration: 21 REJECTED, 43 UNRESOLVED, zero ABSOLUTELY_PASSING cells (64 A/B cells total). Plain MBB: 4 ABSOLUTELY_PASSING, 4 UNRESOLVED (8 MBB cells). MBB remains the fixed comparator, not a certified standalone risk model.
 - PBO is unavailable: zero valid CSCV splits / eligible candidates in all eight series × horizon cells. This is INSUFFICIENT_SUPPORT, not a measured low or high PBO. Integration C remains closed because no same-cell A/B pair independently passes.
 
 **Model-specific diagnosis**
