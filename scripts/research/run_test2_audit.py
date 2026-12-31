@@ -605,7 +605,11 @@ def _verify_manifest_hashes(root: Path, manifest: dict[str, Any]) -> dict[str, A
         if not path.exists():
             missing.append(relative)
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024*1024), b""):
+                digest.update(chunk)
+        digest = digest.hexdigest()
         checked += 1
         if digest != expected:
             changed.append(relative)
