@@ -24,7 +24,7 @@ class TestTest2Audit(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["n"], 80)
         self.assertIsNotNone(first["effective_n"])
-        self.assertIsNotNone(first["mde80"])
+        self.assertIsNotNone(first["mde80_abs"])\n        self.assertIn("0.02", first["power"])
 
     def test_build_report_uses_machine_artifacts_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -61,8 +61,8 @@ class TestTest2Audit(unittest.TestCase):
             result = build_report(root, output, reps=100)
             report = result.read_text(encoding="utf-8")
             self.assertIn("f8449739b4a1cf717f259b219004d5ced1f74caa852f0dfe8c91967541dd4289", report)
-            self.assertIn("converged-only sensitivity", report)
-            self.assertIn("Individual feature predictive information is not identified", report)
+            self.assertIn("Converged-only rows are a sensitivity analysis", report)
+            self.assertIn("Individual feature predictive information is unresolved", report)
 
 
 if __name__ == "__main__":
