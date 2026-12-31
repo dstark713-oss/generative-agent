@@ -388,18 +388,24 @@ def _slice_diagnostics(forecasts: pd.DataFrame, feature_panel: pd.DataFrame,
             v, t = g.log_ewma_hl20.to_numpy(float), np.abs(g.skew240.to_numpy(float))
             for i, r in enumerate(g.itertuples()):
                 if i < 30:
-                    state = "warmup"
+                    state, tail_state = "warmup", "warmup"
                 else:
                     q20, q80 = np.quantile(v[:i], [.20, .80])
                     state = "low_vol" if r.log_ewma_hl20 <= q20 else "high_vol" if r.log_ewma_hl20 >= q80 else "normal_vol"
-                labels.append({"origin": int(r.origin), "series": sid, "vol_state": state})
+                    tq = np.quantile(t[:i], .80)
+                    tail_state = "high_asymmetry" if abs(r.skew240) >= tq else "ordinary_asymmetry"
+                labels.append({"origin": int(r.origin), "series": sid,
+                               "vol_state": state, "tail_state": tail_state})
         joined = forecasts.merge(pd.DataFrame(labels), on=["origin", "series"], how="left")
-        for keys, g in joined.groupby(["series", "horizon", "candidate", "vol_state"]):
-            if len(g) >= 10:
-                rows.append({"series": keys[0], "horizon": keys[1], "candidate": keys[2],
-                    "slice": keys[3], "n": len(g), "mean_location_error": g.location_error.mean(),
-                    "median_scale_ratio": g.scale_ratio.median(), "mean_abs_location_error": g.location_error.abs().mean(),
-                    "pit_mean": g.pit.mean()})
+        for state_col in ("vol_state", "tail_state"):
+            for keys, g in joined.groupby(["series", "horizon", "candidate", state_col]):
+                if len(g) >= 10:
+                    rows.append({"series": keys[0], "horizon": keys[1], "candidate": keys[2],
+                        "slice": f"{state_col}:{keys[3]}", "n": len(g),
+                        "mean_location_error": g.location_error.mean(),
+                        "median_scale_ratio": g.scale_ratio.median(),
+                        "mean_abs_location_error": g.location_error.abs().mean(),
+                        "pit_mean": g.pit.mean()})
         for (sid, h, cand), g in joined.groupby(["series", "horizon", "candidate"]):
             g = g.sort_values("origin")
             for k, ix in enumerate(np.array_split(np.arange(len(g)), 3), 1):
